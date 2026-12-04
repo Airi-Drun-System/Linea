@@ -16,7 +16,7 @@
     return r.json();
   };
   const OEMBED = { yt: 'https://www.youtube.com/oembed?format=json&url=', sc: 'https://soundcloud.com/oembed?format=json&url=' };
-  const SITES = { sc: 'https://soundcloud.com/discover', yt: 'https://m.youtube.com/' };
+  const SITES = { sc: 'https://soundcloud.com/discover', yt: 'https://m.youtube.com/', music: 'https://music.youtube.com/' };
   let updReady = null, artId = '', art = '';
   const updListeners = [];
   async function updCheck() {
@@ -46,7 +46,12 @@
     },
     netFinal: async (url) => { try { const r = await fetch(url); return r.url || url; } catch { return url; } },
     // искать удобнее в самих приложениях SoundCloud и YouTube, а оттуда «Поделиться → Linea»
-    browse: (site) => window.open(SITES[site], '_blank'),
+    browse: (site, query) => {
+      if (!Object.hasOwn(SITES, site)) return;
+      const q = typeof query === 'string' ? query.trim().slice(0, 200) : '';
+      const url = site === 'music' && q ? new URL('/search?q=' + encodeURIComponent(q), SITES.music).href : SITES[site];
+      window.open(url, '_blank', 'noopener');
+    },
     onNetAdd: (fn) => L.addListener('share', (d) => { const m = String((d && d.text) || '').match(/https?:\/\/\S+/); if (m) fn(m[0]); }),
     onStep: (fn) => L.addListener('cmd', (d) => {
       const c = d && d.cmd;

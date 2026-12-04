@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('lnApp', {
   netImg: (url) => ipcRenderer.invoke('net:img', url),
   netFile: (url) => ipcRenderer.invoke('net:file', url),
   netFinal: (url) => ipcRenderer.invoke('net:final', url),
-  browse: (site) => ipcRenderer.send('browse:open', site),
+  browse: (site, query) => ipcRenderer.send('browse:open', site, query),
   onNetAdd: (fn) => ipcRenderer.on('net:add', (_e, url) => fn(url)),
   onBrowseClosed: (fn) => ipcRenderer.on('browse:closed', () => fn()),
 });

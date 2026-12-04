@@ -535,7 +535,7 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
     <input class="find" id="urlIn" spellcheck="false" placeholder="https://soundcloud.com/…">
     <div class="acts"><button class="main" id="urlGo">Добавить</button><button id="urlCancel">Отмена</button><button id="listOpen">Список названий</button></div>
     <p class="small">Или найди песню прямо на сайте и нажми там «В Linea»:</p>
-    <div class="acts"><button data-site="sc">Найти на SoundCloud</button><button data-site="yt">Найти на YouTube</button></div>
+    <div class="acts"><button data-site="sc">Найти на SoundCloud</button><button data-site="music">YouTube Music</button><button data-site="yt">YouTube</button></div>
     <p class="small">Ссылку можно и просто вставить в плеер: Ctrl+V.</p>
   </div>
 </div>
@@ -543,7 +543,7 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
 <div class="over" id="searchDlg" hidden>
   <div class="card searchCard">
     <div class="sRow"><input class="find" id="sIn" spellcheck="false" placeholder="Песня или исполнитель" autocomplete="off"><button class="main" id="sGo">Найти</button><button class="x" id="sClose" aria-label="Закрыть">×</button></div>
-    <div class="sRes" id="sRes"></div>
+    <div class="acts"><button id="sMusic">Открыть YouTube Music</button></div><div class="sRes" id="sRes"></div>
     <p class="small" id="sNote"></p>
   </div>
 </div>
@@ -603,7 +603,7 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
     <div class="ovRow pcOnly"><label class="chk"><input type="checkbox" id="ovOn"><span></span>Слова поверх игр</label><button class="chipB" id="ovMove" hidden>Подвинуть</button></div>
     <label class="field">Стекло<select id="glassSel"><option value="liquid">Жидкое: преломляет фон, как линза</option><option value="plain">Обычное: размытое, легче для слабых компьютеров</option></select></label>
     <div class="ovRow" id="liteRow" hidden><span class="small">Эффекты упрощены: кадры не успевали</span><button class="chipB" id="liteOff">Вернуть</button></div></div></section><section class="settingsPanel" data-settings-panel="lyrics" hidden><header class="settingsTitle"><h3>Тексты</h3><p>Караоке и синхронизация</p></header><div class="settingsGroup"><h4>Слова</h4><div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
-    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div></section><section class="settingsPanel" data-settings-panel="services" hidden><header class="settingsTitle"><h3>Сервисы</h3><p>Поиск и подключения</p></header><div class="settingsGroup"><h4>Поиск</h4><p class="small">Поиск песен прямо в Linea идёт через YouTube. Нужен твой бесплатный ключ YouTube Data API: он хранится только на этом устройстве.</p>
+    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div></section><section class="settingsPanel" data-settings-panel="services" hidden><header class="settingsTitle"><h3>Сервисы</h3><p>Поиск и подключения</p></header><div class="settingsGroup"><h4>Поиск</h4><p class="small">Основной каталог — YouTube Music. Можно искать на сайте без ключа, а для встроенных результатов нужен свой ключ YouTube Data API. Старые песни SoundCloud остаются доступны.</p>
     <div class="ovRow"><input class="find" id="ytKey" spellcheck="false" placeholder="Ключ, начинается с AIza…" autocomplete="off"><button class="chipB" id="ytKeyChk">Проверить</button></div></div><div class="settingsGroup"><h4>Last.fm</h4><p class="small">Отмечать прослушанное в профиле Last.fm. Нужны свои API key и Shared secret с last.fm/api/account/create — хранятся только на этом устройстве.</p>
     <div class="fmIn" id="fmIn"><label class="field">API key<input class="find" id="fmKey" spellcheck="false" autocomplete="off"></label><label class="field">Shared secret<input class="find" id="fmSecret" spellcheck="false" autocomplete="off"></label></div>
     <div class="ovRow"><span class="small" id="fmState"></span><button class="chipB" id="fmBtn">Войти</button></div></div><div class="settingsGroup pcOnly"><h4>Discord</h4><p class="small pcOnly">Показывать в профиле Discord, что играет. Создай приложение на discord.com/developers и вставь его Application ID — Discord напишет «Слушает» и название приложения. Пусто — выключено.</p>

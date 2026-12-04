@@ -355,7 +355,7 @@ ipcMain.handle('net:final', async (_e, url) => {
   try { const r = await net.fetch(url, { headers: UA }); return r.url; } catch { return url; }
 });
 // поиск прямо в Linea: сайт SoundCloud или YouTube в своём окне и кнопка «В Linea»
-const SITES = { sc: 'https://soundcloud.com/discover', yt: 'https://www.youtube.com/' };
+const SITES = { sc: 'https://soundcloud.com/discover', yt: 'https://www.youtube.com/', music: 'https://music.youtube.com/' };
 let browse = null;
 // в окне сайтов можно уйти по ссылкам куда угодно, а Electron без своих правил молча разрешает любому сайту микрофон,
 // камеру, геолокацию и запуск программ по ссылкам вида ms-…: или steam://. Плееру и сайтам нужны только полный экран и копирование ссылки
@@ -364,7 +364,12 @@ function lockPerms() {
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(PERMS.has(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => PERMS.has(perm));
 }
-ipcMain.on('browse:open', (_e, site) => { if (SITES[site]) openBrowse(SITES[site]); });
+ipcMain.on('browse:open', (e, site, query) => {
+  if (!win || e.sender !== win.webContents || !Object.hasOwn(SITES, site)) return;
+  const q = typeof query === 'string' ? query.trim().slice(0, 200) : '';
+  const url = site === 'music' && q ? new URL('/search?q=' + encodeURIComponent(q), SITES.music).href : SITES[site];
+  openBrowse(url);
+});
 // окно сайтов — в той же сессии, что и плеер: вход в YouTube или SoundCloud здесь работает и для песен в Linea
 function openBrowse(url) {
   if (!browse) {

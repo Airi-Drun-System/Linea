@@ -568,7 +568,22 @@ $('feedNew').addEventListener('click', async () => {
   if (feed[keep]) toast('Рекомендации обновлены'); else toast('Из этих источников песен не нашлось');
 });
 
+// Не декодируем всю коллекцию при каждом открытии: только видимые обложки и небольшой запас.
+const songImageTargets = new WeakMap();
+const songImageObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    const img = entry.target, song = songImageTargets.get(img);
+    songImageObserver.unobserve(img);
+    if (song) songImage(song).then(() => { if (img.isConnected) img.src = song.imgUrl; });
+  }
+}, { root: $('songs'), rootMargin: '160px' }) : null;
+function observeSongImage(img, song) {
+  if (!songImageObserver) { songImage(song).then(() => { if (img.isConnected) img.src = song.imgUrl; }); return; }
+  songImageTargets.set(img, song); songImageObserver.observe(img);
+}
 function renderSongs() {
+  if (songImageObserver) songImageObserver.disconnect();
   const box = $('songs');
   const keep = box.scrollTop;
   box.textContent = '';
@@ -599,7 +614,8 @@ function renderSongs() {
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-linea-song', s.id); e.dataTransfer.effectAllowed = 'copy'; });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
     const img = el.querySelector('img');
-    if (s.imgUrl) img.src = s.imgUrl; else songImage(s).then(() => { img.src = s.imgUrl; });
+    img.loading = 'lazy'; img.decoding = 'async';
+    if (s.imgUrl) img.src = s.imgUrl; else observeSongImage(img, s);
     el.querySelector('b').textContent = s.name;
     el.querySelector('small').textContent = [s.artist, s.duration ? fmtDur(s.duration) : '', s.kind && (s.kind === 'yt' ? 'YouTube' : 'SoundCloud'), lyricsOf(s) && (s.lyrAuto ? 'слова примерно' : 'слова')].filter(Boolean).join(' · ');
     const del = el.querySelector('.del');
@@ -1394,9 +1410,10 @@ const sCache = new Map(store.get('ln.sCache', []));
 async function ytSearch(q, n) {
   const key = (settings.ytKey || '').trim();
   if (!key) throw new Error('Нужен ключ YouTube: Настройки → Поиск');
-  const ck = n + '|' + q.toLowerCase();
+  const ck = 'music|' + n + '|' + q.toLowerCase();
+  if (sCache.size > 60) sCache.delete(sCache.keys().next().value);
   if (sCache.has(ck)) return sCache.get(ck);
-  const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=' + n + '&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
+  const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&maxResults=' + n + '&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
   const r = await fetch(u);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -1422,15 +1439,25 @@ async function ytResolve(song) {
 function searchOpen() {
   $('searchDlg').hidden = false;
   $('sIn').focus(); $('sIn').select();
-  if (!settings.ytKey) $('sNote').textContent = 'Сначала вставь ключ YouTube: Настройки → Сервисы → Поиск.';
+  $('sNote').textContent = settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
 }
+function browseMusic() {
+  if (!window.lnApp?.browse) { $('sNote').textContent = 'Открой YouTube Music в браузере и скопируй ссылку на песню.'; return; }
+  window.lnApp.browse('music', $('sIn').value.trim());
+  $('sNote').textContent = window.lnApp.mobile ? 'В YouTube Music выбери «Поделиться → Linea» или скопируй ссылку.' : 'На странице песни нажми «В Linea» или скопируй ссылку.';
+}
+$('sMusic').addEventListener('click', browseMusic);
+let searchGeneration = 0;
 async function searchGo() {
   const q = $('sIn').value.trim();
   if (!q) return;
+  if (!settings.ytKey) { browseMusic(); return; }
+  const generation = ++searchGeneration;
   $('sNote').textContent = 'Ищу…';
   $('sRes').textContent = '';
   let items;
-  try { items = await ytSearch(q, 15); } catch (e) { $('sNote').textContent = e.message; return; }
+  try { items = await ytSearch(q, 15); } catch (e) { if (generation === searchGeneration) $('sNote').textContent = e.message; return; }
+  if (generation !== searchGeneration) return;
   $('sNote').textContent = items.length ? '' : 'Ничего не нашлось.';
   found.length = 0;
   for (const it of items) {
