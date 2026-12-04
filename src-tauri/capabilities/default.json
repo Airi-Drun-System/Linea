@@ -1,0 +1,10 @@
+{
+  "identifier": "main-preview",
+  "description": "Minimal permissions for the local Linea Tauri prototype",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

@@ -1,0 +1,25 @@
+name: Linea Rust Preview (Windows)
+on:
+  push:
+    branches: [redesign-preview]
+    paths: ['src-tauri/**', 'src/**', '.github/workflows/tauri-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Compile experimental shell
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linea-Rust-Preview
+          path: src-tauri/target/release/linea-tauri-preview.exe
+          if-no-files-found: error
+          retention-days: 14

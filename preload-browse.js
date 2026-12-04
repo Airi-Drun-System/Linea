@@ -4,7 +4,7 @@ const { ipcRenderer } = require('electron');
 
 const addable = (u) => {
   try {
-    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.)/, ''), seg = x.pathname.split('/').filter(Boolean);
+    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.|music\.)/, ''), seg = x.pathname.split('/').filter(Boolean);
     if (h === 'youtube.com') return x.pathname === '/watch' ? !!x.searchParams.get('v') : x.pathname === '/playlist' ? !!x.searchParams.get('list') : /^\/shorts\/[\w-]{11}/.test(x.pathname);
     if (h === 'soundcloud.com') return seg.length >= 2 && !['discover', 'search', 'you', 'stations', 'settings', 'messages', 'notifications', 'feed', 'charts', 'pages', 'popular'].includes(seg[0]);
   } catch { /* не ссылка */ }

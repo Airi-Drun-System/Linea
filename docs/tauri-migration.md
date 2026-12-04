@@ -1,0 +1,15 @@
+# Linea — migration preview
+
+The existing Electron/Capacitor release remains the reference implementation. The Tauri prototype uses a separate application identifier and its own WebView storage. It is not a replacement release.
+
+## Acceptance checklist
+- [x] Independent Tauri 2 project and Rust entry point.
+- [x] Reuse the redesigned frontend for the experimental local player.
+- [ ] Windows compilation and manual playback verification.
+- [ ] Port the official online playback bridge and network adapters.
+- [ ] Port library migration, overlay, media keys, tray, and source separation.
+- [ ] Port Android media service, audio focus, share handling, widget, and signing.
+- [ ] Measure memory and CPU against identical Electron workloads.
+- [ ] Verify playback, library preservation, offline operation, and update isolation before publishing.
+
+The current online player uses the official YouTube player and YouTube Data API where available. Metrolist is a design reference, not a bundled dependency.

@@ -490,6 +490,7 @@ async function feedFill() {
   return feedBusy;
 }
 async function feedStart() {
+  if (!window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   if (cur && feed.includes(cur) && ctx === 'feed') { if (audio.paused) play(); return; }
   if (!feed.length) {
     showLoading('Собираю ленту', 'Беру песни из источников…', 0.3);
@@ -557,6 +558,7 @@ $('feedAdd').addEventListener('click', async () => {
 });
 // новая лента: всё, что ещё не играло, выкидываем и набираем заново
 $('feedNew').addEventListener('click', async () => {
+  if (!window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   if (feedBusy) await feedBusy;
   const keep = ctx === 'feed' && cur && feed.includes(cur) ? feed.indexOf(cur) + 1 : 0;
   feed.splice(keep);
@@ -696,7 +698,7 @@ function openLibrary(next) {
   view = next;
   query = ''; $('find').value = ''; $('songs').scrollTop = 0;
   renderPls(); renderSongs();
-  if (next === 'feed' && !feed.length && !feedBusy) {
+  if (next === 'feed' && !feed.length && !feedBusy && window.lnApp?.bridgeUrl) {
     feedFill();
     renderSongs();
   }
