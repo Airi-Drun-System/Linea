@@ -486,18 +486,18 @@ async function feedFill() {
     const fresh = await Promise.all(batch.sort(() => Math.random() - 0.5).map(netSong));
     fresh.forEach((x) => { x.feed = true; });
     feed.push(...fresh);
-  })().finally(() => { feedBusy = null; if (view === 'feed') renderSongs(); renderPls(); upText(); });
+  })().catch((e) => { console.warn('Recommendation load failed', e); }).finally(() => { feedBusy = null; if (view === 'feed') renderSongs(); renderPls(); upText(); });
   return feedBusy;
 }
 async function feedStart() {
-  ctx = 'feed';
-  if (cur && cur.feed && feed.includes(cur)) return;
+  if (cur && feed.includes(cur) && ctx === 'feed') { if (audio.paused) play(); return; }
   if (!feed.length) {
     showLoading('Собираю ленту', 'Беру песни из источников…', 0.3);
     await feedFill();
     $('loading').hidden = true;
   }
   if (!feed.length) { toast('Лента пустая: включи источник или добавь свой — ссылку на артиста или плейлист SoundCloud'); return; }
+  ctx = 'feed';
   pushHist();
   load(feed.find((x) => !seen.has(x.id)) || feed[0], true);
 }
@@ -556,28 +556,38 @@ $('feedAdd').addEventListener('click', async () => {
 });
 // новая лента: всё, что ещё не играло, выкидываем и набираем заново
 $('feedNew').addEventListener('click', async () => {
-  const keep = cur && cur.feed ? feed.indexOf(cur) + 1 : 0;
+  if (feedBusy) await feedBusy;
+  const keep = ctx === 'feed' && cur && feed.includes(cur) ? feed.indexOf(cur) + 1 : 0;
   feed.splice(keep);
   feedLists.clear();
   renderSongs();
   showLoading('Собираю ленту', 'Беру песни из источников…', 0.3);
   await feedFill();
   $('loading').hidden = true;
-  if (feed[keep]) { ctx = 'feed'; pushHist(); load(feed[keep], true); } else toast('Из этих источников песен не нашлось');
+  if (feed[keep]) toast('Рекомендации обновлены'); else toast('Из этих источников песен не нашлось');
 });
 
 function renderSongs() {
   const box = $('songs');
   const keep = box.scrollTop;
   box.textContent = '';
-  const shown = listOf(view).filter((s) => !query || (s.name + ' ' + s.artist).toLowerCase().includes(query));
+  const list = listOf(view);
+  const shown = list.filter((s) => !query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query));
+  $('libraryListTitle').textContent = view === 'feed' ? 'Рекомендации' : (plById(view)?.name || 'Все песни');
+  $('libraryCount').textContent = query ? shown.length + ' / ' + list.length : plural(list.length);
   shown.forEach((s, i) => {
     const el = document.createElement('div');
     el.className = 'song' + (s === cur ? ' on' : '');
     el.style.setProperty('--i', Math.min(i, 15));
     el.tabIndex = 0;
     el.draggable = true;
-    el.innerHTML = '<img alt=""><b></b><button class="del" title="Убрать из плеера">×</button><small></small>';
+    el.innerHTML = '<img alt=""><b></b><button class="del" type="button" title="Убрать из плеера" aria-label="Убрать песню">×</button><small></small>';
+    if (s.feed) {
+      const add = el.querySelector('.del');
+      add.textContent = '+';
+      add.title = add.ariaLabel = 'Сохранить в мою музыку';
+      add.classList.add('saveTrack');
+    }
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-linea-song', s.id); e.dataTransfer.effectAllowed = 'copy'; });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
     const img = el.querySelector('img');
@@ -587,21 +597,24 @@ function renderSongs() {
     const del = el.querySelector('.del');
     del.addEventListener('click', async (e) => {
       e.stopPropagation();
+      if (s.feed) { like(s); return; }
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Убрать?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 2500); return; }
-      if (s.feed) { if (s === cur) step(1); feed.splice(feed.indexOf(s), 1); renderSongs(); return; } // из ленты просто убираем
       await DB.del(s.id);
       songs.splice(songs.indexOf(s), 1);
+      const fi = feed.indexOf(s);
+      if (fi >= 0) feed.splice(fi, 1);
       playlists.forEach((p) => { p.ids = p.ids.filter((id) => id !== s.id); });
       savePls(); renderPls();
       if (s === cur) { audio.pause(); audio.removeAttribute('src'); cur = null; if (songs[0]) load(songs[0], false); else showSong(); }
       renderSongs(); upText();
     });
     el.addEventListener('click', () => { ctx = view; if (s !== cur) { pushHist(); load(s, true); } else toggle(); });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') load(s, true); });
+    el.addEventListener('keydown', (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } });
     box.appendChild(el);
   });
-  if (!songs.length) box.innerHTML = '<p class="none">Тут будут твои песни. Можно добавить сразу пачку.</p>';
-  else if (view !== 'all' && !listOf(view).length) box.innerHTML = '<p class="none">Плейлист пустой. Перетащи сюда песни из «Все песни» или нажми на песню правой кнопкой.</p>';
+  if (!list.length && view === 'feed') box.innerHTML = '<p class="none">' + (feedBusy ? 'Подбираем музыку…' : 'Пока нет рекомендаций. Включи источники или нажми «Обновить».') + '</p>';
+  else if (!list.length && view === 'all') box.innerHTML = '<p class="none">Тут будут твои песни. Добавь файлы или ссылку.</p>';
+  else if (!list.length) box.innerHTML = '<p class="none">Плейлист пустой. Перетащи сюда песни из «Все песни» или нажми на песню правой кнопкой.</p>';
   else if (!shown.length) box.innerHTML = '<p class="none">Ничего не нашлось.</p>';
   box.scrollTop = keep;
 }
@@ -619,9 +632,15 @@ const plural = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'песня' : n 
 function renderPls() {
   const box = $('pls');
   box.textContent = '';
-  $('feedBox').hidden = view !== 'feed';
-  if (view === 'feed') renderFeedSrc();
-  [{ id: 'feed', name: 'Лента' }, { id: 'all', name: 'Все песни' }, ...playlists].forEach((p) => {
+  const discover = view === 'feed';
+  $('feedBox').hidden = !discover;
+  for (const id of ['libraryImport', 'libraryPlaylists', 'pls']) $(id).hidden = discover;
+  for (const [id, active] of [['libraryHome', !discover], ['libraryDiscover', discover]]) {
+    $(id).classList.toggle('on', active);
+    $(id).setAttribute('aria-pressed', String(active));
+  }
+  if (discover) { renderFeedSrc(); return; }
+  [{ id: 'all', name: 'Все песни' }, ...playlists].forEach((p) => {
     const el = document.createElement('div'), list = listOf(p.id);
     el.className = 'pl' + (view === p.id ? ' on' : '');
     el.tabIndex = 0;
@@ -634,7 +653,7 @@ function renderPls() {
     const b = document.createElement('b'), sm = document.createElement('small');
     b.textContent = p.name; sm.textContent = p.id === 'feed' ? 'Песни играют сами, листай' : plural(list.length);
     el.append(mos, b, sm);
-    const open = () => { view = p.id; renderPls(); renderSongs(); if (p.id === 'feed') feedStart(); };
+    const open = () => { openLibrary(p.id); };
     el.addEventListener('click', open);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     if (p.id !== 'all') {
@@ -647,6 +666,24 @@ function renderPls() {
     box.appendChild(el);
   });
 }
+let lastLibraryView = 'all';
+function openLibrary(next) {
+  if (view !== 'feed') lastLibraryView = view;
+  view = next;
+  query = ''; $('find').value = ''; $('songs').scrollTop = 0;
+  renderPls(); renderSongs();
+  if (next === 'feed' && !feed.length && !feedBusy) {
+    feedFill();
+    renderSongs();
+  }
+}
+$('libraryHome').addEventListener('click', () => {
+  if (view === 'feed') openLibrary(plById(lastLibraryView) ? lastLibraryView : 'all');
+});
+$('libraryDiscover').addEventListener('click', () => {
+  if (view !== 'feed') openLibrary('feed');
+});
+$('feedPlay').addEventListener('click', feedStart);
 function addToPl(p, id) {
   const f = feed.find((x) => x.id === id);
   if (f && f.feed) like(f); // песню из ленты сначала сохраняем к себе
@@ -824,6 +861,19 @@ function renderBgDlg() {
   add.addEventListener('click', () => $('bgFile').click());
   box.appendChild(add);
 }
+const settingsTabs = [...document.querySelectorAll('[data-settings-tab]')];
+const settingsPanels = [...document.querySelectorAll('[data-settings-panel]')];
+function openSettingsTab(name) {
+  if (!settingsPanels.some((p) => p.dataset.settingsPanel === name)) return;
+  for (const tab of settingsTabs) {
+    const active = tab.dataset.settingsTab === name;
+    tab.classList.toggle('on', active);
+    tab.setAttribute('aria-pressed', String(active));
+  }
+  for (const panel of settingsPanels) panel.hidden = panel.dataset.settingsPanel !== name;
+  document.querySelector('.settingsBody').scrollTop = 0;
+}
+for (const tab of settingsTabs) tab.addEventListener('click', () => openSettingsTab(tab.dataset.settingsTab));
 $('bgBtn').addEventListener('click', () => { renderBgDlg(); $('bgDlg').hidden = false; });
 $('bgClose').addEventListener('click', () => { $('bgDlg').hidden = true; });
 $('bgDlg').addEventListener('click', (e) => { if (e.target === $('bgDlg')) $('bgDlg').hidden = true; });
@@ -1364,7 +1414,7 @@ async function ytResolve(song) {
 function searchOpen() {
   $('searchDlg').hidden = false;
   $('sIn').focus(); $('sIn').select();
-  if (!settings.ytKey) $('sNote').textContent = 'Сначала вставь ключ YouTube: Настройки → Поиск.';
+  if (!settings.ytKey) $('sNote').textContent = 'Сначала вставь ключ YouTube: Настройки → Сервисы → Поиск.';
 }
 async function searchGo() {
   const q = $('sIn').value.trim();
