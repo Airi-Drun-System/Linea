@@ -1,0 +1,35 @@
+name: Linea Preview (Windows)
+on:
+  push:
+    branches: [redesign-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --check src/app.js
+      - run: node --check main.js
+      - name: Separate preview identity
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');p.name='linea-preview';p.productName='Linea Preview';p.build.productName='Linea Preview';p.build.appId='com.vegasdev.linea.preview';p.build.portable.artifactName='Linea-Preview.exe';delete p.build.publish;fs.writeFileSync('package.json',JSON.stringify(p,null,2));const f='main.js';let s=fs.readFileSync(f,'utf8');const marker='if (!app.requestSingleInstanceLock())';if(!s.includes(marker))throw Error('Missing single-instance marker');s=s.replace(marker,'fs.mkdirSync(path.join(app.getPath(\'appData\'), \'Linea Preview\'), {recursive:true}); app.setPath(\'userData\',path.join(app.getPath(\'appData\'), \'Linea Preview\')); '+marker).replace('com.vegasdev.linea\'','com.vegasdev.linea.preview\'');fs.writeFileSync(f,s);"
+          node --check main.js
+      - name: Build portable preview without publishing
+        run: npx electron-builder --win portable --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linea-Preview-Windows
+          path: dist/Linea-Preview.exe
+          if-no-files-found: error
+          retention-days: 14
