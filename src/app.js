@@ -511,6 +511,7 @@ function feedOnLoad(song) {
 // сердечко: песня из ленты переезжает в «Мои песни»
 function like(s) {
   if (!s || !s.feed) return;
+  if (songs.some((x) => x.id === s.id)) { toast('Уже в Моих песнях'); return; }
   delete s.feed;
   songs.unshift(s);
   saveSong(s);
@@ -582,6 +583,13 @@ function renderSongs() {
     el.tabIndex = 0;
     el.draggable = true;
     el.innerHTML = '<img alt=""><b></b><button class="del" type="button" title="Убрать из плеера" aria-label="Убрать песню">×</button><small></small>';
+    if (view === 'feed' && !s.feed) {
+      const saved = el.querySelector('.del');
+      saved.textContent = '✓';
+      saved.title = saved.ariaLabel = 'Уже в моей музыке';
+      saved.disabled = true;
+      saved.classList.add('savedTrack');
+    }
     if (s.feed) {
       const add = el.querySelector('.del');
       add.textContent = '+';
