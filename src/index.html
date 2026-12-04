@@ -380,26 +380,89 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
   html.mobile #play{width:60px;height:60px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Library / settings redesign. Existing dynamic theme and player remain intact. */
+.side{box-sizing:border-box;width:366px;padding:20px 14px 14px;gap:12px;border-right:1px solid var(--line);backdrop-filter:blur(20px) saturate(1.1)}
+.sideTop{padding:0 6px;font:22px var(--display)}
+.libraryTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:rgba(var(--shade-rgb),.35);border:1px solid var(--line)}
+.libraryTabs button{padding:10px 6px;border-radius:9px;font-size:12px;font-weight:700;color:var(--dim)}
+.libraryTabs button.on{background:var(--a1);color:var(--on-a1)}
+.libraryImport{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;align-items:stretch}
+.libraryImport .add{gap:8px;padding:8px;border:1px solid var(--line);background:var(--glass);border-radius:13px;overflow:hidden}
+.libraryImport .add .plus{width:28px;height:28px;font-size:17px;border-radius:8px}
+.libraryImport .add b{font-size:12px;line-height:1.3}
+.libraryImport .add small{font-size:10px;display:block;margin-top:3px}
+.libraryImport .netBtn{font-size:12px;text-align:center;border-radius:13px}
+.plHead{padding:2px 6px 0;font-size:12px;letter-spacing:.03em}
+.pls{max-height:27%;gap:3px;margin:0;padding:0 2px}
+.pl{grid-template-columns:32px minmax(0,1fr);column-gap:9px;padding:5px 8px;border-radius:10px}
+.pl .mos{width:32px;height:32px;border-radius:8px}
+.pl.on::before{display:none}
+.pl.on{box-shadow:inset 2px 0 var(--a1)}
+.libraryListHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 5px 0}
+.libraryListHead b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.libraryListHead span{font-size:12px;color:var(--dim);white-space:nowrap}
+.side>.find{padding:10px 13px;border-radius:10px;font-size:13px}
+.songs{gap:6px;margin:0;padding:1px 2px 10px}
+.song{flex:none;grid-template-columns:52px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:3px 11px;padding:8px;border:1px solid transparent;border-radius:13px;background:rgba(var(--fg-rgb),.035);animation:none;min-height:52px;transition:background .18s,border-color .18s}
+.song img{width:52px;height:52px;border-radius:9px;grid-column:1;grid-row:1/3}
+.song b{font-size:13px;grid-column:2;grid-row:1;align-self:end}
+.song small{font-size:11px;grid-column:2;grid-row:2;align-self:start}
+.song .del{grid-column:3;grid-row:1/3;opacity:1;font-size:16px;width:26px;height:28px}
+.song:hover{background:var(--glass-2)}
+.song.on{background:color-mix(in srgb,var(--a1) 13%,transparent);border-color:color-mix(in srgb,var(--a1) 42%,transparent)}
+.song.on::before{display:none}
+.song.on b{color:var(--a1)}
+.feedBox{padding:12px;max-height:34%;overflow:auto;border:1px solid var(--line)}
+.feedPlay{background:var(--a1);color:var(--on-a1)}
+@media(min-width:1200px){.app{left:366px;padding-left:28px}body.libHide .app{left:0}}
+#bgDlg{padding:12px;box-sizing:border-box}
+#bgDlg .settingsShell{box-sizing:border-box;width:min(960px,100%);height:min(740px,calc(100vh - 24px));max-height:calc(100dvh - 24px);padding:0;gap:0;overflow:hidden;background:rgba(var(--bg-rgb),.97);border-radius:24px;animation:pop .28s var(--ease) both}
+.settingsHeader{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line)}
+.settingsKicker{font-size:10px;font-weight:800;letter-spacing:.17em;color:var(--a1)}
+.settingsHeader h3{font:23px var(--display);margin-top:3px}
+.settingsLayout{display:grid;grid-template-columns:192px minmax(0,1fr);flex:1;min-height:0}
+.settingsNav{display:flex;flex-direction:column;gap:6px;padding:18px 12px;border-right:1px solid var(--line);overflow:auto;background:rgba(var(--shade-rgb),.12)}
+.settingsTab{padding:12px 14px;text-align:left;border-radius:10px;font-size:13px;font-weight:700;color:var(--dim)}
+.settingsTab:hover{background:var(--glass)}
+.settingsTab.on{color:var(--a1);background:color-mix(in srgb,var(--a1) 12%,transparent);box-shadow:inset 3px 0 var(--a1)}
+.settingsBody{min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px 26px 30px}
+.settingsPanel{display:grid;gap:16px}
+.settingsTitle{display:grid;gap:4px;padding:2px 0 8px}
+.settingsTitle h3{font:25px var(--display)}
+.settingsTitle p{font-size:13px}
+.settingsGroup{display:grid;gap:14px;background:rgba(var(--fg-rgb),.035);border:1px solid var(--line);border-radius:16px;padding:18px}
+.settingsGroup h4{font:700 14px var(--ui);margin:0 0 3px}
+.settingsGroup .chk{font-size:13px;font-weight:600;min-height:30px}
+.settingsGroup .field,.settingsGroup .rng,.settingsGroup .ovRow{font-size:13px}
+.settingsGroup .acts button{font-size:12px;padding:10px 13px;border-radius:10px}
+.settingsGroup .chipB{border-radius:10px;font-size:12px}
+.settingsGroup .ovRow{flex-wrap:wrap}
+.settingsGroup .ovRow>.find{flex:1;min-width:100px}
+@media(max-width:680px){#bgDlg{padding:6px}#bgDlg .settingsShell{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:18px}.settingsLayout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.settingsHeader{padding:12px 16px}.settingsNav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.settingsTab{white-space:nowrap;padding:9px 12px}.settingsBody{padding:14px}.settingsGroup{padding:12px}.settingsTitle h3{font-size:21px}}
+
 </style>
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
 
 <aside class="side" id="side" aria-label="Мои песни">
-  <div class="sideTop"><b>Мои песни</b><button class="x" id="libClose" aria-label="Закрыть">×</button></div>
-  <label class="add" id="drop">
+  <div class="sideTop"><b>Медиатека</b><button class="x" id="libClose" aria-label="Закрыть">×</button></div>
+  <nav class="libraryTabs" aria-label="Разделы медиатеки"><button id="libraryHome" class="on" aria-pressed="true">Моя музыка</button><button id="libraryDiscover" aria-pressed="false">Рекомендации</button></nav>
+  <div class="libraryImport" id="libraryImport"><label class="add" id="drop">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.ogg,.wav,.flac,.m4a,.mp4,.webm,.mov,.mkv" multiple>
       <span class="plus">+</span>
-      <span><b>Добавить песни</b><small>mp3, flac, wav или видео mp4: перетащи или нажми</small></span>
+      <span><b>Добавить песни</b><small>Файлы с устройства</small></span>
     </label>
-  <button class="netBtn" id="urlBtn">Из интернета: SoundCloud, YouTube, ссылка</button>
-  <div class="plHead"><b>Плейлисты</b><button class="mini" id="plNew" title="Новый плейлист" aria-label="Новый плейлист">+</button></div>
+  <button class="netBtn" id="urlBtn">Добавить по ссылке</button></div>
+  <div class="plHead" id="libraryPlaylists"><b>Плейлисты</b><button class="mini" id="plNew" title="Новый плейлист" aria-label="Новый плейлист">+</button></div>
   <div class="pls" id="pls"></div>
   <div class="feedBox" id="feedBox" hidden>
-    <small>Откуда брать песни. Правый клик по своему источнику — убрать.</small>
+    <b>Новая музыка</b><small>Рекомендации не меняют текущую очередь. Выбери песню или нажми «Играть».</small>
     <div class="feedSrc" id="feedSrc"></div>
-    <div class="feedActs"><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Новая лента</button></div>
+    <div class="feedActs"><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Обновить</button><button class="chip feedPlay" id="feedPlay">Играть</button></div>
   </div>
+  <div class="libraryListHead"><b id="libraryListTitle">Все песни</b><span id="libraryCount"></span></div>
   <input class="find" id="find" placeholder="Поиск по песням" spellcheck="false" aria-label="Поиск по песням">
   <div class="songs" id="songs"></div>
 </aside>
@@ -503,14 +566,16 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
   </div>
 </div>
 
-<div class="over" id="bgDlg" hidden>
-  <div class="card bgCard">
-    <h3>Настройки</h3>
-    <h4>Слова</h4>
-    <div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
-    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div>
-    <h4>Фон</h4>
-    <div class="seg" id="bgMode"><button data-m="cover">Обложка песни</button><button data-m="images">Свои картинки</button><button data-m="gradient">Градиент</button></div>
+<div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="lyrics" aria-pressed="false">Тексты</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
+    <label class="rng"><span>Прозрачность списка песен <b id="sideAV"></b></span><input type="range" id="sideA" min="0.2" max="1" step="0.05"></label>
+    <div class="field pcOnly">Иконка Linea<div class="icos" id="icos"><button class="icoB" data-ico="grey" title="Серый"><img src="icons/grey.png" alt="Серый"></button><button class="icoB" data-ico="white" title="Белый"><img src="icons/white.png" alt="Белый"></button><button class="icoB" data-ico="ice" title="Лёд"><img src="icons/ice.png" alt="Лёд"></button><button class="icoB" data-ico="lime" title="Лайм"><img src="icons/lime.png" alt="Лайм"></button><button class="icoB" data-ico="sunset" title="Закат"><img src="icons/sunset.png" alt="Закат"></button><button class="icoB" data-ico="red" title="Красный"><img src="icons/red.png" alt="Красный"></button><button class="icoB" data-ico="gold" title="Золото"><img src="icons/gold.png" alt="Золото"></button></div></div>
+    <div class="ovRow"><span>Цвет кнопок и волны</span><span class="cols"><button class="chipB" id="accAuto">Из обложки</button><input type="color" id="accCol" aria-label="Свой цвет"></span></div>
+    <div class="field">Стиль текста
+      <div class="seg" id="txMode"><button data-t="plain">Обычный</button><button data-t="cover">Перелив из обложки</button><button data-t="own">Свой перелив</button></div>
+      <span class="cols" id="txCols"><input type="color" id="tx1" aria-label="Цвет 1"><input type="color" id="tx2" aria-label="Цвет 2"><b class="txDemo" id="txDemo">Linea</b></span>
+    </div>
+    <label class="rng"><span>Размер слов <b id="lyrSizeV"></b></span><input type="range" id="lyrSize" min="0.7" max="1.5" step="0.05"></label>
+    <label class="chk pcOnly"><input type="checkbox" id="trayOn"><span></span>Крестик прячет Linea в трей, музыка играет дальше</label></div><div class="settingsGroup"><h4>Фон</h4><div class="seg" id="bgMode"><button data-m="cover">Обложка песни</button><button data-m="images">Свои картинки</button><button data-m="gradient">Градиент</button></div>
     <div id="bgImagesBox">
       <div class="thumbs" id="bgThumbs"></div>
       <label class="rng"><span>Смена картинки каждые <b id="bgIntV"></b></span><input type="range" id="bgInt" min="3" max="60" step="1"></label>
@@ -525,49 +590,24 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
     <label class="rng"><span>Затемнение <b id="bgDimV"></b></span><input type="range" id="bgDim" min="0" max="0.9" step="0.05"></label>
     <label class="rng"><span>Яркость <b id="bgBrightV"></b></span><input type="range" id="bgBright" min="0.5" max="1.5" step="0.05"></label>
     <label class="chk"><input type="checkbox" id="bgReact"><span></span>Фон дышит под бас</label>
-    <div class="acts"><button id="bgSong">Своя картинка для этой песни</button></div>
-    <h4>Вид</h4>
-    <div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
-    <label class="rng"><span>Прозрачность списка песен <b id="sideAV"></b></span><input type="range" id="sideA" min="0.2" max="1" step="0.05"></label>
-    <div class="field pcOnly">Иконка Linea<div class="icos" id="icos"><button class="icoB" data-ico="grey" title="Серый"><img src="icons/grey.png" alt="Серый"></button><button class="icoB" data-ico="white" title="Белый"><img src="icons/white.png" alt="Белый"></button><button class="icoB" data-ico="ice" title="Лёд"><img src="icons/ice.png" alt="Лёд"></button><button class="icoB" data-ico="lime" title="Лайм"><img src="icons/lime.png" alt="Лайм"></button><button class="icoB" data-ico="sunset" title="Закат"><img src="icons/sunset.png" alt="Закат"></button><button class="icoB" data-ico="red" title="Красный"><img src="icons/red.png" alt="Красный"></button><button class="icoB" data-ico="gold" title="Золото"><img src="icons/gold.png" alt="Золото"></button></div></div>
-    <div class="ovRow"><span>Цвет кнопок и волны</span><span class="cols"><button class="chipB" id="accAuto">Из обложки</button><input type="color" id="accCol" aria-label="Свой цвет"></span></div>
-    <div class="field">Стиль текста
-      <div class="seg" id="txMode"><button data-t="plain">Обычный</button><button data-t="cover">Перелив из обложки</button><button data-t="own">Свой перелив</button></div>
-      <span class="cols" id="txCols"><input type="color" id="tx1" aria-label="Цвет 1"><input type="color" id="tx2" aria-label="Цвет 2"><b class="txDemo" id="txDemo">Linea</b></span>
-    </div>
-    <label class="rng"><span>Размер слов <b id="lyrSizeV"></b></span><input type="range" id="lyrSize" min="0.7" max="1.5" step="0.05"></label>
-    <label class="chk pcOnly"><input type="checkbox" id="trayOn"><span></span>Крестик прячет Linea в трей, музыка играет дальше</label>
-    <h4>Звук и клавиши</h4>
-    <label class="field">Плавный переход между песнями<select id="xfSel"><option value="0">Выключен</option><option value="3">3 секунды</option><option value="6">6 секунд</option><option value="10">10 секунд</option></select></label>
+    <div class="acts"><button id="bgSong">Своя картинка для этой песни</button></div></div></section><section class="settingsPanel" data-settings-panel="audio" hidden><header class="settingsTitle"><h3>Звук</h3><p>Воспроизведение и управление</p></header><div class="settingsGroup"><h4>Звук и клавиши</h4><label class="field">Плавный переход между песнями<select id="xfSel"><option value="0">Выключен</option><option value="3">3 секунды</option><option value="6">6 секунд</option><option value="10">10 секунд</option></select></label>
     <div class="field">Эквалайзер<div class="seg" id="eqSeg"><button data-eq="0">Обычный</button><button data-eq="1">Бас</button><button data-eq="2">Голос</button><button data-eq="3">Ночь</button></div></div>
     <label class="chk"><input type="checkbox" id="normOn"><span></span>Выравнивать громкость песен</label>
     <p class="small">Эквалайзер и выравнивание работают для своих файлов. SoundCloud и YouTube играют в своём плеере — до их звука не дотянуться.</p>
     <label class="chk pcOnly"><input type="checkbox" id="keysG"><span></span>Клавиши ← → (песни), PgDn (играть) и PgUp (стоп) работают везде, даже в других программах и играх</label>
     <div class="ovRow pcOnly"><label class="chk"><input type="checkbox" id="ovOn"><span></span>Слова поверх игр</label><button class="chipB" id="ovMove" hidden>Подвинуть</button></div>
     <label class="field">Стекло<select id="glassSel"><option value="liquid">Жидкое: преломляет фон, как линза</option><option value="plain">Обычное: размытое, легче для слабых компьютеров</option></select></label>
-    <div class="ovRow" id="liteRow" hidden><span class="small">Эффекты упрощены: кадры не успевали</span><button class="chipB" id="liteOff">Вернуть</button></div>
-    <h4>Поиск</h4>
-    <p class="small">Поиск песен прямо в Linea идёт через YouTube. Нужен твой бесплатный ключ YouTube Data API: он хранится только на этом устройстве.</p>
-    <div class="ovRow"><input class="find" id="ytKey" spellcheck="false" placeholder="Ключ, начинается с AIza…" autocomplete="off"><button class="chipB" id="ytKeyChk">Проверить</button></div>
-    <h4>Перенос</h4>
-    <p class="small">Песни SoundCloud и YouTube, плейлисты, слова с правками и свои источники ленты — одним файлом .linea. Открой его в Linea на другом компьютере или телефоне: добавится то, чего там ещё нет.</p>
+    <div class="ovRow" id="liteRow" hidden><span class="small">Эффекты упрощены: кадры не успевали</span><button class="chipB" id="liteOff">Вернуть</button></div></div></section><section class="settingsPanel" data-settings-panel="lyrics" hidden><header class="settingsTitle"><h3>Тексты</h3><p>Караоке и синхронизация</p></header><div class="settingsGroup"><h4>Слова</h4><div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
+    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div></section><section class="settingsPanel" data-settings-panel="services" hidden><header class="settingsTitle"><h3>Сервисы</h3><p>Поиск и подключения</p></header><div class="settingsGroup"><h4>Поиск</h4><p class="small">Поиск песен прямо в Linea идёт через YouTube. Нужен твой бесплатный ключ YouTube Data API: он хранится только на этом устройстве.</p>
+    <div class="ovRow"><input class="find" id="ytKey" spellcheck="false" placeholder="Ключ, начинается с AIza…" autocomplete="off"><button class="chipB" id="ytKeyChk">Проверить</button></div></div><div class="settingsGroup"><h4>Last.fm</h4><p class="small">Отмечать прослушанное в профиле Last.fm. Нужны свои API key и Shared secret с last.fm/api/account/create — хранятся только на этом устройстве.</p>
+    <div class="fmIn" id="fmIn"><label class="field">API key<input class="find" id="fmKey" spellcheck="false" autocomplete="off"></label><label class="field">Shared secret<input class="find" id="fmSecret" spellcheck="false" autocomplete="off"></label></div>
+    <div class="ovRow"><span class="small" id="fmState"></span><button class="chipB" id="fmBtn">Войти</button></div></div><div class="settingsGroup pcOnly"><h4>Discord</h4><p class="small pcOnly">Показывать в профиле Discord, что играет. Создай приложение на discord.com/developers и вставь его Application ID — Discord напишет «Слушает» и название приложения. Пусто — выключено.</p>
+    <label class="field pcOnly">Application ID<input class="find" id="dcId" spellcheck="false" placeholder="Только цифры" autocomplete="off" inputmode="numeric"></label></div></section><section class="settingsPanel" data-settings-panel="data" hidden><header class="settingsTitle"><h3>Библиотека</h3><p>Перенос музыки и настроек</p></header><div class="settingsGroup"><h4>Перенос</h4><p class="small">Песни SoundCloud и YouTube, плейлисты, слова с правками и свои источники ленты — одним файлом .linea. Открой его в Linea на другом компьютере или телефоне: добавится то, чего там ещё нет.</p>
     <label class="chk" id="expRow"><input type="checkbox" id="expFiles"><span></span>Вместе со своими файлами<b id="expSize"></b></label>
     <div class="ovRow libRow"><button class="chipB" id="expBtn">Сохранить в файл</button><button class="chipB" id="impBtn">Открыть файл</button></div>
-    <input type="file" id="impFile" accept=".linea" hidden>
-    <h4>Last.fm</h4>
-    <p class="small">Отмечать прослушанное в профиле Last.fm. Нужны свои API key и Shared secret с last.fm/api/account/create — хранятся только на этом устройстве.</p>
-    <div class="fmIn" id="fmIn"><label class="field">API key<input class="find" id="fmKey" spellcheck="false" autocomplete="off"></label><label class="field">Shared secret<input class="find" id="fmSecret" spellcheck="false" autocomplete="off"></label></div>
-    <div class="ovRow"><span class="small" id="fmState"></span><button class="chipB" id="fmBtn">Войти</button></div>
-    <h4 class="pcOnly">Discord</h4>
-    <p class="small pcOnly">Показывать в профиле Discord, что играет. Создай приложение на discord.com/developers и вставь его Application ID — Discord напишет «Слушает» и название приложения. Пусто — выключено.</p>
-    <label class="field pcOnly">Application ID<input class="find" id="dcId" spellcheck="false" placeholder="Только цифры" autocomplete="off" inputmode="numeric"></label>
-    <h4>О Linea</h4>
-    <div class="ovRow aboutRow"><div class="about"><img id="aboutIco" src="icons/grey.png" alt=""><div><b>Linea</b><div class="small" id="verTxt">Версия</div><div class="small">Сделал Vegas · VegasDev</div></div></div><button class="chipB" id="updChk">Проверить обновления</button></div>
+    <input type="file" id="impFile" accept=".linea" hidden></div></section><section class="settingsPanel" data-settings-panel="about" hidden><header class="settingsTitle"><h3>О программе</h3><p>Версия и поддержка</p></header><div class="settingsGroup"><h4>О Linea</h4><div class="ovRow aboutRow"><div class="about"><img id="aboutIco" src="icons/grey.png" alt=""><div><b>Linea</b><div class="small" id="verTxt">Версия</div><div class="small">Сделал Vegas · VegasDev</div></div></div><button class="chipB" id="updChk">Проверить обновления</button></div>
     <div class="ovRow libRow aboutRow"><button class="chipB" id="aboutTg">Telegram</button><button class="chipB" id="aboutGh">GitHub</button><button class="chipB" id="aboutDon" hidden>Поддержать</button><button class="chipB" id="aboutBug">Сообщить о баге</button></div>
-    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> песни · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> громкость · <kbd>PgDn</kbd> играть · <kbd>PgUp</kbd> стоп · <kbd>Esc</kbd> закрыть</p>
-    <div class="acts"><button class="main" id="bgClose">Готово</button></div>
-  </div>
-</div>
+    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> песни · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> громкость · <kbd>PgDn</kbd> играть · <kbd>PgUp</kbd> стоп · <kbd>Esc</kbd> закрыть</p></div></section></div></div></div></div>
 <input type="file" id="bgFile" accept="image/*" multiple hidden>
 <input type="file" id="bgSongFile" accept="image/*" hidden>
 
