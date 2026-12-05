@@ -17,6 +17,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 
 // мост страница ↔ Android: ссылки из «Поделиться», кнопки уведомления, «Назад», музыка в фоне
 @CapacitorPlugin(name = "Linea")
@@ -42,6 +44,47 @@ public class LineaPlugin extends Plugin {
         return true;
     }
 
+    static void nativeState(String token, String event, int pos, int dur, boolean playing) {
+        if(inst==null) return;
+        JSObject o=new JSObject(); o.put("token",token); o.put("event",event); o.put("pos",pos); o.put("dur",dur); o.put("playing",playing);
+        inst.notifyListeners("nativeState",o);
+    }
+    private File nativeFile(PluginCall call) {
+        String token=call.getString("token","");
+        if(!token.matches("[a-zA-Z0-9_-]{1,80}")) throw new IllegalArgumentException("Invalid audio token");
+        return new File(getContext().getCacheDir(),"linea-audio-"+token);
+    }
+    @PluginMethod public void nativeWrite(PluginCall call) {
+        try {
+            File file=nativeFile(call);
+            byte[] data=Base64.decode(call.getString("b64",""),Base64.DEFAULT);
+            if(data.length>524288) throw new IllegalArgumentException("Chunk too large");
+            boolean first=Boolean.TRUE.equals(call.getBoolean("first",false));
+            try(FileOutputStream out=new FileOutputStream(file,!first)) { out.write(data); }
+            call.resolve();
+        } catch(Exception e) { call.reject("Не удалось сохранить аудио"); }
+    }
+    @PluginMethod public void nativeDiscard(PluginCall call) {
+        try { nativeFile(call).delete(); call.resolve(); } catch(Exception e) { call.reject("Invalid audio token"); }
+    }
+    @PluginMethod public void nativeOpen(PluginCall call) {
+        try {
+            if(!nativeFile(call).isFile()) throw new IllegalArgumentException("Audio missing");
+            Intent i=new Intent(getContext(),PlayService.class).setAction("nativeOpen");
+            i.putExtra("token",call.getString("token")); i.putExtra("title",call.getString("title","Linea")); i.putExtra("artist",call.getString("artist",""));
+            i.putExtra("volume",call.getDouble("volume",.8).floatValue()); i.putExtra("rate",call.getDouble("rate",1.0).floatValue()); i.putExtra("seek",call.getDouble("seek",0.0).intValue());
+            ContextCompat.startForegroundService(getContext(),i); call.resolve();
+        } catch(Exception e) { call.reject("Не удалось запустить фоновый плеер"); }
+    }
+    @PluginMethod public void nativeControl(PluginCall call) {
+        if(getActivity()==null) { call.resolve(); return; }
+        getActivity().runOnUiThread(() -> {
+            PlayService s=PlayService.instance;
+            if(s!=null) s.control(call.getString("act",""),call.getDouble("value",0.0));
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void playing(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && getActivity() != null) {
@@ -54,8 +97,11 @@ public class LineaPlugin extends Plugin {
         i.putExtra("pos", call.getDouble("pos", 0.0).longValue());
         i.putExtra("dur", call.getDouble("dur", 0.0).longValue());
         i.putExtra("art", call.getString("art", ""));
+        i.putExtra("nativeToken",call.getString("nativeToken",""));
         try {
-            ContextCompat.startForegroundService(getContext(), i);
+            if (!call.getString("nativeToken","").isEmpty()) { if(PlayService.instance != null) getContext().startService(i); }
+            else if (Boolean.TRUE.equals(call.getBoolean("playing",false))) ContextCompat.startForegroundService(getContext(), i);
+            else if (PlayService.instance != null) getContext().startService(i);
         } catch (Exception e) {
             // Android не даёт запускать службу из фона — уведомление обновится, когда вернёшься в Linea
         }

@@ -217,6 +217,44 @@ class NetDeck extends EventTarget {
   removeAttribute() { this.paused = true; bridge({ cmd: 'stop' }); }
   fire(n) { this.dispatchEvent(new Event(n)); }
 }
+// Android files use a real native player owned by the foreground service.
+class NativeDeck extends EventTarget {
+  constructor(api) {
+    super(); this.api=api; this.paused=true; this.t=0; this.d=0; this.v=settings.volume; this.rate=1; this.token=''; this.song=null; this.opened=false; this.pending=false; this.generation=0;
+    api.listen(m=>{
+      if(m.token!==this.token || !this.opened)return;
+      this.t=m.pos/1000; if(m.dur>0)this.d=m.dur/1000;
+      this.paused=!m.playing;
+      this.fire(m.event);
+      if(m.event==='error'){this.opened=false;this.token='';}
+    });
+  }
+  fire(e){this.dispatchEvent(new Event(e));}
+  get currentTime(){return this.t;}
+  set currentTime(v){this.t=Math.max(0,Number(v)||0); if(this.opened)this.api.control('seek',Math.round(this.t*1000)).catch(()=>{});else this.fire('seeked');}
+  get duration(){return this.d;}
+  get volume(){return this.v;}
+  set volume(v){this.v=v;if(this.opened)this.api.control('volume',v).catch(()=>{});}
+  get playbackRate(){return this.rate;}
+  set playbackRate(v){this.rate=v;if(this.opened)this.api.control('rate',v).catch(()=>{});}
+  open(song){this.removeAttribute();this.song=song;this.d=(song.duration||0)/1000;}
+  async play(){
+    if(!this.song||this.pending)return;
+    if(this.opened){this.api.control('play').catch(()=>{});return;}
+    const g=++this.generation,token='a'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+    this.token=token;this.pending=true;this.paused=false;
+    try{
+      await this.api.stage(token,this.song.blob,()=>g===this.generation);
+      if(g!==this.generation)throw Error('cancelled');
+      this.opened=true;
+      await this.api.open({token,title:this.song.name,artist:this.song.artist||'',volume:this.v,rate:this.rate,seek:Math.round(this.t*1000)});
+    }catch(e){await this.api.discard(token);if(g===this.generation){this.opened=false;this.token='';this.paused=true;this.fire('error');this.fire('pause');}}
+    finally{if(g===this.generation)this.pending=false;}
+  }
+  pause(){if(this.pending&&!this.opened){this.generation++;this.pending=false;this.token='';this.paused=true;this.fire('pause');}else if(this.opened)this.api.control('pause').catch(()=>{});}
+  removeAttribute(){this.generation++;this.pending=false;if(this.opened)this.api.control('stop').catch(()=>{});this.opened=false;this.token='';this.song=null;this.paused=true;this.t=0;this.d=0;}
+}
+const native = window.lnApp?.nativeAudio ? new NativeDeck(window.lnApp.nativeAudio) : null;
 const net = new NetDeck();
 net.v = settings.volume;
 addEventListener('message', (e) => {
@@ -301,17 +339,17 @@ function fileDuration(file) {
     a.src = url;
   });
 }
-async function addFiles(list) {
+async function addFiles(list, sourceUrl = '') {
   let added = 0, first = null;
   for (const [k, file] of list.entries()) {
-    const id = 'f' + hashStr(`${file.name}|${file.size}|${file.lastModified}`).toString(36);
+    const id = sourceUrl ? 'dl'+hashStr(sourceUrl).toString(36) : 'f' + hashStr(`${file.name}|${file.size}|${file.lastModified}`).toString(36);
     if (songs.some((s) => s.id === id)) continue;
     showLoading('Добавляю песни', file.name, k / list.length);
     const duration = await fileDuration(file);
     if (duration < 0) { toast(`Не получилось открыть ${file.name}`); continue; }
     const vid = isVideoFile(file);
     const tags = vid ? { cover: await videoFrame(file) } : await readTags(file);
-    const song = { id, name: tags.title || cleanName(file.name), artist: tags.artist || '', cover: tags.cover || null, blob: file, duration, added: Date.now() };
+    const song = { id, name: tags.title || cleanName(file.name), artist: tags.artist || '', cover: tags.cover || null, blob: file, duration, added: Date.now(), ...(sourceUrl ? {sourceUrl} : {}) };
     if (!(await DB.put(song))) continue; // не легла в базу — не показываем, иначе после перезапуска пропадёт молча
     songs.unshift(song);
     if (plById(view)) plById(view).ids.push(song.id);
@@ -393,7 +431,7 @@ async function addUrl(text) {
       showLoading('Скачиваю песню', p.url, 0);
       const f = await window.lnApp.netFile(p.url);
       $('loading').hidden = true;
-      await addFiles([new File([f.buf], f.name, { type: f.type })]);
+      await addFiles([new File([f.buf], f.name, { type: f.type })], p.url);
       return;
     }
     if (p.list) { await importList(p); return; }
@@ -695,7 +733,7 @@ function renderSongs() {
   const list = listOf(view);
   const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
   const shown = list.filter((s) => (!query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query)) &&
-    (source === 'all' || (source === 'local' ? !s.kind : !!s.kind)));
+    (source === 'all' || (source === 'offline' ? !!s.blob && !s.kind : source === 'downloaded' ? !!s.sourceUrl && !!s.blob : source === 'local' ? !s.kind : !!s.kind)));
   if (view !== 'feed' && (settings.librarySort === 'name' || settings.librarySort === 'artist')) {
     const key = settings.librarySort;
     shown.sort((a,b) => String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { numeric: true, sensitivity: 'base' }));
@@ -1140,6 +1178,7 @@ const PATH = { play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z' };
 function play(fadeIn) {
   if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
   if(cur.kind==='yt'&&!cur.vid){if(!settings.ytKey){toast('Для этой записи нужен ключ YouTube API');return;}load(cur,true);return;}
+  if (native && audio === native) { native.play(); return; }
   // анализатор баса для обложки и громкость каждой деки: подключаем один раз, после первого нажатия
   if (!actx) {
     actx = new AudioContext();
@@ -1219,7 +1258,9 @@ async function load(song, autoplay) {
   recSession=settings.recPersonal===false?null:{song,seconds:0,at:performance.now(),pos:0};
   if (sync) syncDone(false);
   // плавный переход: старая песня затихает на своей деке, новая нарастает на другой (песни из интернета — без него)
-  const fade = !!(autoplay && actx && settings.xfade && cur && cur !== song && !audio.paused && audio !== net && !song.kind);
+  const useNative = !!(native && !song.kind && song.blob && !isVideoFile(song.blob));
+  if(native && audio===native){native.removeAttribute();audio=decks[0];}
+  const fade = !!(!useNative && autoplay && actx && settings.xfade && cur && cur !== song && !audio.paused && audio !== net && !song.kind);
   if (audio === net && !song.kind) { net.removeAttribute('src'); audio = decks[0]; }
   const other = decks[decks[0] === audio ? 1 : 0];
   if (fade) { fadeOut(audio); audio = other; } else other.pause();
@@ -1245,6 +1286,8 @@ async function load(song, autoplay) {
       radioFailures=0;waveDirty = true;
     }
     net.open(song, autoplay);
+  } else if (useNative) {
+    audio.pause(); audio=native; native.open(song); native.playbackRate=SPEEDS[settings.speed||0][0];
   } else {
     setSrc(audio, song.blob);
     deckSong.set(audio, song); soundFx(0); // дека пока молчит — новую громкость ставим сразу
@@ -1300,13 +1343,14 @@ function setVolume(v) {
   settings.volume = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
   decks.forEach((d) => { d.volume = settings.volume; });
   net.volume = settings.volume;
+  if(native)native.volume=settings.volume;
   $('vol').value = settings.volume;
   $('vol').style.setProperty('--pos', settings.volume * 100 + '%');
   saveSettings();
 }
 // события слушаем у обеих дек, но реагируем только на текущую
 // телефон: уведомление с названием и кнопками, пока играет музыка
-const mediaPush = () => { if (cur && window.lnApp && window.lnApp.media) window.lnApp.media({ id: cur.id, title: cur.name, artist: cur.artist || '', playing: !audio.paused, pos: audio.currentTime || 0, dur: audio.duration || cur.duration / 1000 || 0, img: cur.img }); msPush(); };
+const mediaPush = () => { if (cur && window.lnApp && window.lnApp.media && (audio !== native || native.opened)) window.lnApp.media({ nativeToken: audio===native ? native.token : '', id: cur.id, title: cur.name, artist: cur.artist || '', playing: !audio.paused, pos: audio.currentTime || 0, dur: audio.duration || cur.duration / 1000 || 0, img: cur.img }); msPush(); };
 // ПК: плашка Windows (SMTC), «динамический остров» и медиаклавиши берут название, обложку, время и кнопки из navigator.mediaSession
 let msKey = '', keep = null, keepT = 0;
 function msPush() {
@@ -1363,7 +1407,7 @@ function keepSync(soon) {
     keepT = setTimeout(() => { keepT = 0; if (audio !== net || net.paused) keep.pause(); }, soon ? 250 : 1500);
   }
 }
-const onDeck = (ev, fn) => [...decks, net].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
+const onDeck = (ev, fn) => [...decks, net, ...(native?[native]:[])].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
 let xfading = false;
 onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; });
 onDeck('seeked', () => { vSync(true); mediaPush(); });
@@ -1371,7 +1415,7 @@ onDeck('ratechange', () => { vSync(false); msPush(); });
 onDeck('pause', () => { vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; });
 // за несколько секунд до конца начинаем следующую — получается переход без тишины
 onDeck('timeupdate', () => {
-  if (!settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net) return;
+  if (!settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net || audio === native) return;
   if ((audio.duration - audio.currentTime) / audio.playbackRate <= settings.xfade) { xfading = true; step(1); }
 });
 onDeck('ended', () => {
@@ -1972,6 +2016,7 @@ function showModes() {
 $('spd').addEventListener('click', () => {
   settings.speed = ((settings.speed || 0) + 1) % SPEEDS.length;
   decks.forEach((d) => { d.defaultPlaybackRate = d.playbackRate = SPEEDS[settings.speed][0]; });
+  if(native)native.playbackRate=SPEEDS[settings.speed][0];
   saveSettings(); showModes();
 });
 $('shuf').addEventListener('click', () => { settings.shuffle = !settings.shuffle; saveSettings(); showModes(); upText(); });

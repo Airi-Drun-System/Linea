@@ -30,6 +30,19 @@
   }
   window.lnApp = {
     mobile: true,
+    nativeAudio: {
+      listen: fn => L.addListener('nativeState',fn),
+      stage: async (token, blob, valid) => {
+        for(let at=0;at<blob.size;at+=524288) {
+          if(!valid()) throw new Error('cancelled');
+          const b64=await new Promise((res,rej)=>{const reader=new FileReader();reader.onload=()=>res(String(reader.result).split(',')[1]);reader.onerror=rej;reader.readAsDataURL(blob.slice(at,at+524288));});
+          await L.nativeWrite({token,b64,first:at===0});
+        }
+      },
+      open: data => L.nativeOpen(data),
+      control: (act,value=0) => L.nativeControl({act,value}),
+      discard: token => L.nativeDiscard({token}).catch(()=>{}),
+    },
     catalogJson: async url=>{
       if(!catalogAllowed(url))throw new Error('Unsupported catalog request');
       const http=window.Capacitor?.Plugins?.CapacitorHttp;
@@ -86,7 +99,7 @@
           artId = st.id;
         } catch { art = ''; }
       }
-      return L.playing({ title: st.title, artist: st.artist, playing: st.playing, pos: Math.round(st.pos * 1000), dur: Math.round(st.dur * 1000), art: st.id === artId ? art : '' }).catch(() => {});
+      return L.playing({ title: st.title, artist: st.artist, playing: st.playing, pos: Math.round(st.pos * 1000), dur: Math.round(st.dur * 1000), art: st.id === artId ? art : '', nativeToken: st.nativeToken || '' }).catch(() => {});
     },
     // «Перенос»: куда сохранить, спрашивает Android; файл передаём кусками — со своими песнями он бывает большим
     saveFile: async (name, blob, progress) => {
