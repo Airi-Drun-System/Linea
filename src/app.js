@@ -1705,7 +1705,7 @@ function drawWave() {
   const now = performance.now(), dt = Math.min(0.05, (now - waveLast) / 1000);
   waveLast = now;
   const v = cur && audio.duration ? (seeking ? $('seek').value / 1000 : audio.currentTime / audio.duration) : 0;
-  const px = Math.round(v * w), playing = !!cur && !audio.paused;
+  const px = Math.max(0,Math.min(w,Math.round(v * w))), playing = !!cur && !audio.paused;
   const target = settings.waveStyle === 'bars' ? 1 : settings.waveStyle === 'line' ? 0 : waveHover || seeking ? 1 : 0;
   const still = reducedMotion();
   waveMorph += (target - waveMorph) * (still ? 1 : Math.min(1, dt * 10));
@@ -1716,18 +1716,25 @@ function drawWave() {
   const a1 = getComputedStyle(document.documentElement).getPropertyValue('--a1').trim() || '#fff';
   const line = 4, mid = h / 2 + 8, rest = `rgba(${fgRGB()},.22)`;
   const A = 3.2 * waveAmp * (1 - m), L = 26;
-  const wy = (xx) => mid + A * Math.min(1, xx / 14) * Math.sin((xx / L) * 6.283 - wavePhase);
+  // Smoothstep envelope: both ends meet the baseline with zero slope.
+  const taper = u => { u=Math.max(0,Math.min(1,u)); return u*u*(3-2*u); };
+  const wy = xx => mid + A * taper(xx/14) * taper((px-xx)/18) * Math.sin((xx/L)*6.283-wavePhase);
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.clearRect(0, 0, w, h);
   let ground = mid;
   if (m < 0.03) {
-    x.fillStyle = rest; x.beginPath(); x.roundRect(px, mid - line / 2, Math.max(0, w - px), line, line / 2); x.fill();
-    // сыгранная часть — волна
-    x.strokeStyle = a1; x.lineWidth = line; x.lineCap = 'round'; x.lineJoin = 'round';
-    x.beginPath(); x.moveTo(0, wy(0));
-    for (let xx = 2; xx <= px; xx += 2) x.lineTo(xx, wy(xx));
-    x.stroke();
-    ground = wy(px) - line / 2;
+    // A continuous thin rail across the whole track, with the played wave above it.
+    x.lineCap = 'round'; x.lineJoin = 'round';
+    x.strokeStyle=rest; x.lineWidth=2;
+    x.beginPath(); x.moveTo(1,mid); x.lineTo(Math.max(1,w-1),mid); x.stroke();
+    if(px>0){
+      x.strokeStyle=a1; x.lineWidth=line;
+      x.beginPath(); x.moveTo(Math.min(px,2),mid);
+      for(let xx=2;xx<px;xx+=2)x.lineTo(xx,wy(xx));
+      x.lineTo(px,mid); // exact endpoint, even for an odd pixel
+      x.stroke();
+    }
+    ground=mid-line/2;
   } else {
     const bw = step - 2 * m;
     for (let k = 0; k < n; k++) {
@@ -1738,7 +1745,12 @@ function drawWave() {
       if (bx <= px && px < bx + step) ground = mid - bh / 2;
     }
   }
-  if (cur && settings.mascot !== false) drawCatRabbit(x, Math.max(10, Math.min(w - 16, px)), ground, now / 1000, playing && !still);
+  if(cur){
+    const markerX=Math.max(2,Math.min(w-2,px)), markerH=m<.03?10:Math.max(10,mid-ground+4);
+    x.strokeStyle=a1;x.lineWidth=3;x.lineCap='round';
+    x.beginPath();x.moveTo(markerX,mid-markerH/2);x.lineTo(markerX,mid+markerH/2);x.stroke();
+    if(settings.mascot!==false)drawCatRabbit(x,Math.max(10,Math.min(w-16,px)),Math.min(ground,mid-markerH/2),now/1000,playing&&!still);
+  }
 }
 $('seek').parentElement.addEventListener('pointerenter', () => { waveHover = true; waveDirty = true; });
 $('seek').parentElement.addEventListener('pointerleave', () => { waveHover = false; waveDirty = true; });
@@ -1834,7 +1846,7 @@ setInterval(() => {
 
 // ==================== частицы: независимый от аудио цикл ====================
 const fxCv = $('fx'), fxG = fxCv.getContext('2d');
-const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti'];
+const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti','cabbitfall'];
 const FX_RANGES = {fxDensity:'%',fxSpeed:'%',fxSize:'%',fxOpacity:'%',fxWind:'%'};
 let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt = -Infinity, fxAccent = '#ffffff', fxFg = '#ffffff';
 const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
@@ -1844,12 +1856,13 @@ function renderFxControls(){
   $('fxBeat').checked=settings.fxBeat!==false;
   $('fxColorMode').value=settings.fxColorMode;
   $('fxColor').value=settings.fxColor;
-  $('fxColor').disabled=settings.fxColorMode!=='custom';
+  $('fxColor').disabled=settings.fxColorMode!=='custom'||settings.fx==='cabbitfall';
+  $('fxColorMode').disabled=settings.fx==='cabbitfall';
   $('fxRate').value=settings.fxRate;
 }
 function fxNew(anywhere,mode=settings.fx){
-  const z=Math.random(),r=.8+z*2.6;
-  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+20:-20),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360)};
+  const z=Math.random(),r=.8+z*2.6,margin=mode==='cabbitfall'?64:20;
+  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360)};
 }
 function fxResize(){
   const dpr=Math.min(devicePixelRatio||1,lite?1:1.25);
@@ -1858,7 +1871,8 @@ function fxResize(){
   if(fxCv.width!==w||fxCv.height!==h){fxCv.width=w;fxCv.height=h;}
   fxG.setTransform(dpr,0,0,dpr,0,0);
   const density=fxLimit(settings.fxDensity,20,250,100)/100;
-  const n=lite>1||settings.fx==='off'?0:Math.round(Math.min(lite?90:260,fxW*fxH/9000*density/(lite?2:1)));
+  const cats=settings.fx==='cabbitfall';
+  const n=lite>1||settings.fx==='off'?0:Math.round(Math.min(cats?(lite?16:40):(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1)));
   fxParts=Array.from({length:n},()=>fxNew(true));
   fxCleared=false;fxLast=0;fxPaletteAt=-Infinity;
 }
@@ -1889,11 +1903,24 @@ function fxFrame(now){
     p.ph+=dt*.8*speed;
     const sway=Math.sin(p.ph)*p.sw, move=dt*speed*boost;
     const rising=mode==='dust'||mode==='embers'||mode==='bubbles';
-    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:rising?-.35:1;
+    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:mode==='cabbitfall'?1.1:rising?-.35:1;
     p.y+=p.vy*move*vertical;
     p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
-    if(p.y>fxH+20||p.y<-20){Object.assign(p,fxNew(false,mode));}
-    if(p.x<-20)p.x=fxW+20;else if(p.x>fxW+20)p.x=-20;
+    const margin=mode==='cabbitfall'?64:20;
+    if(p.y>fxH+margin||p.y<-margin){Object.assign(p,fxNew(false,mode));}
+    if(p.x<-margin)p.x=fxW+margin;else if(p.x>fxW+margin)p.x=-margin;
+    if(mode==='cabbitfall'){
+      // Reuse the existing transparent mascot asset; no per-particle canvases or images.
+      if(crImg.complete&&crImg.naturalWidth&&crImg.naturalHeight){
+        const hh=Math.min(58,(16+p.z*18)*size),ww=hh*crImg.naturalWidth/crImg.naturalHeight;
+        fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity);
+        fxG.save();
+        fxG.translate(p.x,p.y);fxG.rotate(Math.sin(p.ph+p.rot)*.38);
+        fxG.drawImage(crImg,-ww/2,-hh/2,ww,hh);
+        fxG.restore();
+      }
+      continue;
+    }
     const r=p.r*size;
     const twinkle=mode==='stars'||mode==='dust'||mode==='embers'?.6+.4*Math.sin(p.ph*3):1;
     fxG.globalAlpha=Math.min(1,p.a*opacity*twinkle*(1+pulse*.2));
@@ -1911,7 +1938,7 @@ function fxFrame(now){
 addEventListener('resize',fxResize);
 fxResize();
 $('vidBg').addEventListener('change',()=>{settings.videoBg=$('vidBg').checked;saveSettings();applyBg();});
-$('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();fxResize();});
+$('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();renderFxControls();fxResize();});
 for(const [id,suffix] of Object.entries(FX_RANGES)){
   $(id).addEventListener('input',()=>{$(id+'V').textContent=$(id).value+suffix;});
   $(id).addEventListener('change',()=>{settings[id]=Number($(id).value);saveSettings();if(id==='fxDensity')fxResize();});
