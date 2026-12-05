@@ -190,6 +190,7 @@ const listWait = new Map();
 function bridge(m) {
   if (bridgeUp) { bridgeEl.contentWindow.postMessage(m, bridgeOrigin); return; }
   if (!window.lnApp?.bridgeUrl) return;
+  if(m.cmd==='open'||m.cmd==='stop')bridgeQ=bridgeQ.filter(x=>x.cmd==='list'||x.cmd==='vol');
   bridgeQ.push(m);
   if (bridgeEl) return;
   bridgeEl = document.createElement('iframe');
@@ -203,18 +204,18 @@ function bridge(m) {
 class NetDeck extends EventTarget {
   constructor() { super(); this.t = 0; this.d = 0; this.v = 1; this.paused = true; this.playbackRate = this.defaultPlaybackRate = 1; this.preservesPitch = false; this.err = ''; }
   get currentTime() { return this.t; }
-  set currentTime(t) { this.t = Math.max(0, t); bridge({ cmd: 'seek', t: this.t }); this.fire('seeked'); }
+  set currentTime(t) { this.t = Math.max(0, t); bridge({ cmd: 'seek', n:openN, t: this.t }); this.fire('seeked'); }
   get duration() { return this.d; }
   get volume() { return this.v; }
   set volume(v) { this.v = v; if (bridgeEl) bridge({ cmd: 'vol', v }); }
   open(song, play) {
-    this.t = 0; this.d = (song.duration || 0) / 1000; this.paused = !play;
+    this.t = 0; this.d = (song.duration || 0) / 1000; this.paused = !play; this.err='';
     bridge({ cmd: 'vol', v: this.v });
     bridge({ cmd: 'open', n: ++openN, kind: song.kind, src: song.kind === 'yt' ? song.vid : song.url, play: !!play, t: 0 });
   }
-  play() { this.paused = false; bridge({ cmd: 'play' }); return Promise.resolve(); }
-  pause() { if (!this.paused) { this.paused = true; this.fire('pause'); } bridge({ cmd: 'pause' }); }
-  removeAttribute() { this.paused = true; bridge({ cmd: 'stop' }); }
+  play() { this.paused = false; bridge({ cmd: 'play', n:openN }); return Promise.resolve(); }
+  pause() { if (!this.paused) { this.paused = true; this.fire('pause'); } bridge({ cmd: 'pause', n:openN }); }
+  removeAttribute() { this.paused = true; this.t=0; this.d=0; if(bridgeEl)bridge({ cmd: 'stop', n:++openN }); }
   fire(n) { this.dispatchEvent(new Event(n)); }
 }
 const net = new NetDeck();
@@ -224,7 +225,7 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (m.ev === 'hello') { bridgeUp = true; const q = bridgeQ; bridgeQ = []; q.forEach(bridge); return; }
   if (m.ev === 'list') { const w = listWait.get(m.req); if (w) w.done(m); return; }
-  if (m.n !== openN) return; // событие от прошлой песни
+  if (m.n !== openN || audio!==net) return; // ignore retired playback sessions
   if (m.ev === 'time') {
     net.t = m.t; if (m.d) net.d = m.d;
     net.fire('timeupdate');
@@ -1228,7 +1229,8 @@ async function load(song, autoplay) {
   fmNew(song);
   store.set('ln.last', song.id);
   if (song.kind) {
-    if (audio !== net) { audio.pause(); audio = net; }
+    decks.forEach(d=>d.pause()); // no local deck may survive a switch to an online source
+    audio = net;
     if (song.kind === 'yt' && !song.vid) { // песня из списка названий: ищем её на YouTube, когда до неё дошла очередь
       net.removeAttribute('src');
       showSong(); upText(); renderSongs();
@@ -1256,7 +1258,7 @@ async function load(song, autoplay) {
   if (slideDir) { const c = document.querySelector('.cover'); c.classList.remove('inNext', 'inPrev'); void c.offsetWidth; c.classList.add(slideDir > 0 ? 'inNext' : 'inPrev'); slideDir = 0; }
   waveDirty = true;
   if (song.blob) waveOf(song);
-  if (autoplay) play(fade);
+  if (autoplay && audio!==net) play(fade);
   showModes();
   await songImage(song);
   if (cur !== song || generation!==loadGeneration) return;
