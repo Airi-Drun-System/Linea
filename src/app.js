@@ -7,7 +7,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
 const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
-const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
+const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 // Retire the experimental glass theme without affecting library or playback preferences.
@@ -487,6 +487,38 @@ let feedBusy = null;
 settings.feedOff = settings.feedOff || []; // выключенные источники
 settings.feedOwn = settings.feedOwn || []; // свои: [{ id, name, url }]
 const seen = new Set(store.get('ln.seen', []));
+const recPrefs = new Map(store.get('ln.recPrefs', []).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&Number.isFinite(x[1])));
+const recArtist = x=>String(x||'').trim().toLowerCase().slice(0,150);
+const recScore = k=>recPrefs.get(k)||0;
+function recAdjust(song,delta){
+  if(!song||settings.recPersonal===false)return;
+  const artist=recArtist(song.artist);
+  for(const key of [artist?'a:'+artist:'',song.recSource?'s:'+song.recSource:''].filter(Boolean)){
+    const v=Math.max(-12,Math.min(24,recScore(key)+delta));recPrefs.delete(key);recPrefs.set(key,v);
+  }
+  while(recPrefs.size>500)recPrefs.delete(recPrefs.keys().next().value);
+  store.set('ln.recPrefs',[...recPrefs]);
+}
+let recSession=null;
+function recFinish(){
+  if(!recSession)return;
+  const {song,seconds}=recSession;recSession=null;
+  if(seconds>=Math.min(35,Math.max(10,(song.duration||180000)/1000*.5)))recAdjust(song,1);
+  else if(seconds>=2&&seconds<8)recAdjust(song,-.5);
+}
+function recTick(now){
+  if(!cur||!recSession||recSession.song!==cur)return;
+  const dt=(now-recSession.at)/1000;
+  if(dt<.5)return;
+  const pos=Number(audio.currentTime)||0,dp=pos-recSession.pos;
+  if(!audio.paused&&dt<5&&dp>0&&dp<dt*2.5+.25)recSession.seconds+=Math.min(dt,dp);
+  recSession.at=now;recSession.pos=pos;
+}
+function recRank(item,source,artists){
+  if(settings.recPersonal===false)return Math.random()*4;
+  const a=recArtist(item.artist), affinity=a?recScore('a:'+a):0;
+  return Math.random()*5+Math.max(-8,Math.min(10,affinity))+(artists.has(a)?2:0)+Math.max(-5,Math.min(6,recScore('s:'+source)))*.5+(item.title?.length?1:0);
+}
 const feedSrcs = () => [...FEED_BASE, ...settings.feedOwn].filter((x) => !settings.feedOff.includes(x.id));
 // «артисты из моих песен»: страницы авторов треков SoundCloud, которые уже есть в библиотеке
 const myArtists = () => [...new Set(songs.filter((x) => x.kind === 'sc' && /^https:\/\/soundcloud\.com\/[^/]+\/[^/]+/.test(x.url || '')).map((x) => x.url.split('/').slice(0, 4).join('/')))];
@@ -498,10 +530,11 @@ function feedFill(refresh = false) {
   const controller = new AbortController(), signal = controller.signal;
   feedController = controller;
   const task = (async () => {
-    const urls = feedSrcs().flatMap((x) => (x.id === 'mine' ? myArtists() : x.urls || [x.url])).filter(Boolean);
+    const artists=new Set(songs.map(s=>recArtist(s.artist)).filter(Boolean));
+    const urls=feedSrcs().flatMap(x=>(x.id==='mine'?myArtists():x.urls||[x.url]).filter(Boolean).map(url=>({url,source:x.id,rank:Math.random()*5+(settings.recPersonal===false?0:Math.max(-5,Math.min(8,recScore('s:'+x.id)))+(x.id==='mine'?2:0))}))).sort((a,b)=>b.rank-a.rank);
     const batch = [], cache = refresh ? new Map() : feedLists;
     for (let tries = 0; tries < 5 && urls.length && !signal.aborted; tries++) {
-      const url = urls.splice(Math.floor(Math.random() * urls.length), 1)[0];
+      const {url,source}=urls.shift();
       const p = parseNetUrl(url), kind = p && p.kind === 'yt' ? 'yt' : 'sc';
       if (!cache.has(url)) {
         const r = await netList(kind, kind === 'yt' ? p.list : url, signal);
@@ -510,16 +543,16 @@ function feedFill(refresh = false) {
         cache.set(url, r.items || []);
       }
       const have = new Set([...songs, ...feed].map(x=>x.id).concat(batch.map(netId)));
-      const pool = cache.get(url).map(it=>Object.assign({kind},it)).filter(it=>!have.has(netId(it))&&!seen.has(netId(it)));
-      pool.sort(()=>Math.random()-.5).sort((a,b)=>!!b.title-!!a.title);
-      batch.push(...pool.slice(0,4));
+      const pool=cache.get(url).map(it=>Object.assign({kind},it,{recSource:source})).filter(it=>!have.has(netId(it))&&!seen.has(netId(it)));
+      const ranked=pool.map(it=>({it,rank:recRank(it,source,artists)})).sort((a,b)=>b.rank-a.rank);
+      batch.push(...ranked.slice(0,4).map(x=>x.it));
       if(batch.length>=10)break;
     }
     if(signal.aborted)return false;
     const fresh = [];
-    const mixed = batch.sort(()=>Math.random()-.5);
+    const mixed=batch.map(it=>({it,rank:recRank(it,it.recSource,artists)})).sort((a,b)=>b.rank-a.rank).map(x=>x.it);
     for(let i=0;i<mixed.length&&!signal.aborted;i+=4){
-      const part=await Promise.allSettled(mixed.slice(i,i+4).map(netSong));
+      const part=await Promise.allSettled(mixed.slice(i,i+4).map(async it=>{const song=await netSong(it);song.recSource=it.recSource;return song;}));
       if(signal.aborted)return false;
       for(const r of part)if(r.status==='fulfilled')fresh.push(r.value);
     }
@@ -586,6 +619,7 @@ function feedOnLoad(song) {
 function like(s) {
   if (!s || !s.feed) return;
   if (songs.some((x) => x.id === s.id)) { toast('Уже в Моих песнях'); return; }
+  recAdjust(s,4);
   delete s.feed;
   songs.unshift(s);
   saveSong(s);
@@ -600,7 +634,10 @@ function likeBtn() {
   b.title = on ? 'Уже в Моих песнях' : 'Сохранить в Мои песни';
 }
 $('like').addEventListener('click', () => { if (cur && cur.feed) like(cur); else if (cur) toast('Уже в Моих песнях'); });
+$('recPersonal').addEventListener('change',()=>{settings.recPersonal=$('recPersonal').checked;saveSettings();recSession=null;});
+$('recReset').addEventListener('click',()=>{recPrefs.clear();seen.clear();recSession=null;store.set('ln.recPrefs',[]);store.set('ln.seen',[]);toast('Предпочтения рекомендаций сброшены');});
 function renderFeedSrc() {
+  $('recPersonal').checked=settings.recPersonal!==false;
   const box = $('feedSrc');
   box.textContent = '';
   for (const x of [...FEED_BASE, ...settings.feedOwn]) {
@@ -1172,6 +1209,8 @@ function upText() {
 }
 async function load(song, autoplay) {
   if (song.kind && !window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
+  recFinish();
+  recSession=settings.recPersonal===false?null:{song,seconds:0,at:performance.now(),pos:0};
   if (sync) syncDone(false);
   // плавный переход: старая песня затихает на своей деке, новая нарастает на другой (песни из интернета — без него)
   const fade = !!(autoplay && actx && settings.xfade && cur && cur !== song && !audio.paused && audio !== net && !song.kind);
@@ -1852,7 +1891,8 @@ let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt =
 const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
 function renderFxControls(){
   $('fxSel').value=FX_MODES.includes(settings.fx)?settings.fx:'off';
-  for(const [id,suffix] of Object.entries(FX_RANGES)){$(id).value=settings[id];$(id+'V').textContent=settings[id]+suffix;}
+  $('fxSize').max=settings.fx==='cabbitfall'?1000:250;
+  for(const [id,suffix] of Object.entries(FX_RANGES)){const value=id==='fxSize'&&settings.fx==='cabbitfall'?settings.fxCatSize:settings[id];$(id).value=value;$(id+'V').textContent=value+suffix;}
   $('fxBeat').checked=settings.fxBeat!==false;
   $('fxColorMode').value=settings.fxColorMode;
   $('fxColor').value=settings.fxColor;
@@ -1860,8 +1900,9 @@ function renderFxControls(){
   $('fxColorMode').disabled=settings.fx==='cabbitfall';
   $('fxRate').value=settings.fxRate;
 }
+function fxMargin(mode){return mode==='cabbitfall'?Math.ceil(40*fxLimit(settings.fxCatSize,50,1000,100)/100*Math.max(1,crImg.naturalWidth/(crImg.naturalHeight||1))):20;}
 function fxNew(anywhere,mode=settings.fx){
-  const z=Math.random(),r=.8+z*2.6,margin=mode==='cabbitfall'?64:20;
+  const z=Math.random(),r=.8+z*2.6,margin=fxMargin(mode);
   return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360)};
 }
 function fxResize(){
@@ -1872,7 +1913,9 @@ function fxResize(){
   fxG.setTransform(dpr,0,0,dpr,0,0);
   const density=fxLimit(settings.fxDensity,20,250,100)/100;
   const cats=settings.fx==='cabbitfall';
-  const n=lite>1||settings.fx==='off'?0:Math.round(Math.min(cats?(lite?16:40):(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1)));
+  const catScale=fxLimit(settings.fxCatSize,50,1000,100)/100;
+  const catBudget=Math.max(2,Math.floor((lite?16:40)/Math.max(1,catScale*catScale/8)));
+  const n=lite>1||settings.fx==='off'?0:Math.max(1,Math.round(Math.min(cats?catBudget:(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1))));
   fxParts=Array.from({length:n},()=>fxNew(true));
   fxCleared=false;fxLast=0;fxPaletteAt=-Infinity;
 }
@@ -1906,13 +1949,13 @@ function fxFrame(now){
     const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:mode==='cabbitfall'?1.1:rising?-.35:1;
     p.y+=p.vy*move*vertical;
     p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
-    const margin=mode==='cabbitfall'?64:20;
+    const margin=fxMargin(mode);
     if(p.y>fxH+margin||p.y<-margin){Object.assign(p,fxNew(false,mode));}
     if(p.x<-margin)p.x=fxW+margin;else if(p.x>fxW+margin)p.x=-margin;
     if(mode==='cabbitfall'){
       // Reuse the existing transparent mascot asset; no per-particle canvases or images.
       if(crImg.complete&&crImg.naturalWidth&&crImg.naturalHeight){
-        const hh=Math.min(58,(16+p.z*18)*size),ww=hh*crImg.naturalWidth/crImg.naturalHeight;
+        const hh=(16+p.z*18)*fxLimit(settings.fxCatSize,50,1000,100)/100,ww=hh*crImg.naturalWidth/crImg.naturalHeight;
         fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity);
         fxG.save();
         fxG.translate(p.x,p.y);fxG.rotate(Math.sin(p.ph+p.rot)*.38);
@@ -1941,7 +1984,7 @@ $('vidBg').addEventListener('change',()=>{settings.videoBg=$('vidBg').checked;sa
 $('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();renderFxControls();fxResize();});
 for(const [id,suffix] of Object.entries(FX_RANGES)){
   $(id).addEventListener('input',()=>{$(id+'V').textContent=$(id).value+suffix;});
-  $(id).addEventListener('change',()=>{settings[id]=Number($(id).value);saveSettings();if(id==='fxDensity')fxResize();});
+  $(id).addEventListener('change',()=>{settings[id==='fxSize'&&settings.fx==='cabbitfall'?'fxCatSize':id]=Number($(id).value);saveSettings();if(id==='fxDensity'||id==='fxSize'&&settings.fx==='cabbitfall')fxResize();});
 }
 for(const id of ['fxRate','fxColorMode','fxColor']){
   $(id).addEventListener('change',()=>{settings[id]=$(id).value;saveSettings();renderFxControls();fxPaletteAt=-Infinity;});
@@ -2112,6 +2155,7 @@ function liteSet(v) {
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now();
+  recTick(now);
   const dt = now - frameLast;
   frameLast = now;
   if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; fxLast=0; return; }

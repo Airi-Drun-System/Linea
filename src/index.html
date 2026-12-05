@@ -584,8 +584,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
   <div class="pls" id="pls"></div>
   <div class="feedBox" id="feedBox" hidden>
     <b>Новая музыка</b><small>Рекомендации не меняют текущую очередь. Выбери песню или нажми «Играть».</small>
-    <div class="feedSrc" id="feedSrc"></div>
-    <div class="feedActs"><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Обновить</button><button class="chip feedPlay" id="feedPlay">Играть</button></div>
+    <label class="chk"><input type="checkbox" id="recPersonal" checked><span></span>Подбирать под мой вкус</label><div class="feedSrc" id="feedSrc"></div>
+    <div class="feedActs"><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Обновить</button><button class="chip feedPlay" id="feedPlay">Играть</button><button class="chip" id="recReset" title="Сбросить предпочтения рекомендаций">Сбросить вкус</button></div>
   </div>
   <div class="libraryListHead"><b id="libraryListTitle">Все песни</b><span id="libraryCount"></span></div>
   <input class="find" id="find" placeholder="Поиск по песням" spellcheck="false" aria-label="Поиск по песням">
