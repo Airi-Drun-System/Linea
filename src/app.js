@@ -1393,7 +1393,7 @@ if ('mediaSession' in navigator) {
 }
 
 // ==================== слова ====================
-let lineIdx = -2, sungN = -1, editing = false, sync = null, seeking = false, lastCur = '', kick = 0, bassAvg = 0;
+let lineIdx = -2, sungN = -1, lyricFillCache = [], editing = false, sync = null, seeking = false, lastCur = '', kick = 0, bassAvg = 0;
 const searching = new Set();
 function renderLines() {
   const box = $('lines');
@@ -1413,9 +1413,16 @@ function renderLines() {
   $('offV').textContent = offText();
   lines.forEach((l) => {
     const el = document.createElement('div');
-    el.className = 'ln' + (l.text ? '' : ' gap') + (l.words ? ' wl' : '');
-    if (l.words) l.words.forEach((w, k) => { const sp = document.createElement('span'); sp.className = 'w'; sp.textContent = (k ? ' ' : '') + w.text; el.appendChild(sp); });
-    else el.textContent = l.text || '• • •';
+    const timed=Array.isArray(l.words)&&l.words.length>0;
+    const tokens=!sync&&l.text?(timed?l.words.map(w=>w.text):l.text.trim().split(/\s+/)):null;
+    el.className='ln'+(l.text?'':' gap')+(tokens?' wl':'')+(tokens&&!timed?' estimated':'');
+    if(tokens){
+      el.lyricWeights=tokens.map(w=>Array.from(w).length||1);
+      tokens.forEach((word,k)=>{
+        if(k)el.appendChild(document.createTextNode(' '));
+        const sp=document.createElement('span');sp.className='w';sp.textContent=word;el.appendChild(sp);
+      });
+    }else el.textContent=l.text||'• • •';
     if (!sync) {
       el.addEventListener('click', () => { if (el.isContentEditable) return; audio.currentTime = Math.max(0, (l.t + (cur.lyrOff || 0)) / 1000); if (audio.paused) play(); });
       el.addEventListener('dblclick', () => editLine(el, l));
@@ -1424,7 +1431,7 @@ function renderLines() {
   });
   box.style.transform = '';
   lineIdx = -2;
-  sungN = -1;
+  sungN = -1;lyricFillCache=[];
 }
 // опечатка в словах — двойной клик по строке, правишь текст, Enter; время слов сохраняется
 function editLine(el, l) {
@@ -2357,24 +2364,34 @@ function frame(now) {
   const i = sync ? sync.i : lineAt(L, lt);
   if (i !== lineIdx) {
     lineIdx = i;
-    sungN = -1;
-    for (let k = 0; k < els.length; k++) {
-      els[k].classList.toggle('past', k < i);
-      els[k].classList.toggle(sync ? 'next' : 'on', k === i);
+    sungN = -1;lyricFillCache=[];
+    for (let k=0;k<els.length;k++){
+      const active=k===i&&!sync;
+      els[k].classList.toggle('past',k<i);
+      els[k].classList.toggle('on',active);
+      els[k].classList.toggle('next',!!sync&&k===i);
+      if(!active&&els[k].classList.contains('wl')){
+        for(const sp of els[k].children){sp.classList.remove('sung');sp.style.removeProperty('--word-fill');}
+      }
     }
     const el = els[Math.max(0, Math.min(els.length - 1, i))];
     $('lines').style.transform = `translateY(${-(el.offsetTop + el.offsetHeight / 2)}px)`;
   }
-  if (!sync && i >= 0 && L[i].words) {
+  if (!sync && i >= 0 && L[i].words?.length) {
     // слово загорается в момент, когда его поют
     const W = L[i].words;
     let n = 0;
     while (n < W.length && W[n].t <= lt) n++;
     if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => sp.classList.toggle('sung', k < n)); }
-  } else if (!sync && i >= 0) {
-    // строка заливается слева направо, пока её поют
-    const end = i + 1 < L.length ? L[i + 1].t : L[i].t + 4000;
-    els[i].style.setProperty('--p', Math.min(1, (lt - L[i].t) / Math.max(400, Math.min(end - L[i].t, 7000) * 0.85)).toFixed(3));
+  } else if (!sync && i >= 0 && els[i].lyricWeights) {
+    // Fill each word in reading order, including across wrapped visual rows.
+    const end=i+1<L.length?L[i+1].t:L[i].t+4000;
+    const progress=(lt-L[i].t)/Math.max(1,end-L[i].t);
+    const fills=lyricWordProgress(els[i].lyricWeights,progress);
+    for(let k=0;k<fills.length;k++){
+      const value=Math.round(fills[k]*100);
+      if(lyricFillCache[k]!==value){els[i].children[k].style.setProperty('--word-fill',value+'%');lyricFillCache[k]=value;}
+    }
   }
 }
 

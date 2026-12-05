@@ -31,6 +31,14 @@ function lineAt(lines, t) {
   while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
   return i;
 }
+// Estimated karaoke progress for line-only LRC: consume text in reading order,
+ // independently of visual wrapping. Real word timings remain separate.
+function lyricWordProgress(weights, progress) {
+  const lengths=weights.map(w=>Math.max(1,Number(w)||1));
+  const total=lengths.reduce((sum,w)=>sum+w,0);
+  let remaining=Math.max(0,Math.min(1,Number(progress)||0))*total;
+  return lengths.map(w=>{const fill=Math.max(0,Math.min(1,remaining/w));remaining-=w;return fill;});
+}
 // правка текста строки: новые слова раскладываются по времени старых, между ними — плавно
 function retextLine(line, text, endT) {
   const parts = text.trim().split(/\s+/).filter(Boolean);
@@ -322,4 +330,4 @@ function catalogRadioIds(data,seed){
   return [...ids].slice(0,16);
 }
 
-if (typeof module !== 'undefined') module.exports = { catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
+if (typeof module !== 'undefined') module.exports = { lyricWordProgress, catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };

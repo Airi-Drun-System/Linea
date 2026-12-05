@@ -1,5 +1,11 @@
 'use strict';
 const assert = require('assert');
+const {lyricWordProgress}=require('../src/lib.js');
+assert.deepStrictEqual(lyricWordProgress([4,4,4,4],.375),[1,.5,0,0]);
+assert.deepStrictEqual(lyricWordProgress([4,2,6],0),[0,0,0]);
+assert.deepStrictEqual(lyricWordProgress([4,2,6],1),[1,1,1]);
+assert.deepStrictEqual(lyricWordProgress([2,4,2],.25),[1,0,0]);
+assert.deepStrictEqual(lyricWordProgress([2,4,2],-.2),[0,0,0]);
 const {catalogUrl,catalogRadioUrl,catalogAllowed,catalogParse,catalogRadioIds}=require('../src/lib.js');
 const catId='12345678-1234-1234-1234-123456789abc';
 assert.ok(catalogAllowed(catalogUrl('recording','Кино',0)));

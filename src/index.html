@@ -201,7 +201,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
 .ln{font:800 calc(clamp(22px,2.7vw,42px) * var(--lyr-scale,1))/1.18 var(--ui);letter-spacing:-.015em;color:rgba(var(--fg-rgb),.28);text-wrap:balance;cursor:pointer;transform-origin:center;text-align:center;transition:color .4s,filter .5s,transform .6s var(--ease);filter:blur(1.5px)}
 .ln:hover{color:rgba(var(--fg-rgb),.55);filter:none}
 .ln.past{color:rgba(var(--fg-rgb),.4)}
-.ln.on{filter:none;transform:scale(1.04);color:transparent;background:linear-gradient(90deg,rgb(var(--fg-rgb)) calc(var(--p,0)*100%),rgba(var(--fg-rgb),.42) calc(var(--p,0)*100% + 8%));-webkit-background-clip:text;background-clip:text}
+.ln.on{filter:none;transform:scale(1.04);color:rgba(var(--fg-rgb),.42);background:none}
 .ln.gap{font-size:clamp(18px,2vw,28px);letter-spacing:.3em}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .acts button{padding:12px 20px;border-radius:99px;font-weight:800;background:var(--glass-2);border:1px solid var(--line)}
@@ -217,7 +217,9 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
 
 /* слова по словам: спетые загораются по одному */
 .ln.on.wl{color:rgba(var(--fg-rgb),.42);background:none;-webkit-background-clip:border-box;background-clip:border-box}
-.ln .w{transition:color .18s,text-shadow .3s}
+.ln .w{display:inline-block;max-width:100%;overflow-wrap:anywhere;transition:text-shadow .2s}
+.ln.on.estimated .w{color:transparent;background:linear-gradient(90deg,rgb(var(--fg-rgb)) var(--word-fill,0%),rgba(var(--fg-rgb),.42) var(--word-fill,0%));-webkit-background-clip:text;background-clip:text}
+.ln.on.estimated .w.sung{color:transparent}
 .ln.on .w.sung{color:rgb(var(--fg-rgb));text-shadow:0 0 18px color-mix(in srgb,var(--a1) 55%,transparent)}
 .ln[contenteditable=true]{filter:none;color:rgb(var(--fg-rgb));outline:2px dashed color-mix(in srgb,var(--a1) 70%,transparent);outline-offset:6px;border-radius:8px;cursor:text;user-select:text;background:none;-webkit-background-clip:border-box}
 .pill.ai{background:var(--a1);color:var(--on-a1);border-color:transparent}
