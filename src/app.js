@@ -174,6 +174,8 @@ function songImage(song) {
 const songs = [];
 let cur = null; // песня, которая играет
 const found = []; // результаты поиска: играют, но в библиотеку попадают только по сердечку или «+»
+const radioSongs=[];
+let radioIndex=-1,radioFailures=0;
 const feed = []; // лента: песни SoundCloud, которых нет в библиотеке (пока не нажал сердечко)
 let query = '';
 const decks = [new Audio(), new Audio()];
@@ -454,7 +456,7 @@ addEventListener('paste', (e) => {
 function netLook(s) {
   const yt = !!s && s.kind === 'yt';
   $('stage').classList.toggle('yt', yt);
-  $('srcLink').hidden = !(s && s.kind);
+  $('srcLink').hidden = !(s && s.kind && (!yt || s.vid));
   if (s && s.kind) $('srcLink').textContent = yt ? 'Открыть на YouTube' : 'Слушать на SoundCloud';
 }
 $('srcLink').addEventListener('click', () => {
@@ -628,7 +630,7 @@ function like(s) {
 }
 function likeBtn() {
   const b = $('like');
-  b.hidden = !(cur && cur.kind);
+  b.hidden = !(cur && cur.kind && (cur.kind!=='yt'||cur.vid));
   const on = !!cur && !cur.feed;
   b.ariaPressed = String(on);
   b.title = on ? 'Уже в Моих песнях' : 'Сохранить в Мои песни';
@@ -774,7 +776,7 @@ let playlists = store.get('ln.playlists', []); // [{ id, name, ids }]
 let view = 'all', ctx = 'all'; // что открыто в списке и откуда играет очередь
 const savePls = () => store.set('ln.playlists', playlists);
 const plById = (id) => playlists.find((p) => p.id === id);
-const listOf = (v) => { if (v === 'feed') return feed; if (v === 'search') return found; const p = plById(v); return p ? p.ids.map((id) => songs.find((s) => s.id === id)).filter(Boolean) : songs; };
+const listOf = (v) => { if (v === 'feed') return feed; if (v === 'search') return found; if(v==='radio')return radioSongs; const p = plById(v); return p ? p.ids.map((id) => songs.find((s) => s.id === id)).filter(Boolean) : songs; };
 const playableSongs = (list) => window.lnApp?.bridgeUrl ? list : list.filter((s) => !s.kind);
 const queue = () => playableSongs(listOf(ctx));
 const manualQueue = [];
@@ -1137,6 +1139,7 @@ function soundFx(tc = 0.1) {
 const PATH = { play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z' };
 function play(fadeIn) {
   if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
+  if(cur.kind==='yt'&&!cur.vid){if(!settings.ytKey){toast('Для этой записи нужен ключ YouTube API');return;}load(cur,true);return;}
   // анализатор баса для обложки и громкость каждой деки: подключаем один раз, после первого нажатия
   if (!actx) {
     actx = new AudioContext();
@@ -1198,16 +1201,19 @@ function showSong() {
   renderLines();
 }
 function upText() {
-  const q = queue(), nx = manualQueue[0] || (cur && q.length && q[(q.indexOf(cur) + 1) % q.length]);
+  const q = queue(), nx = manualQueue[0] || (ctx==='radio'?radioSongs[radioIndex+1]:(cur && q.length && q[(q.indexOf(cur) + 1) % q.length]));
   $('queueBtn').title = manualQueue.length ? 'Очередь: ' + manualQueue.length : 'Очередь воспроизведения';
   if (!$('queueDlg').hidden) renderManualQueue();
   $('up').textContent = '';
-  if (!manualQueue.length && settings.shuffle && q.length > 2) { $('up').textContent = 'Дальше: случайная'; return; }
+  if (!manualQueue.length && settings.shuffle && ctx!=='radio' && q.length > 2) { $('up').textContent = 'Дальше: случайная'; return; }
   if (!nx || nx === cur) return;
   const b = document.createElement('b'); b.textContent = nx.name;
   $('up').append('Дальше: ', b);
 }
+let loadGeneration=0;
 async function load(song, autoplay) {
+  const generation=++loadGeneration;
+  if(ctx==='radio'&&radioSongs.includes(song))radioIndex=radioSongs.indexOf(song);
   if (song.kind && !window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   recFinish();
   recSession=settings.recPersonal===false?null:{song,seconds:0,at:performance.now(),pos:0};
@@ -1227,9 +1233,16 @@ async function load(song, autoplay) {
       net.removeAttribute('src');
       showSong(); upText(); renderSongs();
       const ok = await ytResolve(song);
-      if (cur !== song) return;
-      if (!ok) { toast(`Не нашлась: ${song.name}`); if (autoplay) step(1); return; }
-      waveDirty = true;
+      if (cur !== song || generation!==loadGeneration) return;
+      if (!ok) {
+        audio.pause();
+        if(ctx==='radio'&&autoplay&&settings.ytKey&&++radioFailures<3&&radioIndex+1<radioSongs.length){
+          toast('Запись недоступна, перехожу к следующей');
+          step(1);
+        }else toast('Не удалось найти доступную запись. Выбери другую песню или проверь ключ YouTube.');
+        return;
+      }
+      radioFailures=0;waveDirty = true;
     }
     net.open(song, autoplay);
   } else {
@@ -1246,7 +1259,7 @@ async function load(song, autoplay) {
   if (autoplay) play(fade);
   showModes();
   await songImage(song);
-  if (cur !== song) return;
+  if (cur !== song || generation!==loadGeneration) return;
   applyPalette(song);
   waveDirty = true;
   $('coverImg').src = song.imgUrl;
@@ -1265,6 +1278,13 @@ function step(d) {
   if (d > 0 && manualQueue.length) {
     const next = manualQueue.shift();
     pushHist(); slideDir = d; load(next, true); return;
+  }
+  if(ctx==='radio'){
+    if(d<0&&audio.currentTime>3){audio.currentTime=0;return;}
+    const index=radioIndex+d;
+    if(index>=radioSongs.length){audio.pause();toast('Подборка закончилась. Выбери новое радио.');return;}
+    if(index<0)return;
+    if(d>0)pushHist();slideDir=d;load(radioSongs[index],true);return;
   }
   if (!q.length) return;
   if (d < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; } // как в любом плеере: сначала в начало песни
@@ -1571,11 +1591,11 @@ async function ytSearch(q, n) {
   if (sCache.size > 60) sCache.delete(sCache.keys().next().value);
   if (sCache.has(ck)) return sCache.get(ck);
   const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&maxResults=' + n + '&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
-  const r = await fetch(u);
-  const j = await r.json().catch(() => ({}));
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  let r,j;try{r=await fetch(u,{signal:controller.signal});j=await r.json().catch(()=>({}));}finally{clearTimeout(timeout);}
   if (!r.ok) {
     const why = j && j.error && (j.error.errors || [])[0] && j.error.errors[0].reason;
-    throw new Error(why === 'quotaExceeded' ? 'Поиски на сегодня кончились, лимит обновится в 10:00 по Москве' : why === 'keyInvalid' || r.status === 400 ? 'Ключ YouTube не подходит, проверь его в настройках' : `YouTube ответил ${r.status}`);
+    throw new Error(why === 'quotaExceeded' ? 'Лимит поиска YouTube на сегодня исчерпан' : why === 'keyInvalid' || r.status === 400 ? 'Ключ YouTube не подходит, проверь его в настройках' : `YouTube ответил ${r.status}`);
   }
   const items = (j.items || []).filter((x) => x.id && x.id.videoId).map((x) => ({ vid: x.id.videoId, title: decode(x.snippet.title), artist: decode(x.snippet.channelTitle) }));
   sCache.set(ck, items);
@@ -1645,6 +1665,7 @@ async function searchYouTube() {
 }
 // Global metadata catalog. Requests are serialized, cached and limited to one per second.
 let catType='recording',catPage=null,catPrevious=[],catTail=Promise.resolve(),catLast=0;
+let catRows=[];
 const catCache=new Map();
 function catRequest(url){
   if(!url||!catalogAllowed(url))return Promise.reject(new Error('Неверный запрос каталога'));
@@ -1687,7 +1708,9 @@ async function catPlay(row,save=false){
   ctx='search';pushHist();load(song,true);$('searchDlg').hidden=true;
 }
 function catRender(rows,append=false){
-  if(!append)$('sRes').replaceChildren();
+  if(!append){$('sRes').replaceChildren();catRows=[];}
+  const have=new Set(catRows.map(x=>x.id));rows=rows.filter(x=>!have.has(x.id));catRows.push(...rows);
+  $('sPlayAll').hidden=!catRows.some(x=>x.kind==='recording');
   const frag=document.createDocumentFragment();
   for(const row of rows){
     const el=document.createElement('div');el.className='catalogRow';
@@ -1709,7 +1732,7 @@ function catRender(rows,append=false){
 }
 async function catLoad(kind,query,label,offset=0,append=false){
   const gen=++searchGeneration;
-  $('sNote').textContent='Ищу в MusicBrainz…';$('sMore').hidden=true;
+  $('sNote').textContent='Ищу в MusicBrainz…';$('sMore').hidden=true;$('sPlayAll').hidden=true;
   if(!append)$('sRes').replaceChildren();
   try{
     const data=await catRequest(catalogUrl(kind,query,offset));
@@ -1728,7 +1751,7 @@ async function catNavigate(kind,query,label){
 async function catRadio(id,name){
   const gen=++searchGeneration;
   if(catPage)catPrevious.push(catPage);
-  catPage=null;$('sMore').hidden=true;$('sBack').hidden=!catPrevious.length;$('sRes').replaceChildren();
+  catPage=null;catRows=[];$('sPlayAll').hidden=true;$('sMore').hidden=true;$('sBack').hidden=!catPrevious.length;$('sRes').replaceChildren();
   $('sNote').textContent='Подбираю похожую музыку…';
   try{
     const ids=catalogRadioIds(await catRequest(catalogRadioUrl(id)),id);
@@ -1756,7 +1779,7 @@ function catTaste(){
   const name=artists[Math.floor(Math.random()*Math.min(4,artists.length))];$('sIn').value=name;return catRadioName(name);
 }
 async function searchGo(){
-  if(catType==='youtube'){$('sMore').hidden=true;$('sBack').hidden=true;return searchYouTube();}
+  if(catType==='youtube'){$('sPlayAll').hidden=true;$('sMore').hidden=true;$('sBack').hidden=true;return searchYouTube();}
   const q=catLiteral($('sIn').value);
   if(!q)return;
   catPrevious=[];catPage=null;$('sBack').hidden=true;
@@ -1767,6 +1790,22 @@ $('sMore').addEventListener('click',()=>{if(catPage)catLoad(catPage.kind,catPage
 $('sBack').addEventListener('click',()=>{const page=catPrevious.pop();if(page)catLoad(page.kind,page.query,page.label);});
 $('sRadio').addEventListener('click',()=>catRadioName($('sIn').value.trim()||cur?.artist));
 $('sTaste').addEventListener('click',catTaste);
+$('sPlayAll').addEventListener('click',()=>{
+  if(!settings.ytKey||!window.lnApp?.bridgeUrl){$('sNote').textContent='Для непрерывного радио в Linea нужен ключ YouTube API и доступный онлайн-плеер.';return;}
+  const keys=new Set(),batch=[];
+  for(const row of catRows){
+    if(row.kind!=='recording')continue;
+    const k=recArtist(row.artist)+'|'+recArtist(row.title);
+    if(keys.has(k))continue;keys.add(k);
+    const existing=songs.find(s=>(s.mbid===row.id||(!s.kind&&recArtist(s.artist)===recArtist(row.artist)&&recArtist(s.name)===recArtist(row.title)))&&(s.kind!=='yt'||s.vid));
+    batch.push(existing||{id:'mb'+row.id,mbid:row.id,kind:'yt',q:[row.artist,row.title].filter(Boolean).join(' '),name:row.title,artist:row.artist,duration:row.duration,added:Date.now(),feed:true,recSource:'catalog'});
+    if(batch.length>=25)break;
+  }
+  if(!batch.length)return;
+  searchGeneration++;radioSongs.splice(0,radioSongs.length,...batch);radioIndex=0;radioFailures=0;
+  ctx='radio';$('searchDlg').hidden=true;pushHist();load(batch[0],true);
+  toast('Радио: '+plural(batch.length));
+});
 $('feedCatalog').addEventListener('click',()=>{searchOpen();catTaste();});
 $('searchBtn').addEventListener('click', searchOpen);
 $('sGo').addEventListener('click', searchGo);

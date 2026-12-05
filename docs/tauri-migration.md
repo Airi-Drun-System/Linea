@@ -39,3 +39,5 @@ Mascot particles have an independent size setting up to 1000%, with adaptive cou
 
 ## Global catalog
 MusicBrainz recording/artist/release-group searches, artist and album drill-down, pagination, and ListenBrainz similar-artist radio are implemented through bounded, allowlisted public API adapters with serialized requests and a small session cache. Catalog lookups do not need an API key. Playback inside Linea uses the existing YouTube Data API key and official embed; without a key, the catalog opens a YouTube Music search. No Metrolist code or unofficial stream extraction is included. Android native HTTP/fallback and Windows runtime still require live verification.
+
+Catalog radio can now start a finite playlist of up to 25 distinct recordings. Matches in the local library are reused, other tracks are resolved through the official YouTube search only when selected, and automatic failure skipping stops after three consecutive failures. A new search does not alter the active radio. The feature still requires a user-provided YouTube API key for online tracks. No background work or release to main is performed.
