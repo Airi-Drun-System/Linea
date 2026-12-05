@@ -26,3 +26,5 @@ The default wide-screen layout keeps cover art and synchronized lyrics side by s
 
 ## Design systems
 The desktop split layout now uses a compact transport dock with track artwork, progress, transport and modes in a grid. The classic player remains available. Material 3-inspired styling has distinct navigation destinations, surface roles, tonal controls, search fields and settings hierarchy. Liquid Glass uses static CSS highlights and optional bounded dock blur, with no SVG displacement filters. Blur is disabled by the adaptive quality fallback. The effect is a visual approximation, not physical refraction. Actual GPU/CPU measurements and runtime visual checks remain necessary.
+
+The wide transport dock was reverted at user request: the split player again centers the track title beneath the waveform, with playback buttons and modes underneath. MD3 and glass styling remain. Frosted blur is limited to small transport buttons.

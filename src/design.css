@@ -8,7 +8,6 @@
 .topContext>span{font:700 13px var(--ui)}
 .topContext>small{font:500 11px var(--ui);color:var(--dim);margin-top:3px}
 .trackInfo{min-width:0;width:100%}
-.dockArt{display:none;width:46px;height:46px;object-fit:cover;border-radius:11px;flex:none;background:var(--glass)}
 .side{backdrop-filter:none}
 .over{backdrop-filter:none}
 .stage .cover{box-shadow:0 12px 30px rgba(0,0,0,.24)}
@@ -25,35 +24,15 @@
 .sampleLinea i{background:#a99aca66;border-radius:5px}
 .sampleMD{background:#28252f}.sampleMD i{background:#4b465a;border-radius:11px}.sampleMD i:nth-child(2){background:#d7c3ff}
 .sampleGlass{background:radial-gradient(circle at 30% 20%,#c88ebe,#335e90 70%)}.sampleGlass i{border:1px solid #ffffff79;border-radius:8px;background:linear-gradient(145deg,#fff5,#fff1);box-shadow:inset 0 1px #fff9}
-@media(min-width:1200px) and (min-height:600px){
-  :root:not(.mobile)[data-player-layout="split"] .app{padding-bottom:18px}
+/* Restore the centered transport layout from the user's sketch. */
+@media(min-width:920px) and (min-height:600px){
   :root:not(.mobile)[data-player-layout="split"] .topContext{display:flex}
-  :root:not(.mobile)[data-player-layout="split"] .center{
-    display:grid;width:min(1500px,100%);grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) 42px 44px auto auto;gap:8px 14px;align-items:center;isolation:isolate
-  }
-  :root:not(.mobile)[data-player-layout="split"] .center::before{
-    content:"";grid-area:2/1/5/4;align-self:stretch;z-index:-1;margin:-5px -9px;background:rgba(var(--bg-rgb),.74);
-    border:1px solid var(--line);border-radius:20px;pointer-events:none
-  }
-  :root:not(.mobile)[data-player-layout="split"] .center>.stage{grid-area:1/1/2/4;height:100%;margin-bottom:5px}
-  :root:not(.mobile)[data-player-layout="split"] .center>.meta{grid-area:2/1/4/2;display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding-left:5px;text-align:left}
-  :root:not(.mobile)[data-player-layout="split"] .meta h1{font:700 clamp(14px,1.15vw,19px)/1.2 var(--ui);text-align:left}
-  :root:not(.mobile)[data-player-layout="split"] .meta p{font-size:11px;text-align:left}
-  :root:not(.mobile)[data-player-layout="split"] .meta .srcLink{font-size:10px;margin-top:3px}
-  :root:not(.mobile)[data-player-layout="split"] .dockArt{display:block}
-  :root:not(.mobile)[data-player-layout="split"] .center>.seek{grid-area:2/2/3/3;width:100%;min-width:0;gap:8px;font-size:11px}
-  :root:not(.mobile)[data-player-layout="split"] .center>.seek .wave{height:42px}
-  :root:not(.mobile)[data-player-layout="split"] .center>.btns{grid-area:3/2/4/3;gap:10px}
-  :root:not(.mobile)[data-player-layout="split"] .btns .step{width:34px;height:34px}
-  :root:not(.mobile)[data-player-layout="split"] .btns #play{width:52px;height:44px}
-  :root:not(.mobile)[data-player-layout="split"] .btns svg{width:20px;height:20px}
-  :root:not(.mobile)[data-player-layout="split"] .center>.modes{grid-area:2/3/4/4;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:center;gap:4px;padding-right:6px;min-width:0}
-  :root:not(.mobile)[data-player-layout="split"] .mode{height:26px;min-width:26px;font-size:10px;padding:0 6px}
-  :root:not(.mobile)[data-player-layout="split"] .vol{flex:1 1 85px;min-width:65px;max-width:110px;margin:0 3px}
-  :root:not(.mobile)[data-player-layout="split"] .center>.up{grid-area:4/1/5/4;max-width:100%;font-size:10px;text-align:center;padding:0 8px 3px}
+  :root:not(.mobile)[data-player-layout="split"] .center>.seek{width:min(920px,92%)}
+  :root:not(.mobile)[data-player-layout="split"] .center>.meta{width:min(920px,92%);text-align:center}
+  :root:not(.mobile)[data-player-layout="split"] .meta h1,
+  :root:not(.mobile)[data-player-layout="split"] .meta p{text-align:center}
+  :root:not(.mobile)[data-player-layout="split"] .center>.modes{justify-content:center}
   :root:not(.mobile)[data-player-layout="split"] .center>.up:empty{display:none}
-  :root:not(.mobile)[data-player-layout="split"] .center>.syncBar{grid-area:5/1/6/4}
 }
 /* Material 3: tonal roles, navigation destinations, container hierarchy, FAB / icon buttons. */
 :root[data-ui-style="md3"]{
@@ -109,7 +88,6 @@
 :root[data-ui-style="md3"] .chk input:not(:checked)+span{background:var(--md-high);border-color:var(--md-outline)}
 :root[data-ui-style="md3"] .styleChoice{background:var(--md-container);border-radius:20px}
 @media(min-width:1200px) and (min-height:600px){
- :root[data-ui-style="md3"]:not(.mobile)[data-player-layout="split"] .center::before{background:var(--md-container);border:0;border-radius:28px}
  :root[data-ui-style="md3"]:not(.mobile)[data-player-layout="split"] .btns #play{width:58px;border-radius:18px}
 }
 /* Liquid Glass: specular edge highlights and layered transparency. No SVG, canvas refraction or continuous animation. */
@@ -147,8 +125,6 @@
 :root[data-ui-style="glass"] .settingsTab{border-radius:18px}
 :root[data-ui-style="glass"] #bgDlg .settingsShell{border-radius:30px}
 @media(min-width:1200px) and (min-height:600px){
- :root:is([data-glass="liquid"],[data-glass="frost"]):not(.mobile)[data-player-layout="split"] .center::before{background:var(--lg-panel);border:1px solid var(--lg-edge);box-shadow:var(--lg-shadow);border-radius:26px}
- :root[data-glass="frost"]:not(.mobile)[data-player-layout="split"] .center::before{backdrop-filter:blur(8px) saturate(1.12)}
  :root[data-ui-style="glass"]:not(.mobile)[data-player-layout="split"] .btns #play{border-radius:24px}
 }
 @media(max-width:680px){
@@ -157,3 +133,6 @@
  :root[data-ui-style="glass"] .topbar{border-radius:18px;padding:4px}
 }
 :root[data-motion="reduced"] .styleChoice{transition:none}
+
+/* Optional frosted finish only on small controls, never a full-width transport bar. */
+:root[data-glass="frost"]:not(.mobile) .btns .step{backdrop-filter:blur(8px) saturate(1.12)}

@@ -1038,7 +1038,7 @@ $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); rende
 
 // ==================== лёгкое стекло ====================
 // No displacement canvases, SVG filter graphs or resize-driven regeneration.
-// Optional blur is confined to the desktop dock; lower graphics quality uses static layers.
+// Optional blur is confined to small transport controls; lower graphics quality uses static layers.
 function lgRefresh() {
   const glass = settings.uiStyle === 'md3' ? 'plain'
     : settings.glass === 'frost' && lite === 0 ? 'frost'
@@ -1117,8 +1117,7 @@ function showSong() {
   const meta = $('meta');
   meta.classList.remove('swap'); void meta.offsetWidth; meta.classList.add('swap');
   $('title').textContent = cur ? cur.name : 'Linea';
-  if (!cur) { $('coverImg').src = `icons/${settings.icon || 'grey'}.png`; $('dockArt').src = $('coverImg').src; }
-  else $('dockArt').src = cur.imgUrl || `icons/${settings.icon || 'grey'}.png`;
+  if (!cur) $('coverImg').src = `icons/${settings.icon || 'grey'}.png`;
   $('artist').textContent = cur ? cur.artist || 'Неизвестный исполнитель' : 'Добавь песни слева';
   $('sourceText').textContent = !cur ? 'Музыка и тексты' : cur.kind === 'yt' ? 'YouTube' : cur.kind === 'sc' ? 'SoundCloud' : 'Локальная музыка';
   $('dur').textContent = fmtDur(cur ? cur.duration : 0);
@@ -1177,7 +1176,6 @@ async function load(song, autoplay) {
   applyPalette(song);
   waveDirty = true;
   $('coverImg').src = song.imgUrl;
-  $('dockArt').src = song.imgUrl;
   mediaPush(); // теперь есть обложка (и у плашки Windows тоже)
   applyBg();
   applyTx();
@@ -1890,7 +1888,7 @@ function applyLook() {
   const ic = `icons/${settings.icon || 'grey'}.png`;
   document.querySelector('.brandBtn img').src = ic;
   $('aboutIco').src = ic;
-  if (!cur) { $('coverImg').src = ic; $('dockArt').src = ic; }
+  if (!cur) $('coverImg').src = ic;
   document.documentElement.style.setProperty('--lyr-scale', settings.lyrScale || 1);
   if (window.lnApp && window.lnApp.prefs) window.lnApp.prefs({ icon: settings.icon || 'grey', tray: settings.tray !== false, trayTold: !!settings.trayTold });
 }
