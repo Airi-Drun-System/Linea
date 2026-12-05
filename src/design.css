@@ -1,5 +1,5 @@
 /* Linea Studio — distinct UI systems, no per-element SVG filters. */
-:root{--glass-opacity:.44;--glass-shine:.65;--md-seed:#b3a5e8}
+:root{--md-seed:#b3a5e8}
 .navSymbol{display:grid;place-items:center;width:22px;height:20px;flex:none}
 .navSymbol svg{width:18px;height:18px;fill:currentColor}
 .libraryTabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
@@ -11,7 +11,7 @@
 .side{backdrop-filter:none}
 .over{backdrop-filter:none}
 .stage .cover{box-shadow:0 12px 30px rgba(0,0,0,.24)}
-.styleChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.styleChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .styleChoice{min-width:0;display:grid;gap:6px;text-align:left;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:9px;color:var(--fg)}
 .styleChoice[aria-pressed=true]{border-color:var(--a1);outline:1px solid var(--a1);outline-offset:-2px}
 .styleChoice b{font:700 13px var(--ui)}.styleChoice small{font:500 10px var(--ui);color:var(--dim)}
@@ -23,12 +23,11 @@
 .sampleLinea{background:linear-gradient(130deg,#171b38,#503c76)}
 .sampleLinea i{background:#a99aca66;border-radius:5px}
 .sampleMD{background:#28252f}.sampleMD i{background:#4b465a;border-radius:11px}.sampleMD i:nth-child(2){background:#d7c3ff}
-.sampleGlass{background:radial-gradient(circle at 30% 20%,#c88ebe,#335e90 70%)}.sampleGlass i{border:1px solid #ffffff79;border-radius:8px;background:linear-gradient(145deg,#fff5,#fff1);box-shadow:inset 0 1px #fff9}
 /* Restore the centered transport layout from the user's sketch. */
 @media(min-width:920px) and (min-height:600px){
   :root:not(.mobile)[data-player-layout="split"] .topContext{display:flex}
-  :root:not(.mobile)[data-player-layout="split"] .center>.seek{width:min(920px,92%)}
-  :root:not(.mobile)[data-player-layout="split"] .center>.meta{width:min(920px,92%);text-align:center}
+  :root:not(.mobile)[data-player-layout="split"] .center>.seek{width:min(640px,100%)}
+  :root:not(.mobile)[data-player-layout="split"] .center>.meta{width:min(860px,100%);text-align:center}
   :root:not(.mobile)[data-player-layout="split"] .meta h1,
   :root:not(.mobile)[data-player-layout="split"] .meta p{text-align:center}
   :root:not(.mobile)[data-player-layout="split"] .center>.modes{justify-content:center}
@@ -90,49 +89,11 @@
 @media(min-width:1200px) and (min-height:600px){
  :root[data-ui-style="md3"]:not(.mobile)[data-player-layout="split"] .btns #play{width:58px;border-radius:18px}
 }
-/* Liquid Glass: specular edge highlights and layered transparency. No SVG, canvas refraction or continuous animation. */
-:root[data-glass="liquid"],:root[data-glass="frost"]{
- --lg-panel:linear-gradient(158deg,rgba(255,255,255,calc(var(--glass-shine)*.16)),transparent 38%,rgba(0,0,0,.05) 72%,rgba(255,255,255,calc(var(--glass-shine)*.06))),rgba(var(--bg-rgb),var(--glass-opacity));
- --lg-edge:rgba(255,255,255,calc(var(--glass-shine)*.34));
- --lg-shadow:inset 0 1px 0 rgba(255,255,255,calc(var(--glass-shine)*.65)),inset 1px 0 0 rgba(255,255,255,calc(var(--glass-shine)*.18)),inset 0 -1px 0 rgba(255,255,255,calc(var(--glass-shine)*.14)),0 8px 24px rgba(0,0,0,.18)
-}
-:root[data-theme="light"]:is([data-glass="liquid"],[data-glass="frost"]){
- --lg-edge:rgba(255,255,255,calc(var(--glass-shine)*.75));
- --lg-shadow:inset 0 1px 0 rgba(255,255,255,calc(var(--glass-shine)*.95)),inset 0 -1px 0 rgba(30,25,40,.08),0 8px 24px rgba(25,20,45,.11)
-}
-:root:is([data-glass="liquid"],[data-glass="frost"]) :is(.step,.netBtn,.libraryTabs,.iconBtn,.menu){
- background:var(--lg-panel);border:1px solid var(--lg-edge);box-shadow:var(--lg-shadow);backdrop-filter:none
-}
-:root:is([data-glass="liquid"],[data-glass="frost"]) .step:hover{background:rgba(var(--fg-rgb),.16)}
-:root:is([data-glass="liquid"],[data-glass="frost"]) .side{background:var(--lg-panel);border-color:var(--lg-edge);box-shadow:var(--lg-shadow);backdrop-filter:none}
-:root:is([data-glass="liquid"],[data-glass="frost"]) .libraryTabs button.on{background:rgba(var(--fg-rgb),.20);color:var(--fg);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
-:root:is([data-glass="liquid"],[data-glass="frost"]) #play{background:linear-gradient(150deg,rgba(255,255,255,.24),transparent 65%),var(--a1);box-shadow:inset 0 1px 1px rgba(255,255,255,.55),0 5px 14px rgba(0,0,0,.17)}
-:root[data-ui-style="glass"] .brandBtn{font:700 20px var(--ui)}
-:root[data-ui-style="glass"] .app{padding-top:12px}
-:root[data-ui-style="glass"] .topbar{padding:6px 9px;margin:0;background:var(--lg-panel);border:1px solid var(--lg-edge);border-radius:25px;box-shadow:var(--lg-shadow)}
-:root[data-ui-style="glass"] .topbar .iconBtn{width:36px;height:36px;box-shadow:inset 0 1px 0 rgba(255,255,255,.15);border-radius:50%}
-:root[data-ui-style="glass"] .topbar .iconBtn svg{width:20px;height:20px}
-:root[data-ui-style="glass"] .side{gap:9px;border-radius:0 26px 26px 0}
-:root[data-ui-style="glass"] .sideTop{font:700 20px var(--ui)}
-:root[data-ui-style="glass"] .libraryTabs{border-radius:22px;padding:4px}
-:root[data-ui-style="glass"] .libraryTabs button{border-radius:18px}
-:root[data-ui-style="glass"] .libraryImport .add,:root[data-ui-style="glass"] .libraryImport .netBtn{border-radius:18px}
-:root[data-ui-style="glass"] .side>.find{border-radius:20px;background:rgba(var(--fg-rgb),.08)}
-:root[data-ui-style="glass"] :is(.pl,.song){border-radius:15px;background:transparent;border:1px solid transparent}
-:root[data-ui-style="glass"] :is(.pl.on,.song.on){background:linear-gradient(145deg,rgba(var(--fg-rgb),.13),rgba(var(--fg-rgb),.045));border-color:var(--lg-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.19)}
-:root[data-ui-style="glass"] .song.on b{color:var(--fg)}
-:root[data-ui-style="glass"] .settingsGroup{background:linear-gradient(145deg,rgba(var(--fg-rgb),.08),rgba(var(--fg-rgb),.025));border-radius:20px;border-color:var(--line)}
-:root[data-ui-style="glass"] .settingsTab{border-radius:18px}
-:root[data-ui-style="glass"] #bgDlg .settingsShell{border-radius:30px}
-@media(min-width:1200px) and (min-height:600px){
- :root[data-ui-style="glass"]:not(.mobile)[data-player-layout="split"] .btns #play{border-radius:24px}
-}
 @media(max-width:680px){
  .styleChoices{gap:5px}.styleChoice{padding:6px}.styleChoice small{font-size:9px}.styleSample{height:46px}
  :root[data-ui-style="md3"] .stage{border-radius:22px}
- :root[data-ui-style="glass"] .topbar{border-radius:18px;padding:4px}
 }
 :root[data-motion="reduced"] .styleChoice{transition:none}
 
-/* Optional frosted finish only on small controls, never a full-width transport bar. */
-:root[data-glass="frost"]:not(.mobile) .btns .step{backdrop-filter:blur(8px) saturate(1.12)}
+
+/* Original centered controls: no dock, no miniature artwork, no extra chrome. */

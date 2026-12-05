@@ -484,8 +484,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 }
 @media(min-width:920px) and (min-height:600px){
   :root[data-player-layout="split"] .center>.stage{order:0}
-  :root[data-player-layout="split"] .center>.seek{order:1;width:min(920px,92%)}
-  :root[data-player-layout="split"] .center>.meta{order:2;width:min(920px,92%)}
+  :root[data-player-layout="split"] .center>.meta{order:1;width:min(860px,100%)}
+  :root[data-player-layout="split"] .center>.seek{order:2;width:min(640px,100%)}
   :root[data-player-layout="split"] .center>.btns{order:3}
   :root[data-player-layout="split"] .center>.modes{order:4;flex-wrap:wrap}
   :root[data-player-layout="split"] .center>.up{order:5;max-width:90%}
@@ -701,9 +701,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="styleChoices" role="group" aria-label="Дизайн приложения">
 <button type="button" class="styleChoice" data-style-choice="linea" aria-pressed="true"><span class="styleSample sampleLinea"><i></i><i></i><i></i></span><b>Linea</b><small>Обложка и атмосфера</small></button>
 <button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3</b><small>Тональные поверхности</small></button>
-<button type="button" class="styleChoice" data-style-choice="glass" aria-pressed="false"><span class="styleSample sampleGlass"><i></i><i></i><i></i></span><b>Liquid Glass</b><small>Прозрачность и блики</small></button>
 </div>
-<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option><option value="glass">Liquid Glass</option></select></label>
+<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option></select></label>
 <label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
 <p class="small">На узком экране плеер автоматически возвращается к компактному виду. Видео YouTube остаётся плоским.</p>
 <label class="field">Плотность интерфейса<select id="uiDensity"><option value="compact">Компактный</option><option value="comfortable">Обычный</option></select></label>
@@ -720,11 +719,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="chk"><input type="checkbox" id="mascot"><span></span>Котокролик на полосе перемотки</label>
 <label class="field">Анимации<select id="motion"><option value="system">Как в системе</option><option value="reduced">Минимум анимаций</option></select></label>
 <div class="acts"><button id="appearanceReset">Сбросить параметры вида</button></div>
-</div><div class="settingsGroup"><h4>Liquid Glass</h4>
-<label class="field">Эффект стекла<select id="glassSel"><option value="plain">По стилю интерфейса</option><option value="liquid">Лёгкое стекло — без дополнительного размытия</option><option value="frost">Матовое стекло — лёгкое размытие панели</option></select></label>
-<label class="rng"><span>Непрозрачность стекла<b id="glassOpacityV"></b></span><input type="range" id="glassOpacity" min="18" max="85" step="1"></label>
-<label class="rng"><span>Интенсивность бликов<b id="glassShineV"></b></span><input type="range" id="glassShine" min="0" max="100" step="5"></label>
-<p class="small">Стекло использует статические блики и глубину. Размытие применяется только к нижней панели и отключается при упрощении графики. Material 3 использует непрозрачные тональные поверхности.</p></div><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
+</div><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
     <label class="rng"><span>Прозрачность списка песен <b id="sideAV"></b></span><input type="range" id="sideA" min="0.2" max="1" step="0.05"></label>
     <div class="field pcOnly">Иконка Linea<div class="icos" id="icos"><button class="icoB" data-ico="grey" title="Серый"><img src="icons/grey.png" alt="Серый"></button><button class="icoB" data-ico="white" title="Белый"><img src="icons/white.png" alt="Белый"></button><button class="icoB" data-ico="ice" title="Лёд"><img src="icons/ice.png" alt="Лёд"></button><button class="icoB" data-ico="lime" title="Лайм"><img src="icons/lime.png" alt="Лайм"></button><button class="icoB" data-ico="sunset" title="Закат"><img src="icons/sunset.png" alt="Закат"></button><button class="icoB" data-ico="red" title="Красный"><img src="icons/red.png" alt="Красный"></button><button class="icoB" data-ico="gold" title="Золото"><img src="icons/gold.png" alt="Золото"></button></div></div>
     <div class="ovRow"><span>Цвет кнопок и волны</span><span class="cols"><button class="chipB" id="accAuto">Из обложки</button><input type="color" id="accCol" aria-label="Свой цвет"></span></div>

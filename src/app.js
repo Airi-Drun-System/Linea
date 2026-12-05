@@ -6,10 +6,12 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', glassOpacity: 44, glassShine: 65, lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
-const settings = Object.assign({ volume: 0.8, glass: 'plain', fx: 'off' }, APPEARANCE_DEFAULTS, store.get('ln.settings', {}));
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const settings = Object.assign({ volume: 0.8, fx: 'off' }, APPEARANCE_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
-if (window.lnApp && window.lnApp.mobile && !settings.glass) settings.glass = 'plain'; // жидкое стекло слишком тяжёлое для телефона
+// Retire the experimental glass theme without affecting library or playback preferences.
+if (settings.uiStyle === 'glass') settings.uiStyle = 'linea';
+delete settings.glass; delete settings.glassOpacity; delete settings.glassShine;
 // слабые устройства: насколько упрощена картинка (0–2, см. «кадр»). Телефон сразу полегче; при запуске пробуем
 // на ступень богаче прошлого раза — случайные тормоза (игра или другая нагрузка) не остаются навсегда
 const LITE_MIN = window.lnApp && window.lnApp.mobile ? 1 : 0;
@@ -916,7 +918,6 @@ function renderBgDlg() {
   $('gAuto').classList.toggle('on', !BG.colors);
   $('gAnim').checked = !!BG.anim;
   $('bgReact').checked = !!BG.react;
-  $('glassSel').value = settings.glass || 'plain';
   renderAppearanceControls();
   $('liteRow').hidden = lite <= LITE_MIN;
   $('xfSel').value = String(settings.xfade || 0);
@@ -1027,7 +1028,6 @@ $('bgSongFile').addEventListener('change', (e) => {
   cur.bg = f; cur.bgUrl = null;
   saveSong(cur); applyBg(); renderBgDlg();
 });
-$('glassSel').addEventListener('change', () => { settings.glass = $('glassSel').value; saveSettings(); lgRefresh(); });
 $('liteOff').addEventListener('click', () => { liteSet(LITE_MIN); renderBgDlg(); });
 $('xfSel').addEventListener('change', () => { settings.xfade = Number($('xfSel').value); saveSettings(); });
 document.querySelectorAll('#eqSeg button').forEach((b) => b.addEventListener('click', () => { settings.eq = Number(b.dataset.eq); saveSettings(); soundFx(); renderBgDlg(); }));
@@ -1036,17 +1036,6 @@ $('keysG').addEventListener('change', () => setGlobalKeys($('keysG').checked));
 $('ovOn').addEventListener('change', () => { settings.overlay = $('ovOn').checked; saveSettings(); ovMove = false; ovApply(); renderBgDlg(); });
 $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); renderBgDlg(); });
 
-// ==================== лёгкое стекло ====================
-// No displacement canvases, SVG filter graphs or resize-driven regeneration.
-// Optional blur is confined to small transport controls; lower graphics quality uses static layers.
-function lgRefresh() {
-  const glass = settings.uiStyle === 'md3' ? 'plain'
-    : settings.glass === 'frost' && lite === 0 ? 'frost'
-    : settings.uiStyle === 'glass' || settings.glass === 'liquid' || settings.glass === 'frost' ? 'liquid' : 'plain';
-  document.documentElement.dataset.glass = glass;
-  document.body.classList.remove('liquid');
-}
-lgRefresh();
 // ==================== воспроизведение ====================
 let actx = null, analyser = null, freq = null;
 // эквалайзер и выравнивание громкости — только на своих деках: SoundCloud и YouTube играют в своём плеере в мостике,
@@ -1920,7 +1909,7 @@ const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' 
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
 const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity'];
-const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px', glassOpacity: '%', glassShine: '%' };
+const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse'];
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
@@ -1935,12 +1924,11 @@ function applyAppearance() {
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
-  const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px', '--glass-opacity': settings.glassOpacity/100, '--glass-shine': settings.glassShine/100 };
+  const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
   const base = cur || { id: 'linea', pal: ['#b3a5e8','#8b8b95','#b9b9c2'] };
   if (cur || settings.accent || settings.uiStyle === 'md3') applyPalette(base);
   else { root.style.removeProperty('--a1'); root.style.removeProperty('--on-a1'); }
-  lgRefresh();
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
   waveDirty = true; lineIdx = -2;
 }
@@ -2001,7 +1989,7 @@ const fpsW = { t: 0, n: 0, s: 0, bad: 0 };
 let frameLast = 0, visualLast = 0, kickS = '', lastSeekValue = -1, lastSeekPos = '';
 function liteSet(v) {
   lite = v; store.set('ln.lite', v); document.body.dataset.lite = v;
-  lgRefresh(); fxResize(); applyBg();
+  fxResize(); applyBg();
 }
 function frame(now) {
   requestAnimationFrame(frame);
