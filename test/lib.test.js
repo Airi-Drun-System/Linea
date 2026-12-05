@@ -1,5 +1,12 @@
 'use strict';
 const assert = require('assert');
+const {artworkPalette}=require('../src/lib.js');
+assert.strictEqual(artworkPalette(new Uint8Array([0,0,0,0])),null);
+const grayPal=artworkPalette(new Uint8Array([90,90,90,255,190,190,190,255]));
+assert.strictEqual(grayPal.length,4);
+assert.ok(grayPal.every(x=>/^#[0-9a-f]{6}$/.test(x)));
+const redPal=artworkPalette(new Uint8Array([180,35,35,255,170,25,25,255]));
+assert.ok(parseInt(redPal[0].slice(1,3),16)>parseInt(redPal[0].slice(3,5),16));
 const {lyricWordProgress}=require('../src/lib.js');
 assert.deepStrictEqual(lyricWordProgress([4,4,4,4],.375),[1,.5,0,0]);
 assert.deepStrictEqual(lyricWordProgress([4,2,6],0),[0,0,0]);

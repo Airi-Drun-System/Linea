@@ -103,55 +103,47 @@ function hslToHex(h, s, l) {
   const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
   return '#' + f(0) + f(8) + f(4);
 }
-function paletteFromHues(h1, h2) {
-  // четыре цвета связок: два главных из обложки и два соседних по кругу
-  const hs = [h1, h2, (h1 + 150) % 360, (h2 + 200) % 360];
-  return hs.map((h) => hslToHex(h, 88, 64));
+function paletteOf(img){
+  try{
+    const c=document.createElement('canvas');c.width=c.height=32;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,32,32);
+    return artworkPalette(x.getImageData(0,0,32,32).data);
+  }catch{return null;}
 }
-function paletteOf(img) {
-  try {
-    const c = document.createElement('canvas'); c.width = c.height = 32;
-    const x = c.getContext('2d');
-    x.drawImage(img, 0, 0, 32, 32);
-    const d = x.getImageData(0, 0, 32, 32).data, bins = new Array(18).fill(0);
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
-      if (sat < 0.25 || mx < 0.2) continue;
-      let h = 0;
-      if (mx !== mn) h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
-      bins[Math.floor(((h * 60 + 360) % 360) / 20)] += sat * mx;
-    }
-    const order = bins.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
-    if (order[0][0] < 1) return null; // почти серая обложка
-    const h1 = order[0][1] * 20 + 10;
-    const second = order.find(([v, i]) => v > 0 && Math.min(Math.abs(i * 20 + 10 - h1), 360 - Math.abs(i * 20 + 10 - h1)) >= 50);
-    return paletteFromHues(h1, second ? second[1] * 20 + 10 : (h1 + 60) % 360);
-  } catch { return null; }
-}
-const paletteOfId = (id) => { const h = hashStr(id); return paletteFromHues(h % 360, (h % 360 + 70 + (h >> 9) % 80) % 360); };
-
-// обложка для песни без картинки: своя генеративная картинка из колец-нот в цветах песни
-function makeArt(song) {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d'), pal = song.pal, R = rng(hashStr(song.id));
-  x.fillStyle = '#101018'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 3; i++) {
-    const gr = x.createRadialGradient(R() * 512, R() * 512, 0, R() * 512, R() * 512, 300 + R() * 200);
-    gr.addColorStop(0, pal[i] + 'cc'); gr.addColorStop(1, pal[i] + '00');
-    x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
+const paletteOfId=id=>{
+  const h=hashStr(id)>>>0,a=h%360,b=(a+18+(h>>>9)%30)%360;
+  return [hslToHex(a,48,69),hslToHex(b,45,43),hslToHex(a,32,20),hslToHex((a+340)%360,30,30)];
+};
+// Generative fallback: layered satin-like flowing forms, no lettering or rings.
+function makeArt(song){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const x=c.getContext('2d'),pal=song.pal,R=rng(hashStr(song.id));
+  const bg=x.createLinearGradient(0,0,512,512);
+  bg.addColorStop(0,pal[3]);bg.addColorStop(.55,pal[2]);bg.addColorStop(1,'#101218');
+  x.fillStyle=bg;x.fillRect(0,0,512,512);
+  const angle=R()*Math.PI*2;
+  x.save();x.translate(256,256);x.rotate(angle);
+  for(let i=0;i<5;i++){
+    const y=-220+i*104,bend=60+R()*125;
+    const gr=x.createLinearGradient(-320,y-150,330,y+160);
+    gr.addColorStop(0,pal[2]);gr.addColorStop(.38,pal[1]);gr.addColorStop(.64,pal[0]);gr.addColorStop(1,pal[3]);
+    x.globalAlpha=.54+i*.07;x.fillStyle=gr;
+    x.beginPath();x.moveTo(-410,y+65);
+    x.bezierCurveTo(-210,y-190,-20,y+bend,155,y-55);
+    x.bezierCurveTo(240,y-120,360,y-130,420,y-50);
+    x.lineTo(420,y+125);
+    x.bezierCurveTo(230,y+220,100,y-15,-80,y+155);
+    x.bezierCurveTo(-240,y+250,-340,y+165,-410,y+180);
+    x.closePath();x.fill();
   }
-  for (let i = 0; i < 9; i++) {
-    const cx = R() * 512, cy = R() * 512, r = 24 + R() * 70;
-    x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = r * 0.14;
-    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
-    x.strokeStyle = pal[i % 4]; x.lineWidth = 3;
-    x.beginPath(); x.arc(cx, cy, r * (1.4 + R()), 0, Math.PI * 2); x.stroke();
-  }
-  x.font = '900 120px "Dela Gothic One", "Arial Black", sans-serif';
-  x.fillStyle = 'rgba(255,255,255,0.92)';
-  x.textBaseline = 'alphabetic';
-  x.fillText((song.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase(), 30, 480);
-  return c.toDataURL('image/jpeg', 0.85);
+  x.restore();x.globalAlpha=1;
+  const shade=x.createLinearGradient(0,0,0,512);shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#00000044');
+  x.fillStyle=shade;x.fillRect(0,0,512,512);
+  // Very subtle deterministic grain, baked into the image only once.
+  const pixels=x.getImageData(0,0,512,512),d=pixels.data;
+  for(let i=0;i<d.length;i+=4){const n=(R()-.5)*5;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+  x.putImageData(pixels,0,0);
+  return c.toDataURL('image/jpeg',.9);
 }
 
 // картинка песни: из тегов, своя или сгенерированная; цвета берутся из неё
@@ -159,11 +151,12 @@ function songImage(song) {
   if (song.imgPromise) return song.imgPromise;
   song.imgPromise = new Promise((resolve) => {
     const blob = song.customBg || song.cover;
-    if (!song.pal) song.pal = paletteOfId(song.id);
+    if(!blob || !song.pal || song.paletteVersion!==2)song.pal=paletteOfId(song.id);
+    song.paletteVersion=2;
     const url = blob ? URL.createObjectURL(blob) : makeArt(song);
     const img = new Image();
     img.onload = () => { const p = blob ? paletteOf(img) : null; if (p) song.pal = p; song.img = img; song.imgUrl = url; resolve(img); };
-    img.onerror = () => { song.imgUrl = makeArt(song); const i2 = new Image(); i2.onload = () => { song.img = i2; resolve(i2); }; i2.src = song.imgUrl; };
+    img.onerror = () => { if(blob)URL.revokeObjectURL(url); song.pal=paletteOfId(song.id); song.imgUrl = makeArt(song); const i2 = new Image(); i2.onload = () => { song.img = i2; resolve(i2); }; i2.src = song.imgUrl; };
     img.src = url;
   });
   return song.imgPromise;

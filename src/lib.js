@@ -330,4 +330,28 @@ function catalogRadioIds(data,seed){
   return [...ids].slice(0,16);
 }
 
-if (typeof module !== 'undefined') module.exports = { lyricWordProgress, catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
+// Extract restrained colors from actual artwork, including grayscale covers.
+function artworkPalette(data){
+  const hex=v=>'#'+v.map(n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0')).join('');
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const bins=Array.from({length:24},()=>({w:0,sum:[0,0,0]}));
+  let sum=[0,0,0],count=0;
+  for(let i=0;i+3<data.length;i+=4){
+    if(data[i+3]<128)continue;
+    const c=[data[i],data[i+1],data[i+2]],max=Math.max(...c),min=Math.min(...c),delta=max-min;
+    sum=sum.map((v,j)=>v+c[j]);count++;
+    if(delta<22||max<35)continue;
+    let h=max===c[0]?(c[1]-c[2])/delta:max===c[1]?(c[2]-c[0])/delta+2:(c[0]-c[1])/delta+4;
+    h=(h*60+360)%360;
+    const b=bins[Math.floor(h/15)],w=delta/255*(.45+.55*max/255);
+    b.w+=w;b.sum=b.sum.map((v,j)=>v+c[j]*w);
+  }
+  if(!count)return null;
+  const avg=sum.map(v=>v/count),rank=bins.slice().sort((a,b)=>b.w-a.w),top=rank[0];
+  const neutral=[114,114,122],gray=top.w/count<.025;
+  const primary=gray?mix(avg,neutral,.2):top.sum.map(v=>v/top.w);
+  const other=rank[1].w>top.w*.22&&!gray?rank[1].sum.map(v=>v/rank[1].w):primary;
+  const accent=mix(primary,[220,220,224],.34);
+  return [hex(accent),hex(mix(other,primary,.4)),hex(mix(primary,[18,20,27],.58)),hex(mix(avg,[30,33,40],.45))];
+}
+if (typeof module !== 'undefined') module.exports = { artworkPalette, lyricWordProgress, catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
