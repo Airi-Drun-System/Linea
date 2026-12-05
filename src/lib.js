@@ -178,29 +178,56 @@ function splitTitle(title, author) {
   return { name: t || 'Без названия', artist: a };
 }
 // слова с таймингами из lrclib.net; getJson(url) → объект или null (404). Общая для ПК и телефона
+// Query only public search pages, never scrape third-party lyric pages.
+function lyricsSearchUrl(site, query) {
+  const targets = { all: '', genius: 'site:genius.com', musixmatch: 'site:musixmatch.com', azlyrics: 'site:azlyrics.com', ru: 'текст песни', lrc: 'LRC' };
+  if (!Object.hasOwn(targets, site)) return null;
+  const q = String(query || '').trim().slice(0,400);
+  if (!q) return null;
+  return 'https://www.google.com/search?q=' + encodeURIComponent([q, site === 'ru' ? '' : 'lyrics', targets[site]].filter(Boolean).join(' '));
+}
+function lyricsClean(s) {
+  return String(s || '').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function lyricsTitle(s) {
+  return String(s || '').replace(/\.(mp3|flac|wav|m4a|ogg|opus|mp4)$/i,'')
+    .replace(/[_]+/g,' ')
+    .replace(/\s*[([](?:official(?: music)? video|official audio|lyrics?|lyric video|sped up|slowed(?:\s*\+\s*reverb)?|remaster(?:ed)?(?:\s*\d{4})?|audio|hq|hd)[)\]]/gi,' ')
+    .replace(/\s+(?:official music video|official audio|lyrics video|sped up|slowed reverb)$/i,'').replace(/\s+/g,' ').trim();
+}
 async function lrclibFind(getJson, q) {
-  const title = String((q && q.title) || '').slice(0, 200).trim();
-  const artist = String((q && q.artist) || '').slice(0, 200).trim();
-  const duration = Math.round(Number(q && q.duration) || 0);
-  if (!title) return null;
-  try {
-    let plain = null;
-    if (artist) {
-      const exact = await getJson(`https://lrclib.net/api/get?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}${duration ? `&duration=${duration}` : ''}`);
-      if (exact && exact.syncedLyrics) return { synced: exact.syncedLyrics };
-      plain = (exact && exact.plainLyrics) || null;
-    }
-    const list = (await getJson(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist} ${title}`.trim())}`)) || [];
-    // только песни близкой длины, самая близкая первой
-    const near = (x) => !duration || Math.abs((x.duration || 0) - duration) <= 8;
-    const byDur = (a, b) => Math.abs((a.duration || 0) - duration) - Math.abs((b.duration || 0) - duration);
-    const synced = list.filter((x) => x.syncedLyrics && near(x)).sort(byDur)[0];
-    if (synced) return { synced: synced.syncedLyrics };
-    // текст без таймингов тоже пригодится: его можно разметить пробелом в плеере;
-    // при поиске по названию оригинала (для мешапа) подойдёт и текст от трека другой длины
-    if (!plain) { const p = list.filter((x) => x.plainLyrics && (q.loose || near(x))).sort(byDur)[0]; plain = p ? p.plainLyrics : null; }
-    return plain ? { plain } : null;
-  } catch { return null; }
+  q = q || {};
+  const raw = String(q.title || '').slice(0,200).trim(), artist = String(q.artist || '').slice(0,200).trim();
+  const duration = Math.max(0,Math.round(Number(q.duration)||0));
+  if (!raw) return null;
+  const title = lyricsTitle(raw) || raw;
+  const fetchSafe = async (url) => { try { return await getJson(url); } catch { return null; } };
+  const enc = encodeURIComponent, near = x => !duration || Math.abs(Number(x.duration||0)-duration)<=8;
+  const titleKey = lyricsClean(title), artistKey = lyricsClean(artist);
+  const titleMatch = x => !x.trackName || lyricsClean(lyricsTitle(x.trackName))===titleKey;
+  const artistMatch = x => !artistKey || !x.artistName || lyricsClean(x.artistName)===artistKey;
+  const distance = x => duration ? Math.abs(Number(x.duration||0)-duration) : 0;
+  let plain = null;
+  if (artist) {
+    const exact = await fetchSafe('https://lrclib.net/api/get?track_name='+enc(title)+'&artist_name='+enc(artist)+(duration?'&duration='+duration:''));
+    if (exact && exact.syncedLyrics && (!exact.duration || near(exact))) return {synced:exact.syncedLyrics};
+    if (exact?.plainLyrics) plain = exact.plainLyrics;
+  }
+  const queries = [];
+  if (artist) queries.push('track_name='+enc(title)+'&artist_name='+enc(artist));
+  queries.push('q='+enc([artist,title].filter(Boolean).join(' ')));
+  if (artist) queries.push('q='+enc(title));
+  if (raw!==title) queries.push('q='+enc([artist,raw].filter(Boolean).join(' ')));
+  for (const query of [...new Set(queries)].slice(0,q.loose?4:2)) {
+    const list = await fetchSafe('https://lrclib.net/api/search?'+query);
+    if (!Array.isArray(list)) continue;
+    const matches = list.filter(x=>x && titleMatch(x) && artistMatch(x)).sort((a,b)=>distance(a)-distance(b));
+    const synced = matches.find(x=>x.syncedLyrics && near(x));
+    if (synced) return {synced:synced.syncedLyrics};
+    if (!plain) plain = matches.find(x=>x.plainLyrics && (q.loose || near(x)))?.plainLyrics || null;
+    if (plain && !q.loose) break;
+  }
+  return plain ? {plain} : null;
 }
 // слабые устройства: кадры копим окнами по 2 с; если в двух окнах подряд больше половины кадров дольше 22 мс
 // (меньше 45 в секунду) — пора упрощать картинку. Половина, а не среднее: одна заминка (декодируем файл) — не тормоза.
@@ -247,4 +274,4 @@ const fmNeed = (dur) => (dur > 30 ? Math.min(dur / 2, 240) : Infinity);
 // и по названию, исполнителю и длине; песни по ссылке пускаем только с настоящим адресом YouTube или SoundCloud
 const sameSong = (a, b) => a.id === b.id || (!a.kind && !b.kind && a.name === b.name && (a.artist || '') === (b.artist || '') && Math.abs((a.duration || 0) - (b.duration || 0)) < 1500);
 const netOk = (r) => (r.kind === 'yt' ? /^[\w-]{11}$/.test(r.vid) : r.kind === 'sc' ? /^https:\/\/([a-z0-9-]+\.)?soundcloud\.com\//.test(r.url) : !r.kind);
-if (typeof module !== 'undefined') module.exports = { lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
+if (typeof module !== 'undefined') module.exports = { lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };

@@ -69,8 +69,9 @@ async function getJson(url) {
   if (!r.ok) throw new Error(`lrclib ответил ${r.status}`);
   return r.json();
 }
-const { lrclibFind } = require('./src/lib.js');
+const { lrclibFind, lyricsSearchUrl } = require('./src/lib.js');
 ipcMain.handle('lyrics:find', (_e, q) => lrclibFind(getJson, q));
+ipcMain.handle('lyrics:open', (_e, site, q) => { const url=lyricsSearchUrl(site,q); if(url) return shell.openExternal(url); });
 
 
 ipcMain.on('log', (_e, m) => logLine('окно:', String(m).slice(0, 2000)));

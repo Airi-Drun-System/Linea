@@ -8,6 +8,7 @@
     tauriPreview: true,
     mobile: false,
     findLyrics: (q) => lrclibFind((url) => native.invoke('lyrics_json', { url }), q),
+    openLyricsSearch: (site,query) => native.invoke('open_lyrics_search',{site,query}),
     bridgeUrl: () => native.invoke('bridge_url'),
     oembed: (kind, url) => native.invoke('net_oembed', { kind, url }).catch(() => null),
     netImg: async (url) => {

@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 100, coverRound: 24, lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const settings = Object.assign({ volume: 0.8, glass: 'plain', fx: 'off' }, APPEARANCE_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if (window.lnApp && window.lnApp.mobile && !settings.glass) settings.glass = 'plain'; // жидкое стекло слишком тяжёлое для телефона
@@ -1410,7 +1410,7 @@ function editLine(el, l) {
 }
 // слова с таймингами — с lrclib.net (только в программе для Windows)
 async function findLyrics(song, quiet, q) {
-  if (!window.lnApp) return false;
+  if (!song || !window.lnApp?.findLyrics || searching.has(song.id)) return false;
   searching.add(song.id);
   if (song === cur) renderLines();
   try {
@@ -1436,16 +1436,31 @@ async function findLyrics(song, quiet, q) {
 function findOpen() {
   if (!cur) return;
   $('findQ').value = cur.artist ? `${cur.artist} — ${cur.name}` : cur.name;
+  $('lyricsSearchStatus').textContent = 'Поиск по названию, исполнителю и вариантам названия.';
   $('findDlg').hidden = false;
   $('findQ').select();
 }
-function findGo() {
-  const v = $('findQ').value.trim();
-  if (!v) return;
-  $('findDlg').hidden = true;
+async function findGo() {
+  const v = $('findQ').value.trim(), song = cur;
+  if (!v || !song) return;
+  $('findGo').disabled = true;
+  $('lyricsSearchStatus').textContent = 'Ищу варианты в LRCLIB…';
   const m = v.split(/\s+[-—–]\s+/);
-  findLyrics(cur, false, m.length > 1 ? { artist: m[0], title: m.slice(1).join(' - '), loose: true } : { artist: '', title: v, loose: true });
+  try {
+    const found = await findLyrics(song, false, m.length > 1 ? { artist: m[0], title: m.slice(1).join(' - '), loose: true } : { artist: '', title: v, loose: true });
+    if (cur !== song || $('findDlg').hidden) return;
+    if (found) { $('findDlg').hidden = true; return; }
+    $('lyricsSearchStatus').textContent = song.plain ? 'Есть текст без точных таймингов. Можно разметить вручную.' : 'Синхронный текст не найден. Попробуй другие сайты ниже.';
+    if (!$('syncDlg').hidden) $('findDlg').hidden = true;
+  } finally { $('findGo').disabled = false; }
 }
+document.querySelectorAll('[data-lyrics-site]').forEach(b=>b.addEventListener('click',()=>{
+  const q = $('findQ').value.trim(), site = b.dataset.lyricsSite;
+  const url = lyricsSearchUrl(site,q);
+  if (!url) return;
+  if (window.lnApp?.openLyricsSearch) Promise.resolve(window.lnApp.openLyricsSearch(site,q)).catch(()=>toast('Не удалось открыть браузер'));
+  else window.open(url,'_blank','noopener');
+}));
 $('findLrc').addEventListener('click', findOpen);
 $('lyrFindEmpty').addEventListener('click', findOpen);
 $('findGo').addEventListener('click', findGo);
@@ -1951,7 +1966,7 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' : 'dark') : settings.theme || 'dark');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
-const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion'];
+const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse'];
 function renderAppearanceControls() {
@@ -1963,6 +1978,7 @@ function applyAppearance() {
   const root = document.documentElement;
   root.dataset.uiStyle = settings.uiStyle;
   root.dataset.playerLayout = settings.playerLayout;
+  root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };

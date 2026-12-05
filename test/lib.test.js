@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { parseLRC, lineAt, fmtDur, cleanName, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle, lrclibFind } = require('../src/lib.js');
+const { parseLRC, lineAt, fmtDur, cleanName, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle, lrclibFind, lyricsSearchUrl, lyricsTitle } = require('../src/lib.js');
 
 const L = parseLRC('[ar:x]\n[00:01.50]раз\n[00:00.20][00:03.00]два\nбез метки\n[01:02.5]три');
 assert.deepStrictEqual(L.map((l) => [Math.round(l.t), l.text]), [[200, 'два'], [1500, 'раз'], [3000, 'два'], [62500, 'три']]);
@@ -119,5 +119,10 @@ assert.ok(!netOk({ kind: 'yt', vid: 'x"><' }) && !netOk({ kind: 'sc', url: 'java
   assert.deepStrictEqual(await lrclibFind(gj, { title: 'x', artist: 'y', duration: 180 }), { plain: 'p' });
   assert.strictEqual(await lrclibFind(gj, { title: '' }), null);
   assert.strictEqual(await lrclibFind(async () => { throw new Error('net'); }, { title: 'x' }), null);
+  assert.strictEqual(lyricsTitle('Track (Official Audio).mp3'), 'Track');
+  assert.strictEqual(lyricsSearchUrl('invalid','track'), null);
+  assert.ok(new URL(lyricsSearchUrl('genius','a & b')).searchParams.get('q').includes('site:genius.com'));
+  const strict = await lrclibFind(async () => [{trackName:'wrong',duration:180,syncedLyrics:'bad'},{trackName:'Track',duration:180,syncedLyrics:'ok'}],{title:'Track',duration:180});
+  assert.deepStrictEqual(strict,{synced:'ok'});
   console.log('lib: ok');
 })();

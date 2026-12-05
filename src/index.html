@@ -494,9 +494,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 @container (min-width:680px) and (min-height:240px){
   :root[data-player-layout="split"] .stage:not(.yt):is(.lyrOn,.noLyrics) .cover{
     position:absolute;left:24%;top:50%;translate:-50% -50%;
-    width:min(calc(38cqw * var(--cover-scale)),calc(83cqh * var(--cover-scale)),520px);height:auto;max-width:45cqw;max-height:94cqh;
+    width:min(calc(34cqw * var(--cover-scale)),calc(75cqh * var(--cover-scale)),430px);height:auto;max-width:45cqw;max-height:94cqh;
     opacity:1;pointer-events:auto;
-    transform:perspective(1100px) rotateY(calc(-1 * var(--cover-angle))) scale(calc(1 + var(--kick)*.035));
+    transform:perspective(1100px) rotateY(var(--cover-angle)) scale(calc(1 + var(--kick)*.035));
     box-shadow:14px 22px 45px rgba(0,0,0,.26),inset 0 0 0 1px rgba(255,255,255,.12);
     animation:none;
   }
@@ -538,6 +538,33 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 :root[data-motion="reduced"] .ln{filter:none}
 @media(max-height:700px){:root[data-ui-style="md3"] #play{height:56px;width:68px}}
 
+
+/* Compact desktop controls; preserve touch sizes on Android. */
+@media(min-width:920px) and (min-height:600px){
+  :root:not(.mobile)[data-density="compact"] .center{gap:8px}
+  :root:not(.mobile)[data-density="compact"] .meta h1{font-size:clamp(18px,1.7vw,25px)}
+  :root:not(.mobile)[data-density="compact"] .meta p{font-size:12px}
+  :root:not(.mobile)[data-density="compact"] .ln{font-size:calc(clamp(19px,2vw,30px) * var(--lyr-scale,1))}
+  :root:not(.mobile)[data-density="compact"] .lyricsEmpty h2{font-size:24px}
+  :root:not(.mobile)[data-density="compact"] .lyricsEmpty p{font-size:12px}
+  :root:not(.mobile)[data-density="compact"] .btns{gap:12px}
+  :root:not(.mobile)[data-density="compact"] #play{width:56px;height:56px}
+  :root:not(.mobile)[data-density="compact"] .step{width:40px;height:40px}
+  :root:not(.mobile)[data-density="compact"] .btns svg{width:21px;height:21px}
+  :root:not(.mobile)[data-density="compact"] .wave{height:50px}
+  :root:not(.mobile)[data-density="compact"] .mode{height:28px;min-width:28px;font-size:11px;padding:0 7px}
+  :root:not(.mobile)[data-density="compact"] .side{gap:8px;padding:14px 12px}
+  :root:not(.mobile)[data-density="compact"] .song{grid-template-columns:38px minmax(0,1fr) auto;min-height:38px;padding:5px 7px;gap:2px 8px;contain-intrinsic-size:auto 50px}
+  :root:not(.mobile)[data-density="compact"] .song img{width:38px;height:38px}
+  :root:not(.mobile)[data-density="compact"] .song b{font-size:12px}
+  :root:not(.mobile)[data-density="compact"] .song small{font-size:10px}
+  :root:not(.mobile)[data-density="compact"] .sideTop{font-size:18px}
+  :root:not(.mobile)[data-density="compact"] .settingsBody{padding:16px 20px}
+  :root:not(.mobile)[data-density="compact"] .settingsGroup{padding:13px;gap:10px}
+}
+.lyricSources{display:flex;flex-wrap:wrap;gap:7px}
+.lyricSources button{border:1px solid var(--line);border-radius:16px;padding:8px 12px;background:var(--glass);font-size:12px}
+.lyricSources button:hover{background:var(--glass-2)}
 </style>
 </head>
 <body>
@@ -618,7 +645,11 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <h3>Найти слова</h3>
     <p>Для мешапа или ремикса впиши оригинал: «Исполнитель — Песня». Если слова с таймингами не подойдут по длине, найдётся текст, и его останется разметить.</p>
     <input class="find" id="findQ" spellcheck="false" placeholder="Исполнитель — Песня">
-    <div class="acts"><button class="main" id="findGo">Искать</button><button id="findCancel">Отмена</button></div>
+    <div class="acts"><button class="main" id="findGo">Искать в LRCLIB</button><button id="findCancel">Отмена</button></div>
+    <p class="small" id="lyricsSearchStatus" role="status">Поиск по названию, исполнителю и вариантам названия.</p>
+    <p class="small">Другие источники — открыть результаты в браузере:</p>
+    <div class="lyricSources"><button data-lyrics-site="all">Весь интернет</button><button data-lyrics-site="genius">Genius</button><button data-lyrics-site="musixmatch">Musixmatch</button><button data-lyrics-site="azlyrics">AZLyrics</button><button data-lyrics-site="ru">Русские тексты</button><button data-lyrics-site="lrc">Файлы LRC</button></div>
+    <p class="small">Для своих текстов и файлов LRC используй импорт или ручную синхронизацию.</p>
   </div>
 </div>
 
@@ -668,7 +699,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="field">Стиль<select id="uiStyle"><option value="linea">Linea — фирменный</option><option value="md3">Material 3 — тональные поверхности</option></select></label>
 <label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
 <p class="small">На узком экране плеер автоматически возвращается к компактному виду. Видео YouTube остаётся плоским.</p>
-<label class="rng"><span>Наклон обложки в перспективе<b id="coverAngleV"></b></span><input type="range" id="coverAngle" min="0" max="30" step="1"></label>
+<label class="field">Плотность интерфейса<select id="uiDensity"><option value="compact">Компактный</option><option value="comfortable">Обычный</option></select></label>
+<label class="rng"><span>Наклон обложки в перспективе<b id="coverAngleV"></b></span><input type="range" id="coverAngle" min="-30" max="30" step="1"></label>
 <label class="rng"><span>Масштаб обложки<b id="coverScaleV"></b></span><input type="range" id="coverScale" min="75" max="125" step="1"></label>
 <label class="rng"><span>Скругление обложки<b id="coverRoundV"></b></span><input type="range" id="coverRound" min="0" max="48" step="1"></label>
 <label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>

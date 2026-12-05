@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 // окну плеера доступно только это: поиск слов, оверлей, клавиши и статус в Discord
 contextBridge.exposeInMainWorld('lnApp', {
   findLyrics: (q) => ipcRenderer.invoke('lyrics:find', q),
+  openLyricsSearch: (site,q) => ipcRenderer.invoke('lyrics:open',site,q),
   log: (m) => ipcRenderer.send('log', m),
   win: (a) => ipcRenderer.send('win:act', a),
   prefs: (q) => ipcRenderer.send('app:prefs', q),

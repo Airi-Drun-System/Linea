@@ -210,6 +210,20 @@ fn open_track(app: tauri::AppHandle, kind: String, url: String) -> Result<(), St
     app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn open_lyrics_search(app: tauri::AppHandle, site: String, query: String) -> Result<(), String> {
+    let target = match site.as_str() {
+        "all" => "", "genius" => "site:genius.com", "musixmatch" => "site:musixmatch.com",
+        "azlyrics" => "site:azlyrics.com", "ru" => "текст песни", "lrc" => "LRC",
+        _ => return Err("Unknown search source".into()),
+    };
+    let query: String = query.trim().chars().take(400).collect();
+    if query.is_empty() { return Ok(()); }
+    let mut url = reqwest::Url::parse("https://www.google.com/search").map_err(|e| e.to_string())?;
+    url.query_pairs_mut().append_pair("q", &format!("{} {} {}", query, if site == "ru" { "" } else { "lyrics" }, target));
+    app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -221,7 +235,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(client)
         .manage(BridgeServer::default())
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track])
+        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
 }

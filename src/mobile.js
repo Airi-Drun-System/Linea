@@ -31,6 +31,7 @@
   window.lnApp = {
     mobile: true,
     findLyrics: (q) => lrclibFind(getJson, q),
+    openLyricsSearch: (site,q) => { const u=lyricsSearchUrl(site,q); if(u) window.open(u,'_blank','noopener'); },
     log: () => {}, prefs: () => {},
     bridgeUrl: async () => new URL('bridge/player.html', location.href).href,
     oembed: async (kind, url) => { try { return await getJson(OEMBED[kind] + encodeURIComponent(url)); } catch { return null; } },
