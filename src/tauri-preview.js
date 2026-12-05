@@ -1,5 +1,5 @@
 'use strict';
-// Runs only in the independent Tauri application. Unsupported Electron functions are not emulated.
+// Official player bridge and bounded native requests; no Electron-only APIs are emulated.
 (() => {
   const native = window.__TAURI__?.core;
   if (!native || window.lnApp) return;
@@ -8,18 +8,25 @@
     tauriPreview: true,
     mobile: false,
     findLyrics: (q) => lrclibFind((url) => native.invoke('lyrics_json', { url }), q),
-    browse: (site, query = '') => site === 'music'
-      ? native.invoke('open_music', { query: String(query) })
-      : Promise.reject(new Error('Источник ещё не перенесён')),
+    bridgeUrl: () => native.invoke('bridge_url'),
+    oembed: (kind, url) => native.invoke('net_oembed', { kind, url }).catch(() => null),
+    netImg: async (url) => {
+      const bytes = await native.invoke('net_img', { url }).catch(() => null);
+      if (!bytes) return null;
+      if (bytes instanceof ArrayBuffer) return bytes;
+      if (ArrayBuffer.isView(bytes)) return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice().buffer;
+      if (Array.isArray(bytes)) return Uint8Array.from(bytes).buffer;
+      return null;
+    },
+    netFinal: (url) => native.invoke('net_final', { url }),
+    netFile: async () => { throw new Error('В Rust Preview прямые ссылки на файлы пока не поддерживаются. Добавь аудиофайл с устройства.'); },
+    browse: (site, query = '') => native.invoke('open_site', { site, query: String(query) }),
+    openTrack: (kind, url) => native.invoke('open_track', { kind, url }),
     updState: async () => ({ version: '0.1 · Rust Preview', can: false, ready: null }),
     log: (...args) => console.warn(...args),
   });
   const notice = document.createElement('p');
   notice.className = 'small';
-  notice.textContent = 'Rust Preview: локальная музыка, поиск текстов и YouTube Music в браузере. Встроенный онлайн-плеер, оверлей и «Минус» ещё не перенесены.';
+  notice.textContent = 'Rust Preview: локальная музыка и экспериментальное онлайн-воспроизведение. Оверлей и «Минус» ещё не перенесены.';
   document.querySelector('.settingsTitle')?.append(notice);
-  for (const id of ['libraryDiscover', 'urlBtn']) {
-    const el = document.getElementById(id);
-    if (el) { el.disabled = true; el.title = 'Ещё не перенесено в Tauri'; }
-  }
 })();

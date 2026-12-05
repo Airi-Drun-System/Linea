@@ -8,7 +8,8 @@ The existing Electron/Capacitor release remains the reference implementation. Th
 - [x] Initial Windows compilation succeeded (run 47448209519).
 - [ ] Manual playback verification.
 - [x] Native LRCLIB adapter and external YouTube Music search implemented; new build and runtime verification pending.
-- [ ] Port the official online playback bridge and network adapters.
+- [x] Implement the official playback bridge and allowlisted oEmbed / artwork adapters in Rust; compilation and playback verification pending.
+- [ ] Verify playback and playlist imports in WebView2; direct audio URL downloads are not yet implemented.
 - [ ] Port library migration, overlay, media keys, tray, and source separation.
 - [ ] Port Android media service, audio focus, share handling, widget, and signing.
 - [ ] Measure memory and CPU against identical Electron workloads.

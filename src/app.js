@@ -200,7 +200,7 @@ class NetDeck extends EventTarget {
   set currentTime(t) { this.t = Math.max(0, t); bridge({ cmd: 'seek', t: this.t }); this.fire('seeked'); }
   get duration() { return this.d; }
   get volume() { return this.v; }
-  set volume(v) { this.v = v; bridge({ cmd: 'vol', v }); }
+  set volume(v) { this.v = v; if (bridgeEl) bridge({ cmd: 'vol', v }); }
   open(song, play) {
     this.t = 0; this.d = (song.duration || 0) / 1000; this.paused = !play;
     bridge({ cmd: 'vol', v: this.v });
@@ -214,7 +214,7 @@ class NetDeck extends EventTarget {
 const net = new NetDeck();
 net.v = settings.volume;
 addEventListener('message', (e) => {
-  if (!bridgeEl || e.source !== bridgeEl.contentWindow || !e.data || !e.data.linea) return;
+  if (!bridgeEl || e.source !== bridgeEl.contentWindow || e.origin !== bridgeOrigin || !e.data || !e.data.linea) return;
   const m = e.data;
   if (m.ev === 'hello') { bridgeUp = true; const q = bridgeQ; bridgeQ = []; q.forEach(bridge); return; }
   if (m.ev === 'list') { const w = listWait.get(m.req); if (w) w.done(m); return; }
@@ -420,7 +420,10 @@ $('urlBtn').addEventListener('click', urlOpen);
 $('urlGo').addEventListener('click', () => { const v = $('urlIn').value; $('urlDlg').hidden = true; addUrl(v); });
 $('urlIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('urlGo').click(); });
 $('urlCancel').addEventListener('click', () => { $('urlDlg').hidden = true; });
-document.querySelectorAll('[data-site]').forEach((b) => b.addEventListener('click', () => { $('urlDlg').hidden = true; window.lnApp && window.lnApp.browse(b.dataset.site); }));
+document.querySelectorAll('[data-site]').forEach((b) => b.addEventListener('click', () => {
+  $('urlDlg').hidden = true;
+  Promise.resolve(window.lnApp?.browse?.(b.dataset.site)).catch(() => toast('Не удалось открыть источник'));
+}));
 if (window.lnApp && window.lnApp.onNetAdd) window.lnApp.onNetAdd((u) => addUrl(u));
 // закрыли окно сайта (могли войти в YouTube) — перезапускаем мостик, чтобы плеер подхватил вход
 if (window.lnApp && window.lnApp.onBrowseClosed) window.lnApp.onBrowseClosed(() => {
@@ -444,7 +447,11 @@ function netLook(s) {
   $('srcLink').hidden = !(s && s.kind);
   if (s && s.kind) $('srcLink').textContent = yt ? 'Открыть на YouTube' : 'Слушать на SoundCloud';
 }
-$('srcLink').addEventListener('click', () => { if (cur && cur.kind) window.open(netPage(cur)); });
+$('srcLink').addEventListener('click', () => {
+  if (!cur?.kind) return;
+  if (window.lnApp?.openTrack) window.lnApp.openTrack(cur.kind, netPage(cur)).catch(() => toast('Не удалось открыть источник'));
+  else window.open(netPage(cur));
+});
 
 // ==================== лента: песни играют сами, как в Лейне или TikTok ====================
 // источники — открытые страницы SoundCloud (артисты, плейлисты, лайки); играют официальным плеером
@@ -1533,12 +1540,12 @@ async function ytResolve(song) {
 function searchOpen() {
   $('searchDlg').hidden = false;
   $('sIn').focus(); $('sIn').select();
-  $('sNote').textContent = window.lnApp?.tauriPreview ? 'В Rust Preview поиск открывается в браузере.' : settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
+  $('sNote').textContent = settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
 }
 function browseMusic() {
   if (!window.lnApp?.browse) { $('sNote').textContent = 'Открой YouTube Music в браузере и скопируй ссылку на песню.'; return; }
   if (window.lnApp.tauriPreview) {
-    window.lnApp.browse('music', $('sIn').value.trim()).then(() => { $('sNote').textContent = 'YouTube Music открыт в браузере. Встроенное воспроизведение ещё переносится.'; }).catch(() => { $('sNote').textContent = 'Не удалось открыть браузер.'; });
+    window.lnApp.browse('music', $('sIn').value.trim()).then(() => { $('sNote').textContent = 'YouTube Music открыт в браузере. Скопируй ссылку на песню и вставь в Linea.'; }).catch(() => { $('sNote').textContent = 'Не удалось открыть браузер.'; });
     return;
   }
   window.lnApp.browse('music', $('sIn').value.trim());
@@ -1549,7 +1556,7 @@ let searchGeneration = 0;
 async function searchGo() {
   const q = $('sIn').value.trim();
   if (!q) return;
-  if (window.lnApp?.tauriPreview || !settings.ytKey) { browseMusic(); return; }
+  if (!settings.ytKey) { browseMusic(); return; }
   const generation = ++searchGeneration;
   $('sNote').textContent = 'Ищу…';
   $('sRes').textContent = '';

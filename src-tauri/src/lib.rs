@@ -1,4 +1,7 @@
 use std::time::Duration;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::Mutex;
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(serde::Serialize)]
@@ -15,7 +18,7 @@ fn preview_info() -> PreviewInfo {
     PreviewInfo {
         runtime: "Tauri 2 / Rust",
         version: env!("CARGO_PKG_VERSION"),
-        online_bridge: false,
+        online_bridge: true,
         separator: false,
         native_overlay: false,
     }
@@ -60,6 +63,155 @@ fn open_music(app: tauri::AppHandle, query: String) -> Result<(), String> {
     app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
 }
 
+// The loopback server has no file access, IPC or arbitrary proxy routes.
+// It serves only the two compiled player assets, on demand, on an ephemeral port.
+#[derive(Default)]
+struct BridgeServer(Mutex<Option<u16>>);
+
+fn bridge_asset(path: &str) -> Option<(&'static str, &'static [u8])> {
+    match path {
+        "/player.html" => Some(("text/html; charset=utf-8", include_bytes!("../../src/bridge/player.html"))),
+        "/player.js" => Some(("text/javascript; charset=utf-8", include_bytes!("../../src/bridge/player.js"))),
+        _ => None,
+    }
+}
+
+fn serve_bridge(mut stream: TcpStream) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    let mut request = String::new();
+    {
+        let mut reader = BufReader::new((&mut stream).take(8192));
+        if reader.read_line(&mut request)? == 0 { return Ok(()); }
+        loop {
+            let mut line = Vec::new();
+            if reader.read_until(b'\n', &mut line)? == 0 || line == b"\r\n" || line == b"\n" { break; }
+        }
+    }
+    let mut parts = request.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let path = parts.next().unwrap_or("");
+    let asset = if method == "GET" { bridge_asset(path) } else { None };
+    let (status, mime, body): (&str, &str, &[u8]) = match asset {
+        Some((mime, bytes)) => ("200 OK", mime, bytes),
+        None => ("404 Not Found", "text/plain", b"Not found"),
+    };
+    write!(stream, "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nConnection: close\r\n\r\n", status, mime, body.len())?;
+    stream.write_all(body)
+}
+
+#[tauri::command]
+fn bridge_url(state: tauri::State<'_, BridgeServer>) -> Result<String, String> {
+    let mut port = state.0.lock().map_err(|_| "Player lock failed".to_string())?;
+    if let Some(p) = *port { return Ok(format!("http://127.0.0.1:{p}/player.html")); }
+    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+    let p = listener.local_addr().map_err(|e| e.to_string())?.port();
+    std::thread::Builder::new().name("linea-bridge".into()).spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let _ = serve_bridge(stream);
+        }
+    }).map_err(|e| e.to_string())?;
+    *port = Some(p);
+    Ok(format!("http://127.0.0.1:{p}/player.html"))
+}
+
+fn checked_https(raw: &str) -> Result<reqwest::Url, String> {
+    let url = reqwest::Url::parse(raw).map_err(|_| "Invalid URL".to_string())?;
+    if raw.len() > 4096 || url.scheme() != "https" || url.port_or_known_default() != Some(443)
+        || !url.username().is_empty() || url.password().is_some() {
+        return Err("Unsupported URL".into());
+    }
+    Ok(url)
+}
+
+fn media_url(kind: &str, raw: &str) -> Result<reqwest::Url, String> {
+    let url = checked_https(raw)?;
+    let host = url.host_str().unwrap_or("");
+    let ok = match kind {
+        "yt" => matches!(host, "youtube.com" | "www.youtube.com" | "music.youtube.com" | "m.youtube.com" | "youtu.be"),
+        "sc" => matches!(host, "soundcloud.com" | "www.soundcloud.com" | "api.soundcloud.com" | "on.soundcloud.com"),
+        _ => false,
+    };
+    if !ok { return Err("Unsupported media host".into()); }
+    Ok(url)
+}
+
+async fn bounded_bytes(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>, String> {
+    if !response.status().is_success() { return Err(format!("HTTP {}", response.status())); }
+    if response.content_length().is_some_and(|n| n > limit as u64) { return Err("Response too large".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if chunk.len() > limit.saturating_sub(bytes.len()) { return Err("Response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+async fn net_oembed(client: tauri::State<'_, reqwest::Client>, kind: String, url: String) -> Result<serde_json::Value, String> {
+    let media = media_url(&kind, &url)?;
+    let endpoint = match kind.as_str() {
+        "yt" => "https://www.youtube.com/oembed",
+        "sc" => "https://soundcloud.com/oembed",
+        _ => return Err("Unsupported provider".into()),
+    };
+    let mut api = reqwest::Url::parse(endpoint).map_err(|e| e.to_string())?;
+    api.query_pairs_mut().append_pair("format", "json").append_pair("url", media.as_str());
+    let response = client.get(api).send().await.map_err(|e| e.to_string())?;
+    let bytes = bounded_bytes(response, 512 * 1024).await?;
+    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn net_img(client: tauri::State<'_, reqwest::Client>, url: String) -> Result<tauri::ipc::Response, String> {
+    let url = checked_https(&url)?;
+    let host = url.host_str().unwrap_or("");
+    if host != "i.ytimg.com" && !(host.ends_with(".sndcdn.com") && host.matches('.').count() == 2) {
+        return Err("Unsupported cover host".into());
+    }
+    let response = client.get(url).send().await.map_err(|e| e.to_string())?;
+    if !response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").starts_with("image/") {
+        return Err("Not an image".into());
+    }
+    Ok(tauri::ipc::Response::new(bounded_bytes(response, 5_000_000).await?))
+}
+
+#[tauri::command]
+async fn net_final(client: tauri::State<'_, reqwest::Client>, url: String) -> Result<String, String> {
+    let mut url = media_url("sc", &url)?;
+    for _ in 0..5 {
+        if url.host_str() != Some("on.soundcloud.com") { return Ok(url.to_string()); }
+        let response = client.get(url.clone()).send().await.map_err(|e| e.to_string())?;
+        if !response.status().is_redirection() { return Err("Short link could not be resolved".into()); }
+        let location = response.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).ok_or("Missing redirect")?;
+        url = media_url("sc", url.join(location).map_err(|e| e.to_string())?.as_str())?;
+    }
+    Err("Too many redirects".into())
+}
+
+#[tauri::command]
+fn open_site(app: tauri::AppHandle, site: String, query: String) -> Result<(), String> {
+    let base = match site.as_str() {
+        "yt" => "https://www.youtube.com/",
+        "sc" => "https://soundcloud.com/discover",
+        "music" => "https://music.youtube.com/",
+        _ => return Err("Unsupported provider".into()),
+    };
+    let mut url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
+    let query: String = query.trim().chars().take(200).collect();
+    if site == "music" && !query.is_empty() {
+        url.set_path("/search");
+        url.query_pairs_mut().append_pair("q", &query);
+    }
+    app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_track(app: tauri::AppHandle, kind: String, url: String) -> Result<(), String> {
+    let url = media_url(&kind, &url)?;
+    app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -70,7 +222,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(client)
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music])
+        .manage(BridgeServer::default())
+        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
 }
@@ -78,6 +231,17 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restrict_media_and_bridge() {
+        assert!(bridge_asset("/player.html").is_some());
+        assert!(bridge_asset("/player.js").is_some());
+        assert!(bridge_asset("/../package.json").is_none());
+        assert!(media_url("yt", "https://music.youtube.com/watch?v=test").is_ok());
+        assert!(media_url("sc", "https://soundcloud.com/artist/track").is_ok());
+        assert!(media_url("yt", "https://youtube.com.evil.example/watch").is_err());
+        assert!(media_url("sc", "https://127.0.0.1/").is_err());
+        assert!(media_url("sc", "https://soundcloud.com:1234/").is_err());
+    }
     #[test]
     fn restrict_lyrics_destination() {
         assert!(lyrics_url("https://lrclib.net/api/search?q=test").is_ok());
