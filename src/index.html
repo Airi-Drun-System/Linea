@@ -738,7 +738,19 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
       <label class="chk"><input type="checkbox" id="gAnim"><span></span>Переливается</label>
     </div>
     <label class="chk"><input type="checkbox" id="vidBg"><span></span>Видео песни на фоне (для mp4)</label>
-    <label class="field">Частицы на фоне<select id="fxSel"><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="off">Без частиц</option></select></label>
+    <div class="settingsGroup"><h4>Атмосфера и частицы</h4>
+<label class="field">Эффект<select id="fxSel"><option value="off">Без частиц</option><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="rain">Дождь</option><option value="stars">Звёзды</option><option value="embers">Искры</option><option value="bubbles">Пузырьки</option><option value="petals">Лепестки</option><option value="confetti">Конфетти</option></select></label>
+<label class="rng"><span>Количество<b id="fxDensityV"></b></span><input type="range" id="fxDensity" min="20" max="250" step="10"></label>
+<label class="rng"><span>Скорость<b id="fxSpeedV"></b></span><input type="range" id="fxSpeed" min="20" max="250" step="10"></label>
+<label class="rng"><span>Размер<b id="fxSizeV"></b></span><input type="range" id="fxSize" min="50" max="250" step="10"></label>
+<label class="rng"><span>Непрозрачность<b id="fxOpacityV"></b></span><input type="range" id="fxOpacity" min="10" max="100" step="5"></label>
+<label class="rng"><span>Ветер (влево / вправо)<b id="fxWindV"></b></span><input type="range" id="fxWind" min="-100" max="100" step="10"></label>
+<label class="field">Цвет<select id="fxColorMode"><option value="auto">Цвет эффекта</option><option value="accent">Из обложки</option><option value="custom">Свой цвет</option></select></label>
+<label class="ovRow">Свой цвет<input type="color" id="fxColor" aria-label="Цвет частиц"></label>
+<label class="chk"><input type="checkbox" id="fxBeat"><span></span>Реакция на бас</label>
+<label class="field">Частота частиц<select id="fxRate"><option value="auto">Авто (60 / 30 при упрощении)</option><option value="30">30 кадров/с</option><option value="60">До 60 кадров/с</option></select></label>
+<p class="small">Анимация продолжается на паузе. При упрощении графики количество частиц ограничивается.</p>
+<div class="acts"><button id="fxReset">Сбросить эффекты</button></div></div>
     <label class="rng"><span>Размытие <b id="bgBlurV"></b></span><input type="range" id="bgBlur" min="0" max="120" step="2"></label>
     <label class="rng"><span>Затемнение <b id="bgDimV"></b></span><input type="range" id="bgDim" min="0" max="0.9" step="0.05"></label>
     <label class="rng"><span>Яркость <b id="bgBrightV"></b></span><input type="range" id="bgBright" min="0.5" max="1.5" step="0.05"></label>
@@ -773,7 +785,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 </div>
 
 <div class="over" id="loading" hidden>
-  <div class="card"><h3 id="loadTitle"></h3><p id="loadText"></p><div class="bar"><i id="loadBar"></i></div></div>
+  <div class="card"><h3 id="loadTitle"></h3><p id="loadText"></p><div class="bar"><i id="loadBar"></i></div><div class="acts"><button id="loadCancel" hidden>Отмена</button></div></div>
 </div>
 
 <script src="build.js"></script>

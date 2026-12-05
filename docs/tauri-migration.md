@@ -30,3 +30,5 @@ The desktop split layout now uses a compact transport dock with track artwork, p
 The wide transport dock was reverted at user request: the split player again centers the track title beneath the waveform, with playback buttons and modes underneath. MD3 and glass styling remain. Frosted blur is limited to small transport buttons.
 
 User correction: the centered lower controls now retain the original order (title, artist, waveform, transport, modes, next track). The existing perspective artwork and lyrics layout are unchanged. The experimental Liquid Glass theme and its controls were removed; existing glass-theme preferences fall back to Linea. Material 3 remains an inspired style. No audio or library changes in this patch.
+
+Recommendation loading now supports cancellation without starting playback or replacing the existing feed. Already issued artwork requests may finish but are discarded. Particle rendering runs independently of the idle audio UI, adds eight modes and local appearance preferences, and uses bounded canvas resolution/count with adaptive quality. No player layout changes.

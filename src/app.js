@@ -7,7 +7,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
 const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
-const settings = Object.assign({ volume: 0.8, fx: 'off' }, APPEARANCE_DEFAULTS, store.get('ln.settings', {}));
+const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
+const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 // Retire the experimental glass theme without affecting library or playback preferences.
 if (settings.uiStyle === 'glass') settings.uiStyle = 'linea';
@@ -246,10 +247,13 @@ function netMeta(m) {
 }
 // список треков плейлиста через невидимый плеер в мостике. Мостик перезапускается, когда закрыли окно сайта, —
 // тогда запрос шлётся заново (onBrowseClosed); а если мостик так и не ответил, экран загрузки не должен висеть вечно
-const netList = (kind, src) => new Promise((res) => {
+const netList = (kind, src, signal) => new Promise((res) => {
+  if (signal?.aborted) { res({items:[],cancelled:true}); return; }
   const req = ++listReq, m = { cmd: 'list', kind, src, req };
-  const done = (r) => { clearTimeout(to); listWait.delete(req); res(r); };
+  const abort = () => { bridgeQ = bridgeQ.filter(x => x.req !== req || x.cmd !== 'list'); done({items:[],cancelled:true}); };
+  const done = (r) => { clearTimeout(to); signal?.removeEventListener('abort',abort); listWait.delete(req); res(r); };
   const to = setTimeout(() => done({ items: [], err: 'Плеер не ответил. Проверь интернет и попробуй ещё раз' }), 60000);
+  signal?.addEventListener('abort',abort,{once:true});
   listWait.set(req, { m, done });
   bridge(m);
 });
@@ -276,7 +280,11 @@ function toast(text) {
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2600);
 }
-function showLoading(title, text, p) {
+let loadingCancel = null;
+$('loadCancel').addEventListener('click',()=>loadingCancel?.());
+function showLoading(title, text, p, cancel = null) {
+  loadingCancel = cancel;
+  $('loadCancel').hidden = !cancel;
   $('loading').hidden = false;
   $('loadTitle').textContent = title;
   $('loadText').textContent = text;
@@ -482,40 +490,86 @@ const seen = new Set(store.get('ln.seen', []));
 const feedSrcs = () => [...FEED_BASE, ...settings.feedOwn].filter((x) => !settings.feedOff.includes(x.id));
 // «артисты из моих песен»: страницы авторов треков SoundCloud, которые уже есть в библиотеке
 const myArtists = () => [...new Set(songs.filter((x) => x.kind === 'sc' && /^https:\/\/soundcloud\.com\/[^/]+\/[^/]+/.test(x.url || '')).map((x) => x.url.split('/').slice(0, 4).join('/')))];
-async function feedFill() {
+let feedController = null;
+let feedDialog = null;
+function cancelFeed() { feedController?.abort(); }
+function feedFill(refresh = false) {
   if (feedBusy) return feedBusy;
-  feedBusy = (async () => {
-    const urls = feedSrcs().flatMap((x) => (x.id === 'mine' ? myArtists() : x.urls || [x.url]));
-    const batch = [];
-    for (let tries = 0; tries < 5 && urls.length; tries++) {
+  const controller = new AbortController(), signal = controller.signal;
+  feedController = controller;
+  const task = (async () => {
+    const urls = feedSrcs().flatMap((x) => (x.id === 'mine' ? myArtists() : x.urls || [x.url])).filter(Boolean);
+    const batch = [], cache = refresh ? new Map() : feedLists;
+    for (let tries = 0; tries < 5 && urls.length && !signal.aborted; tries++) {
       const url = urls.splice(Math.floor(Math.random() * urls.length), 1)[0];
-      // источник — плейлист SoundCloud или YouTube
       const p = parseNetUrl(url), kind = p && p.kind === 'yt' ? 'yt' : 'sc';
-      if (!feedLists.has(url)) {
-        const r = await netList(kind, kind === 'yt' ? p.list : url);
-        if (r.err) continue; // нет связи — не запоминаем источник пустым до «Новой ленты»
-        feedLists.set(url, r.items || []);
+      if (!cache.has(url)) {
+        const r = await netList(kind, kind === 'yt' ? p.list : url, signal);
+        if (signal.aborted) return false;
+        if (r.err || r.cancelled) continue;
+        cache.set(url, r.items || []);
       }
-      const have = new Set([...songs, ...feed].map((x) => x.id).concat(batch.map(netId)));
-      const pool = feedLists.get(url).map((it) => Object.assign({ kind }, it)).filter((it) => !have.has(netId(it)) && !seen.has(netId(it)));
-      pool.sort(() => Math.random() - 0.5).sort((a, b) => !!b.title - !!a.title); // с названием — вперёд
-      batch.push(...pool.slice(0, 4)); // по чуть-чуть из нескольких источников, чтобы лента была разной
-      if (batch.length >= 10) break;
+      const have = new Set([...songs, ...feed].map(x=>x.id).concat(batch.map(netId)));
+      const pool = cache.get(url).map(it=>Object.assign({kind},it)).filter(it=>!have.has(netId(it))&&!seen.has(netId(it)));
+      pool.sort(()=>Math.random()-.5).sort((a,b)=>!!b.title-!!a.title);
+      batch.push(...pool.slice(0,4));
+      if(batch.length>=10)break;
     }
-    const fresh = await Promise.all(batch.sort(() => Math.random() - 0.5).map(netSong));
-    fresh.forEach((x) => { x.feed = true; });
+    if(signal.aborted)return false;
+    const fresh = [];
+    const mixed = batch.sort(()=>Math.random()-.5);
+    for(let i=0;i<mixed.length&&!signal.aborted;i+=4){
+      const part=await Promise.allSettled(mixed.slice(i,i+4).map(netSong));
+      if(signal.aborted)return false;
+      for(const r of part)if(r.status==='fulfilled')fresh.push(r.value);
+    }
+    if(signal.aborted || !fresh.length)return false;
+    if(refresh){
+      const keep = ctx==='feed' && cur && feed.includes(cur) ? feed.indexOf(cur)+1 : 0;
+      feed.splice(keep);
+      feedLists.clear(); for(const [k,v] of cache)feedLists.set(k,v);
+    }
+    fresh.forEach(x=>{x.feed=true;});
     feed.push(...fresh);
-  })().catch((e) => { console.warn('Recommendation load failed', e); }).finally(() => { feedBusy = null; if (view === 'feed') renderSongs(); renderPls(); upText(); });
-  return feedBusy;
+    return true;
+  })().catch(e=>{console.warn('Recommendation load failed',e);return false;});
+  let abort;
+  const cancelled = new Promise(resolve=>{abort=()=>resolve(false);signal.addEventListener('abort',abort,{once:true});});
+  const result=Promise.race([task,cancelled]).finally(()=>{
+    signal.removeEventListener('abort',abort);
+    if(feedController!==controller)return;
+    feedBusy=null;feedController=null;
+    if(view==='feed')renderSongs();renderPls();upText();
+  });
+  feedBusy=result;
+  return result;
+}
+async function feedLoadDialog(refresh) {
+  if(feedDialog)return false;
+  const job={cancelled:false};
+  feedDialog=job;
+  const cancel=()=>{
+    job.cancelled=true;
+    cancelFeed();
+    if(loadingCancel===cancel){loadingCancel=null;$('loading').hidden=true;}
+  };
+  showLoading('Собираю ленту','Беру песни из источников…',.3,cancel);
+  try {
+    if(refresh && feedBusy){cancelFeed();await feedBusy;}
+    if(job.cancelled)return false;
+    const ok=await feedFill(refresh);
+    if(job.cancelled)return false;
+    if(refresh)toast(ok?'Рекомендации обновлены':'Новых песен не нашлось. Старая лента сохранена.');
+    return !refresh || ok;
+  }finally{
+    if(feedDialog===job)feedDialog=null;
+    if(loadingCancel===cancel){loadingCancel=null;$('loading').hidden=true;$('loadCancel').hidden=true;}
+  }
 }
 async function feedStart() {
   if (!window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   if (cur && feed.includes(cur) && ctx === 'feed') { if (audio.paused) play(); return; }
-  if (!feed.length) {
-    showLoading('Собираю ленту', 'Беру песни из источников…', 0.3);
-    await feedFill();
-    $('loading').hidden = true;
-  }
+  if (!feed.length && !await feedLoadDialog(false)) return;
   if (!feed.length) { toast('Лента пустая: включи источник или добавь свой — ссылку на артиста или плейлист SoundCloud'); return; }
   ctx = 'feed';
   pushHist();
@@ -578,15 +632,7 @@ $('feedAdd').addEventListener('click', async () => {
 // новая лента: всё, что ещё не играло, выкидываем и набираем заново
 $('feedNew').addEventListener('click', async () => {
   if (!window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
-  if (feedBusy) await feedBusy;
-  const keep = ctx === 'feed' && cur && feed.includes(cur) ? feed.indexOf(cur) + 1 : 0;
-  feed.splice(keep);
-  feedLists.clear();
-  renderSongs();
-  showLoading('Собираю ленту', 'Беру песни из источников…', 0.3);
-  await feedFill();
-  $('loading').hidden = true;
-  if (feed[keep]) toast('Рекомендации обновлены'); else toast('Из этих источников песен не нашлось');
+  await feedLoadDialog(true);
 });
 
 // Не декодируем всю коллекцию при каждом открытии: только видимые обложки и небольшой запас.
@@ -923,7 +969,7 @@ function renderBgDlg() {
   $('xfSel').value = String(settings.xfade || 0);
   document.querySelectorAll('#eqSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.eq) === (settings.eq || 0)));
   $('normOn').checked = settings.norm !== false;
-  $('fxSel').value = settings.fx || 'snow';
+  renderFxControls();
   document.querySelectorAll('.icoB').forEach((b) => b.classList.toggle('on', b.dataset.ico === (settings.icon || 'grey')));
   $('accAuto').classList.toggle('on', !settings.accent);
   $('accCol').value = settings.accent || (cur && cur.pal ? cur.pal[0] : '#d4d4da');
@@ -1786,50 +1832,95 @@ setInterval(() => {
   if (key !== ovLast) { ovLast = key; window.lnApp.overlayState(st); }
 }, 80);
 
-// ==================== частицы на фоне: снег или пылинки ====================
+// ==================== частицы: независимый от аудио цикл ====================
 const fxCv = $('fx'), fxG = fxCv.getContext('2d');
-let fxParts = [], fxW = 0, fxH = 0;
-function fxResize() {
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
-  fxW = innerWidth; fxH = innerHeight;
-  fxCv.width = Math.round(fxW * dpr); fxCv.height = Math.round(fxH * dpr);
-  fxG.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // количество от площади окна: на большом экране не пусто, на маленьком не каша
-  const n = lite > 1 ? 0 : Math.round(Math.min(180, (fxW * fxH) / 9000) / (lite ? 2 : 1));
-  fxParts = Array.from({ length: n }, () => fxNew(true));
+const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti'];
+const FX_RANGES = {fxDensity:'%',fxSpeed:'%',fxSize:'%',fxOpacity:'%',fxWind:'%'};
+let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt = -Infinity, fxAccent = '#ffffff', fxFg = '#ffffff';
+const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
+function renderFxControls(){
+  $('fxSel').value=FX_MODES.includes(settings.fx)?settings.fx:'off';
+  for(const [id,suffix] of Object.entries(FX_RANGES)){$(id).value=settings[id];$(id+'V').textContent=settings[id]+suffix;}
+  $('fxBeat').checked=settings.fxBeat!==false;
+  $('fxColorMode').value=settings.fxColorMode;
+  $('fxColor').value=settings.fxColor;
+  $('fxColor').disabled=settings.fxColorMode!=='custom';
+  $('fxRate').value=settings.fxRate;
 }
-function fxNew(anywhere) {
-  const z = Math.random(); // глубина: дальние мельче, медленнее и тусклее
-  return { x: Math.random() * fxW, y: anywhere ? Math.random() * fxH : -10, z, r: 0.8 + z * 2.6, vy: 14 + z * 46, ph: Math.random() * 6.28, sw: 8 + Math.random() * 22, a: 0.25 + z * 0.6 };
+function fxNew(anywhere,mode=settings.fx){
+  const z=Math.random(),r=.8+z*2.6;
+  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+20:-20),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360)};
 }
-let fxLast = performance.now();
-function fxFrame(now) {
-  const mode = reducedMotion() ? 'off' : settings.fx || 'off';
-  const dt = Math.min(0.05, (now - fxLast) / 1000);
-  fxLast = now;
-  if (mode === 'off' || !fxParts.length) {
-    if (!fxFrame.cleared) { fxG.clearRect(0, 0, fxW, fxH); fxFrame.cleared = true; }
-    return;
+function fxResize(){
+  const dpr=Math.min(devicePixelRatio||1,lite?1:1.25);
+  fxW=innerWidth;fxH=innerHeight;
+  const w=Math.round(fxW*dpr),h=Math.round(fxH*dpr);
+  if(fxCv.width!==w||fxCv.height!==h){fxCv.width=w;fxCv.height=h;}
+  fxG.setTransform(dpr,0,0,dpr,0,0);
+  const density=fxLimit(settings.fxDensity,20,250,100)/100;
+  const n=lite>1||settings.fx==='off'?0:Math.round(Math.min(lite?90:260,fxW*fxH/9000*density/(lite?2:1)));
+  fxParts=Array.from({length:n},()=>fxNew(true));
+  fxCleared=false;fxLast=0;fxPaletteAt=-Infinity;
+}
+function fxFrame(now){
+  const mode=reducedMotion()||lite>1?'off':settings.fx;
+  if(mode==='off'||!FX_MODES.includes(mode)||!fxParts.length){
+    if(!fxCleared){fxG.clearRect(0,0,fxW,fxH);fxCleared=true;}
+    fxLast=0;return;
   }
-  fxFrame.cleared = false;
-  fxG.clearRect(0, 0, fxW, fxH);
-  const boost = 1 + kick * 1.8; // на ударах баса частицы чуть ускоряются и ярче
-  const col = mode === 'dust' ? getComputedStyle(document.documentElement).getPropertyValue('--a1').trim() || '#fff' : themeNow() === 'light' ? `rgb(${fgRGB()})` : '#fff';
-  fxG.fillStyle = col;
-  for (const p of fxParts) {
-    p.ph += dt * 0.8;
-    if (mode === 'snow') { p.y += p.vy * dt * boost; p.x += Math.sin(p.ph) * p.sw * dt; if (p.y > fxH + 10) Object.assign(p, fxNew(false)); }
-    else { p.y -= p.vy * 0.35 * dt * boost; p.x += Math.sin(p.ph) * p.sw * 0.5 * dt; if (p.y < -10) Object.assign(p, fxNew(false), { y: fxH + 10 }); }
-    if (p.x < -10) p.x = fxW + 10; else if (p.x > fxW + 10) p.x = -10;
-    fxG.globalAlpha = Math.min(1, p.a * (mode === 'dust' ? 0.7 + 0.3 * Math.sin(p.ph * 3) : 1) * (0.85 + kick * 0.4));
-    fxG.beginPath(); fxG.arc(p.x, p.y, p.r, 0, 6.283); fxG.fill();
+  const fps=lite||settings.fxRate==='30'?30:60;
+  const elapsed=fxLast?now-fxLast:1000/fps;
+  if(fxLast&&elapsed<1000/fps-1)return;
+  // Real elapsed time, not the audio UI's 10 Hz idle clock.
+  const dt=Math.max(0,Math.min(.075,elapsed/1000));fxLast=now;fxCleared=false;
+  if(now-fxPaletteAt>250){
+    const style=getComputedStyle(document.documentElement);
+    fxAccent=style.getPropertyValue('--a1').trim()||'#fff';
+    fxFg=themeNow()==='light'?'rgb('+fgRGB()+')':'#fff';fxPaletteAt=now;
   }
-  fxG.globalAlpha = 1;
+  const speed=fxLimit(settings.fxSpeed,20,250,100)/100,size=fxLimit(settings.fxSize,50,250,100)/100,opacity=fxLimit(settings.fxOpacity,10,100,75)/100,wind=fxLimit(settings.fxWind,-100,100,0)*.35;
+  const pulse=settings.fxBeat!==false?Math.max(0,Math.min(1,kick)):0;
+  const boost=1+pulse*.8;
+  const defaultColor=mode==='embers'?'#ffb25d':mode==='petals'?'#f8aecf':mode==='dust'||mode==='bubbles'?fxAccent:fxFg;
+  const col=settings.fxColorMode==='custom'?settings.fxColor:settings.fxColorMode==='accent'?fxAccent:defaultColor;
+  fxG.clearRect(0,0,fxW,fxH);
+  fxG.lineCap='round';
+  for(const p of fxParts){
+    p.ph+=dt*.8*speed;
+    const sway=Math.sin(p.ph)*p.sw, move=dt*speed*boost;
+    const rising=mode==='dust'||mode==='embers'||mode==='bubbles';
+    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:rising?-.35:1;
+    p.y+=p.vy*move*vertical;
+    p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
+    if(p.y>fxH+20||p.y<-20){Object.assign(p,fxNew(false,mode));}
+    if(p.x<-20)p.x=fxW+20;else if(p.x>fxW+20)p.x=-20;
+    const r=p.r*size;
+    const twinkle=mode==='stars'||mode==='dust'||mode==='embers'?.6+.4*Math.sin(p.ph*3):1;
+    fxG.globalAlpha=Math.min(1,p.a*opacity*twinkle*(1+pulse*.2));
+    const paint=mode==='confetti'&&settings.fxColorMode==='auto'?'hsl('+p.hue+' 75% 65%)':col;
+    fxG.fillStyle=paint;fxG.strokeStyle=paint;
+    fxG.beginPath();
+    if(mode==='rain'){fxG.lineWidth=Math.max(.6,r*.4);fxG.moveTo(p.x,p.y);fxG.lineTo(p.x+wind*.12,p.y+r*5+5);fxG.stroke();}
+    else if(mode==='bubbles'){fxG.lineWidth=Math.max(.7,r*.22);fxG.arc(p.x,p.y,r*1.6,0,6.283);fxG.stroke();}
+    else if(mode==='stars'){fxG.moveTo(p.x-r*1.4,p.y);fxG.lineTo(p.x+r*1.4,p.y);fxG.moveTo(p.x,p.y-r*1.4);fxG.lineTo(p.x,p.y+r*1.4);fxG.lineWidth=Math.max(.7,r*.4);fxG.stroke();}
+    else if(mode==='petals'||mode==='confetti'){fxG.ellipse(p.x,p.y,r*1.5,Math.max(.5,r*(.35+.4*Math.abs(Math.sin(p.ph)))),p.ph*.8+p.rot,0,6.283);fxG.fill();}
+    else{fxG.arc(p.x,p.y,r*(mode==='embers'?.7:1),0,6.283);fxG.fill();}
+  }
+  fxG.globalAlpha=1;
 }
-addEventListener('resize', fxResize);
+addEventListener('resize',fxResize);
 fxResize();
-$('vidBg').addEventListener('change', () => { settings.videoBg = $('vidBg').checked; saveSettings(); applyBg(); });
-$('fxSel').addEventListener('change', () => { settings.fx = $('fxSel').value; saveSettings(); });
+$('vidBg').addEventListener('change',()=>{settings.videoBg=$('vidBg').checked;saveSettings();applyBg();});
+$('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();fxResize();});
+for(const [id,suffix] of Object.entries(FX_RANGES)){
+  $(id).addEventListener('input',()=>{$(id+'V').textContent=$(id).value+suffix;});
+  $(id).addEventListener('change',()=>{settings[id]=Number($(id).value);saveSettings();if(id==='fxDensity')fxResize();});
+}
+for(const id of ['fxRate','fxColorMode','fxColor']){
+  $(id).addEventListener('change',()=>{settings[id]=$(id).value;saveSettings();renderFxControls();fxPaletteAt=-Infinity;});
+}
+$('fxBeat').addEventListener('change',()=>{settings.fxBeat=$('fxBeat').checked;saveSettings();});
+$('fxReset').addEventListener('click',()=>{Object.assign(settings,FX_DEFAULTS);saveSettings();renderFxControls();fxResize();});
 
 // ==================== mp4 как песня: звук играет плеер, видео — размытый фон ====================
 const isVideoFile = (f) => !!f && (/^video\//.test(f.type || '') || /\.(mp4|webm|mov|mkv)$/i.test(f.name || ''));
@@ -1996,12 +2087,12 @@ function frame(now) {
   now = now || performance.now();
   const dt = now - frameLast;
   frameLast = now;
-  if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; return; }
+  if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; fxLast=0; return; }
   if (lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
+  fxFrame(now); // independent cadence even while the music is paused
   const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
-  fxFrame(now);
   const t = audio.currentTime * 1000;
   if (!seeking && cur) {
     const v = audio.duration ? audio.currentTime / audio.duration : 0;
@@ -2012,7 +2103,7 @@ function frame(now) {
     if (c !== lastCur) $('cur').textContent = lastCur = c;
   }
   // обложка подпрыгивает на ударах: бас сравниваем с недавним средним, а не с порогом
-  if (analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || settings.fx !== 'off')) {
+  if (analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || (settings.fx !== 'off' && settings.fxBeat !== false))) {
     analyser.getByteFrequencyData(freq);
     const b = (freq[0] + freq[1] + freq[2]) / 765;
     bassAvg += (b - bassAvg) * 0.04;
