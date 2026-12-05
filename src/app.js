@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', glassOpacity: 44, glassShine: 65, lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const settings = Object.assign({ volume: 0.8, glass: 'plain', fx: 'off' }, APPEARANCE_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if (window.lnApp && window.lnApp.mobile && !settings.glass) settings.glass = 'plain'; // жидкое стекло слишком тяжёлое для телефона
@@ -1036,64 +1036,15 @@ $('keysG').addEventListener('change', () => setGlobalKeys($('keysG').checked));
 $('ovOn').addEventListener('change', () => { settings.overlay = $('ovOn').checked; saveSettings(); ovMove = false; ovApply(); renderBgDlg(); });
 $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); renderBgDlg(); });
 
-// ==================== жидкое стекло ====================
-// Панель преломляет то, что под ней: у краёв фон «затягивает», как в линзе, с лёгкой радугой.
-// Работает через SVG-фильтр в backdrop-filter — это умеет движок Chrome, на котором собран Linea.
-const NS = 'http://www.w3.org/2000/svg';
-const lgDefs = (() => { const sv = document.createElementNS(NS, 'svg'); sv.setAttribute('width', 0); sv.setAttribute('height', 0); sv.style.position = 'absolute'; const d = document.createElementNS(NS, 'defs'); sv.appendChild(d); document.body.appendChild(sv); return d; })();
-const lgEls = new Map(); // элемент -> { id, w, h }
-let lgN = 0;
-// карта смещений: R — сдвиг по x, G — по y; 128 — без сдвига. Сдвиг растёт к краю, как у толстого стекла
-function lgMap(w, h, r, bez) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data;
-  const hw = w / 2, hh = h / 2;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const dx = i + 0.5 - hw, dy = j + 0.5 - hh, px = Math.abs(dx) - (hw - r), py = Math.abs(dy) - (hh - r);
-    let dist, nx = 0, ny = 0;
-    if (px > 0 && py > 0) { const l = Math.hypot(px, py) || 1; dist = r - l; nx = (px / l) * Math.sign(dx); ny = (py / l) * Math.sign(dy); }
-    else if (px > py) { dist = r - px; nx = Math.sign(dx); } else { dist = r - py; ny = Math.sign(dy); }
-    const k = (j * w + i) * 4, t = Math.max(0, 1 - dist / bez), s = t * t * (3 - 2 * t);
-    d[k] = 128 + nx * s * 127; d[k + 1] = 128 + ny * s * 127; d[k + 2] = 128; d[k + 3] = 255;
-  }
-  x.putImageData(im, 0, 0);
-  return c.toDataURL();
-}
-function lgApply(el) {
-  const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
-  if (!w || !h) return;
-  let rec = lgEls.get(el);
-  if (rec && rec.w === w && rec.h === h) return;
-  if (!rec) { rec = { id: 'lg' + ++lgN }; lgEls.set(el, rec); }
-  rec.w = w; rec.h = h;
-  const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
-  const bez = Math.max(8, Math.min(44, Math.min(w, h) * 0.42)), sc = Math.round(Math.min(72, bez * 1.8));
-  let f = document.getElementById(rec.id);
-  if (!f) { f = document.createElementNS(NS, 'filter'); f.id = rec.id; lgDefs.appendChild(f); }
-  for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-  const disp = (scale, res) => `<feDisplacementMap in="soft" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="${res}"/>`;
-  // три канала смещаются чуть по-разному — получается радужная кромка
-  f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="2" result="soft"/>
-    <feImage href="${lgMap(w, h, r, bez)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/>
-    ${disp(sc, 'dr')}${disp(Math.round(sc * 0.9), 'dg')}${disp(Math.round(sc * 0.8), 'db')}
-    <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/>
-    <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g"/>
-    <feColorMatrix in="db" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b"/>
-    <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen" result="rgb"/>
-    <feColorMatrix in="rgb" type="saturate" values="1.45"/>`;
-  el.style.backdropFilter = `url(#${rec.id})`;
-}
-const liquid = () => settings.uiStyle !== 'md3' && settings.glass !== 'plain' && lite < 1;
-const lgRO = new ResizeObserver((es) => { if (!liquid()) return; es.forEach((e) => lgApply(e.target)); });
-const LG_SEL = '.step, .menu'; // Never generate screen-sized displacement maps for modal dialogs.
-function lgWatch(el) { el.classList.add('lg'); lgRO.observe(el); if (liquid()) lgApply(el); }
+// ==================== лёгкое стекло ====================
+// No displacement canvases, SVG filter graphs or resize-driven regeneration.
+// Optional blur is confined to the desktop dock; lower graphics quality uses static layers.
 function lgRefresh() {
-  const on = liquid();
-  document.body.classList.toggle('liquid', on);
-  if (!on) { lgDefs.replaceChildren(); lgEls.clear(); }
-  document.querySelectorAll(LG_SEL).forEach((el) => {
-    if (on) { lgWatch(el); } else { lgRO.unobserve(el); el.style.backdropFilter = ''; el.classList.remove('lg'); }
-  });
+  const glass = settings.uiStyle === 'md3' ? 'plain'
+    : settings.glass === 'frost' && lite === 0 ? 'frost'
+    : settings.uiStyle === 'glass' || settings.glass === 'liquid' || settings.glass === 'frost' ? 'liquid' : 'plain';
+  document.documentElement.dataset.glass = glass;
+  document.body.classList.remove('liquid');
 }
 lgRefresh();
 // ==================== воспроизведение ====================
@@ -1148,6 +1099,7 @@ const toggle = () => (audio.paused ? play() : audio.pause());
 function applyPalette(song) {
   const c = (song.pal || paletteOfId(song.id)).slice(), r = document.documentElement.style;
   if (settings.accent) c[0] = settings.accent;
+  r.setProperty('--md-seed', /^#[0-9a-f]{6}$/i.test(c[0]) ? c[0] : '#b3a5e8');
   if (settings.uiStyle === 'md3') {
     // Lightweight tonal palette, not a full Material Color Utilities implementation.
     const light = themeNow() === 'light', base = /^#[0-9a-f]{6}$/i.test(c[0]) ? c[0] : '#b3a5e8';
@@ -1165,8 +1117,10 @@ function showSong() {
   const meta = $('meta');
   meta.classList.remove('swap'); void meta.offsetWidth; meta.classList.add('swap');
   $('title').textContent = cur ? cur.name : 'Linea';
-  if (!cur) $('coverImg').src = `icons/${settings.icon || 'grey'}.png`; // пока песен нет — на месте обложки куб
+  if (!cur) { $('coverImg').src = `icons/${settings.icon || 'grey'}.png`; $('dockArt').src = $('coverImg').src; }
+  else $('dockArt').src = cur.imgUrl || `icons/${settings.icon || 'grey'}.png`;
   $('artist').textContent = cur ? cur.artist || 'Неизвестный исполнитель' : 'Добавь песни слева';
+  $('sourceText').textContent = !cur ? 'Музыка и тексты' : cur.kind === 'yt' ? 'YouTube' : cur.kind === 'sc' ? 'SoundCloud' : 'Локальная музыка';
   $('dur').textContent = fmtDur(cur ? cur.duration : 0);
   document.title = cur ? `${cur.name} — Linea` : 'Linea';
   netLook(cur);
@@ -1223,6 +1177,7 @@ async function load(song, autoplay) {
   applyPalette(song);
   waveDirty = true;
   $('coverImg').src = song.imgUrl;
+  $('dockArt').src = song.imgUrl;
   mediaPush(); // теперь есть обложка (и у плашки Windows тоже)
   applyBg();
   applyTx();
@@ -1935,7 +1890,7 @@ function applyLook() {
   const ic = `icons/${settings.icon || 'grey'}.png`;
   document.querySelector('.brandBtn img').src = ic;
   $('aboutIco').src = ic;
-  if (!cur) $('coverImg').src = ic;
+  if (!cur) { $('coverImg').src = ic; $('dockArt').src = ic; }
   document.documentElement.style.setProperty('--lyr-scale', settings.lyrScale || 1);
   if (window.lnApp && window.lnApp.prefs) window.lnApp.prefs({ icon: settings.icon || 'grey', tray: settings.tray !== false, trayTold: !!settings.trayTold });
 }
@@ -1967,12 +1922,13 @@ const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' 
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
 const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity'];
-const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
+const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px', glassOpacity: '%', glassShine: '%' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse'];
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
   Object.entries(APPEARANCE_RANGES).forEach(([id, suffix]) => { $(id).value = settings[id]; $(id+'V').textContent = settings[id]+suffix; });
   APPEARANCE_CHECKS.forEach(id => { $(id).checked = settings[id] !== false; });
+  document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
 }
 function applyAppearance() {
   const root = document.documentElement;
@@ -1981,15 +1937,21 @@ function applyAppearance() {
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
-  const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
+  const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px', '--glass-opacity': settings.glassOpacity/100, '--glass-shine': settings.glassShine/100 };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
   const base = cur || { id: 'linea', pal: ['#b3a5e8','#8b8b95','#b9b9c2'] };
   if (cur || settings.accent || settings.uiStyle === 'md3') applyPalette(base);
   else { root.style.removeProperty('--a1'); root.style.removeProperty('--on-a1'); }
   lgRefresh();
+  document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
   waveDirty = true; lineIdx = -2;
 }
 for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); });
+document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
+  settings.uiStyle = b.dataset.styleChoice;
+  $('uiStyle').value = settings.uiStyle;
+  saveSettings(); applyAppearance();
+}));
 for (const [id,suffix] of Object.entries(APPEARANCE_RANGES)) {
   $(id).addEventListener('input', () => { $(id+'V').textContent = $(id).value+suffix; });
   $(id).addEventListener('change', () => { settings[id] = Number($(id).value); saveSettings(); applyAppearance(); });

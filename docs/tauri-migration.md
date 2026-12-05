@@ -23,3 +23,6 @@ Settings no longer use full-window liquid glass. Background visual rendering pau
 
 ## Player appearance
 The default wide-screen layout keeps cover art and synchronized lyrics side by side, with a CSS perspective transform on artwork only. The classic layout remains selectable. The optional Material 3-inspired styling uses lightweight tonal color mixing (not the full official Material color algorithm). Appearance preferences are saved locally; mobile and narrow layouts remain compact. Runtime visual checks on Windows and Android remain pending.
+
+## Design systems
+The desktop split layout now uses a compact transport dock with track artwork, progress, transport and modes in a grid. The classic player remains available. Material 3-inspired styling has distinct navigation destinations, surface roles, tonal controls, search fields and settings hierarchy. Liquid Glass uses static CSS highlights and optional bounded dock blur, with no SVG displacement filters. Blur is disabled by the adaptive quality fallback. The effect is a visual approximation, not physical refraction. Actual GPU/CPU measurements and runtime visual checks remain necessary.
