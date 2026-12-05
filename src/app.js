@@ -1596,7 +1596,7 @@ async function ytResolve(song) {
 function searchOpen() {
   $('searchDlg').hidden = false;
   $('sIn').focus(); $('sIn').select();
-  $('sNote').textContent = settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
+  $('sNote').textContent = 'Глобальный каталог MusicBrainz. Для воспроизведения — YouTube или ссылка из музыкального сервиса.';
 }
 function browseMusic() {
   if (!window.lnApp?.browse) { $('sNote').textContent = 'Открой YouTube Music в браузере и скопируй ссылку на песню.'; return; }
@@ -1609,7 +1609,7 @@ function browseMusic() {
 }
 $('sMusic').addEventListener('click', browseMusic);
 let searchGeneration = 0;
-async function searchGo() {
+async function searchYouTube() {
   const q = $('sIn').value.trim();
   if (!q) return;
   if (!settings.ytKey) { browseMusic(); return; }
@@ -1643,10 +1643,135 @@ async function searchGo() {
       .then((b) => { if (b) el.querySelector('img').src = URL.createObjectURL(b); });
   }
 }
+// Global metadata catalog. Requests are serialized, cached and limited to one per second.
+let catType='recording',catPage=null,catPrevious=[],catTail=Promise.resolve(),catLast=0;
+const catCache=new Map();
+function catRequest(url){
+  if(!url||!catalogAllowed(url))return Promise.reject(new Error('Неверный запрос каталога'));
+  if(catCache.has(url))return catCache.get(url);
+  const job=catTail.then(async()=>{
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-catLast))));
+    catLast=Date.now();
+    if(!window.lnApp?.catalogJson)throw new Error('Каталог недоступен в этой сборке');
+    return window.lnApp.catalogJson(url);
+  });
+  catTail=job.catch(()=>{});
+  catCache.set(url,job);
+  job.catch(()=>{if(catCache.get(url)===job)catCache.delete(url);});
+  if(catCache.size>60)catCache.delete(catCache.keys().next().value);
+  return job;
+}
+const catLiteral=q=>String(q||'').replace(/[+\-!(){}\[\]^"~*?:\\/]|&&|\|\|/g,' ').replace(/\s+/g,' ').trim().slice(0,180);
+function catSelect(type){
+  catType=type;
+  document.querySelectorAll('[data-cat]').forEach(b=>{b.classList.toggle('on',b.dataset.cat===type);b.setAttribute('aria-pressed',String(b.dataset.cat===type));});
+}
+function catButton(text,action){
+  const b=document.createElement('button');b.type='button';b.textContent=text;
+  b.addEventListener('click',async()=>{b.disabled=true;try{await action();}catch(e){$('sNote').textContent=e.message||'Ошибка каталога';}finally{b.disabled=false;}});return b;
+}
+async function catPlay(row,save=false){
+  const q=[row.artist,row.title].filter(Boolean).join(' ');
+  if(!settings.ytKey){
+    $('sNote').textContent='Каталог нашёл запись. Для игры внутри Linea нужен ключ YouTube API; пока открываю поиск в YouTube Music.';
+    if(window.lnApp?.browse)await window.lnApp.browse('music',q);
+    return;
+  }
+  const [it]=await ytSearch(q,1);
+  if(!it){$('sNote').textContent='Не найдено доступное музыкальное видео для этой записи.';return;}
+  const existing=songs.find(s=>s.id==='yt'+it.vid);
+  const song=existing||{id:'yt'+it.vid,kind:'yt',vid:it.vid,name:row.title,artist:row.artist,duration:row.duration,added:Date.now(),feed:true,mbid:row.id};
+  if(!song.cover)song.cover=await netCover({kind:'yt',vid:it.vid});
+  if(save){if(song.feed)like(song);else toast('Уже в Моих песнях');return;}
+  if(!found.includes(song))found.push(song);
+  ctx='search';pushHist();load(song,true);$('searchDlg').hidden=true;
+}
+function catRender(rows,append=false){
+  if(!append)$('sRes').replaceChildren();
+  const frag=document.createDocumentFragment();
+  for(const row of rows){
+    const el=document.createElement('div');el.className='catalogRow';
+    const icon=document.createElement('span');icon.className='catIcon';icon.textContent=row.kind==='artist'?'♙':row.kind==='release-group'?'▣':'♪';
+    const labels=document.createElement('span'),title=document.createElement('b'),sub=document.createElement('small');
+    title.textContent=row.title;sub.textContent=[row.artist,row.album,row.detail,row.duration?fmtDur(row.duration):''].filter(Boolean).join(' · ');
+    labels.append(title,sub);const actions=document.createElement('div');actions.className='catActions';
+    if(row.kind==='artist'){
+      actions.append(catButton('Песни',()=>catNavigate('recording','arid:'+row.id,row.title+' — песни')),catButton('Альбомы',()=>catNavigate('release-group','arid:'+row.id,row.title+' — альбомы')),catButton('Радио',()=>catRadio(row.id,row.title)));
+    }else if(row.kind==='release-group'){
+      actions.append(catButton('Треки',()=>catNavigate('recording','rgid:'+row.id,row.title+' — треки')));
+    }else{
+      actions.append(catButton('Слушать',()=>catPlay(row)),catButton('+',()=>catPlay(row,true)));
+      if(row.artistId)actions.append(catButton('Похожие',()=>catRadio(row.artistId,row.artist)));
+    }
+    el.append(icon,labels,actions);frag.append(el);
+  }
+  $('sRes').append(frag);
+}
+async function catLoad(kind,query,label,offset=0,append=false){
+  const gen=++searchGeneration;
+  $('sNote').textContent='Ищу в MusicBrainz…';$('sMore').hidden=true;
+  if(!append)$('sRes').replaceChildren();
+  try{
+    const data=await catRequest(catalogUrl(kind,query,offset));
+    if(gen!==searchGeneration||$('searchDlg').hidden)return;
+    const rows=catalogParse(kind,data);catRender(rows,append);
+    catPage={kind,query,label,offset};catSelect(kind);
+    $('sNote').textContent=rows.length?label+' · MusicBrainz':'Ничего не найдено.';
+    $('sMore').hidden=rows.length<25||offset>=500||offset+25>=Number(data?.count||Infinity);
+    $('sBack').hidden=!catPrevious.length;
+  }catch(e){if(gen===searchGeneration)$('sNote').textContent='Каталог недоступен: '+(e.message||'ошибка сети');}
+}
+async function catNavigate(kind,query,label){
+  if(catPage)catPrevious.push(catPage);
+  await catLoad(kind,query,label);
+}
+async function catRadio(id,name){
+  const gen=++searchGeneration;
+  if(catPage)catPrevious.push(catPage);
+  catPage=null;$('sMore').hidden=true;$('sBack').hidden=!catPrevious.length;$('sRes').replaceChildren();
+  $('sNote').textContent='Подбираю похожую музыку…';
+  try{
+    const ids=catalogRadioIds(await catRequest(catalogRadioUrl(id)),id);
+    if(gen!==searchGeneration||$('searchDlg').hidden)return;
+    if(!ids.length){$('sNote').textContent='У ListenBrainz пока нет похожих записей для этого артиста.';return;}
+    const data=await catRequest(catalogUrl('recording',ids.map(x=>'rid:'+x).join(' OR ')));
+    if(gen!==searchGeneration||$('searchDlg').hidden)return;
+    catSelect('recording');catRender(catalogParse('recording',data));$('sNote').textContent='Похожие на '+name+' · ListenBrainz / MusicBrainz';
+  }catch(e){if(gen===searchGeneration)$('sNote').textContent='Радио недоступно: '+(e.message||'ошибка сети');}
+}
+async function catRadioName(name){
+  name=String(name||'').trim();if(!name){$('sNote').textContent='Введи имя исполнителя.';return;}
+  const gen=++searchGeneration;$('sNote').textContent='Ищу исполнителя…';
+  try{
+    const rows=catalogParse('artist',await catRequest(catalogUrl('artist',catLiteral(name))));
+    if(gen!==searchGeneration||$('searchDlg').hidden)return;
+    const artist=rows.find(x=>recArtist(x.title)===recArtist(name))||rows[0];
+    if(!artist){$('sNote').textContent='Исполнитель не найден. Попробуй другое написание.';return;}
+    await catRadio(artist.id,artist.title);
+  }catch(e){if(gen===searchGeneration)$('sNote').textContent='Радио недоступно: '+(e.message||'ошибка сети');}
+}
+function catTaste(){
+  const artists=[...new Set(songs.map(s=>s.artist).filter(Boolean))].sort((a,b)=>recScore('a:'+recArtist(b))-recScore('a:'+recArtist(a)));
+  if(!artists.length){$('sNote').textContent='Добавь песни с указанными исполнителями или введи имя артиста.';return;}
+  const name=artists[Math.floor(Math.random()*Math.min(4,artists.length))];$('sIn').value=name;return catRadioName(name);
+}
+async function searchGo(){
+  if(catType==='youtube'){$('sMore').hidden=true;$('sBack').hidden=true;return searchYouTube();}
+  const q=catLiteral($('sIn').value);
+  if(!q)return;
+  catPrevious=[];catPage=null;$('sBack').hidden=true;
+  return catLoad(catType,q,'Результаты поиска');
+}
+document.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{catSelect(b.dataset.cat);if($('sIn').value.trim())searchGo();}));
+$('sMore').addEventListener('click',()=>{if(catPage)catLoad(catPage.kind,catPage.query,catPage.label,catPage.offset+25,true);});
+$('sBack').addEventListener('click',()=>{const page=catPrevious.pop();if(page)catLoad(page.kind,page.query,page.label);});
+$('sRadio').addEventListener('click',()=>catRadioName($('sIn').value.trim()||cur?.artist));
+$('sTaste').addEventListener('click',catTaste);
+$('feedCatalog').addEventListener('click',()=>{searchOpen();catTaste();});
 $('searchBtn').addEventListener('click', searchOpen);
 $('sGo').addEventListener('click', searchGo);
 $('sIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchGo(); if (e.key === 'Escape') $('searchDlg').hidden = true; });
-$('sClose').addEventListener('click', () => { $('searchDlg').hidden = true; });
+$('sClose').addEventListener('click', () => { searchGeneration++; $('searchDlg').hidden = true; });
 $('ytKey').addEventListener('change', () => { settings.ytKey = $('ytKey').value.trim(); saveSettings(); });
 $('dcId').addEventListener('change', () => { settings.dcId = $('dcId').value.replace(/\D/g, ''); $('dcId').value = settings.dcId; saveSettings(); dcPush(); });
 $('ytKeyChk').addEventListener('click', async () => {

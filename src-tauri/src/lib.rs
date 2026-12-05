@@ -224,6 +224,37 @@ fn open_lyrics_search(app: tauri::AppHandle, site: String, query: String) -> Res
     app.opener().open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
 }
 
+fn catalog_url(raw: &str) -> Result<reqwest::Url,String> {
+    let url=checked_https(raw)?;
+    if url.fragment().is_some(){return Err("Unsupported catalog URL".into());}
+    let ok=match url.host_str(){
+        Some("musicbrainz.org")=>{
+            let mut query=false;let mut fmt=false;
+            matches!(url.path(),"/ws/2/recording"|"/ws/2/artist"|"/ws/2/release-group") &&
+            url.query_pairs().all(|(k,v)|match k.as_ref(){
+                "query"=>{query=!v.is_empty();query},
+                "fmt"=>{fmt=v=="json";fmt},
+                "limit"=>v.parse::<u32>().is_ok_and(|n|n>0&&n<=25),
+                "offset"=>v.parse::<u32>().is_ok_and(|n|n<=500),
+                _=>false,
+            }) && query && fmt
+        },
+        Some("api.listenbrainz.org")=>{
+            let id=url.path().strip_prefix("/1/lb-radio/artist/").unwrap_or("");
+            id.len()==36 && id.bytes().enumerate().all(|(i,b)|if [8,13,18,23].contains(&i){b==b'-'}else{b.is_ascii_hexdigit()}) &&
+            url.query()==Some("mode=medium&max_similar_artists=8&max_recordings_per_artist=2&pop_begin=0&pop_end=100")
+        },
+        _=>false,
+    };
+    if ok{Ok(url)}else{Err("Unsupported catalog URL".into())}
+}
+#[tauri::command]
+async fn catalog_json(client:tauri::State<'_,reqwest::Client>,url:String)->Result<serde_json::Value,String>{
+    let response=client.get(catalog_url(&url)?).header(reqwest::header::USER_AGENT,"Linea/0.1 (https://github.com/Airi-Drun-System/Linea)").send().await.map_err(|e|e.to_string())?;
+    let bytes=bounded_bytes(response,2*1024*1024).await?;
+    serde_json::from_slice(&bytes).map_err(|e|e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -235,7 +266,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(client)
         .manage(BridgeServer::default())
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search])
+        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
 }
@@ -253,6 +284,12 @@ mod tests {
         assert!(media_url("yt", "https://youtube.com.evil.example/watch").is_err());
         assert!(media_url("sc", "https://127.0.0.1/").is_err());
         assert!(media_url("sc", "https://soundcloud.com:1234/").is_err());
+    }
+    #[test]
+    fn restrict_catalog_destination(){
+        assert!(catalog_url("https://musicbrainz.org/ws/2/recording?query=test&fmt=json&limit=25&offset=0").is_ok());
+        assert!(catalog_url("https://musicbrainz.org.evil.example/ws/2/recording?query=test&fmt=json").is_err());
+        assert!(catalog_url("https://musicbrainz.org/ws/2/recording?query=test&fmt=json&limit=1000").is_err());
     }
     #[test]
     fn restrict_lyrics_destination() {

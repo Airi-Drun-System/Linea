@@ -30,6 +30,19 @@
   }
   window.lnApp = {
     mobile: true,
+    catalogJson: async url=>{
+      if(!catalogAllowed(url))throw new Error('Unsupported catalog request');
+      const http=window.Capacitor?.Plugins?.CapacitorHttp;
+      if(http?.get){
+        const r=await http.get({url,headers:{'User-Agent':'Linea/0.1 (https://github.com/Airi-Drun-System/Linea)'},connectTimeout:12000,readTimeout:12000,disableRedirects:true,responseType:'json'});
+        if(r.status!==200)throw new Error('Catalog HTTP '+r.status);
+        if(JSON.stringify(r.data).length>2*1024*1024)throw new Error('Catalog response too large');
+        return r.data;
+      }
+      const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+      try{const r=await fetch(url,{signal:c.signal,redirect:'error'});if(!r.ok)throw new Error('Catalog HTTP '+r.status);const t=await r.text();if(t.length>2*1024*1024)throw new Error('Catalog response too large');return JSON.parse(t);}
+      finally{clearTimeout(timer);}
+    },
     findLyrics: (q) => lrclibFind(getJson, q),
     openLyricsSearch: (site,q) => { const u=lyricsSearchUrl(site,q); if(u) window.open(u,'_blank','noopener'); },
     log: () => {}, prefs: () => {},

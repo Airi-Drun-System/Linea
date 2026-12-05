@@ -565,6 +565,15 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 .lyricSources{display:flex;flex-wrap:wrap;gap:7px}
 .lyricSources button{border:1px solid var(--line);border-radius:16px;padding:8px 12px;background:var(--glass);font-size:12px}
 .lyricSources button:hover{background:var(--glass-2)}
+ .catalogTabs{display:flex;flex-wrap:wrap;gap:6px}
+.catalogTabs button{flex:1;min-width:70px}
+.catalogRow{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 5px;border-bottom:1px solid var(--line)}
+.catalogRow .catIcon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--glass);font-size:19px}
+.catalogRow b,.catalogRow small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalogRow b{font-size:13px}.catalogRow small{font-size:11px;color:var(--dim);margin-top:4px}
+.catalogRow .catActions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.catalogRow .catActions button{background:var(--glass);padding:7px 9px;border-radius:10px;font-size:11px}
+@media(max-width:550px){.catalogRow{grid-template-columns:28px minmax(0,1fr) auto;gap:6px}.catalogRow .catIcon{width:26px;height:26px}.catalogRow .catActions{max-width:100px}}
 </style>
 <link rel="stylesheet" href="design.css">
 </head>
@@ -585,7 +594,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
   <div class="feedBox" id="feedBox" hidden>
     <b>Новая музыка</b><small>Рекомендации не меняют текущую очередь. Выбери песню или нажми «Играть».</small>
     <label class="chk"><input type="checkbox" id="recPersonal" checked><span></span>Подбирать под мой вкус</label><div class="feedSrc" id="feedSrc"></div>
-    <div class="feedActs"><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Обновить</button><button class="chip feedPlay" id="feedPlay">Играть</button><button class="chip" id="recReset" title="Сбросить предпочтения рекомендаций">Сбросить вкус</button></div>
+    <div class="feedActs"><button class="chip" id="feedCatalog">Похожие песни</button><button class="chip" id="feedAdd">+ Свой источник</button><button class="chip" id="feedNew">Обновить</button><button class="chip feedPlay" id="feedPlay">Играть</button><button class="chip" id="recReset" title="Сбросить предпочтения рекомендаций">Сбросить вкус</button></div>
   </div>
   <div class="libraryListHead"><b id="libraryListTitle">Все песни</b><span id="libraryCount"></span></div>
   <input class="find" id="find" placeholder="Поиск по песням" spellcheck="false" aria-label="Поиск по песням">
@@ -679,7 +688,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="over" id="searchDlg" hidden>
   <div class="card searchCard">
     <div class="sRow"><input class="find" id="sIn" spellcheck="false" placeholder="Песня или исполнитель" autocomplete="off"><button class="main" id="sGo">Найти</button><button class="x" id="sClose" aria-label="Закрыть">×</button></div>
-    <div class="acts"><button id="sMusic">Открыть YouTube Music</button></div><div class="sRes" id="sRes"></div>
+    <div class="catalogTabs" role="group" aria-label="Каталог">
+<button class="chip on" data-cat="recording" aria-pressed="true">Песни</button><button class="chip" data-cat="artist" aria-pressed="false">Артисты</button><button class="chip" data-cat="release-group" aria-pressed="false">Альбомы</button><button class="chip" data-cat="youtube" aria-pressed="false">YouTube</button>
+</div><div class="acts"><button id="sMusic">Открыть YouTube Music</button><button id="sRadio">Радио по артисту</button><button id="sTaste">По моему вкусу</button><button id="sBack" hidden>Назад</button></div><div class="sRes" id="sRes"></div><div class="acts"><button id="sMore" hidden>Ещё результаты</button></div>
     <p class="small" id="sNote"></p>
   </div>
 </div>

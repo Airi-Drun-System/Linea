@@ -7,6 +7,7 @@
   window.lnApp = Object.freeze({
     tauriPreview: true,
     mobile: false,
+    catalogJson: (url) => native.invoke('catalog_json',{url}),
     findLyrics: (q) => lrclibFind((url) => native.invoke('lyrics_json', { url }), q),
     openLyricsSearch: (site,query) => native.invoke('open_lyrics_search',{site,query}),
     bridgeUrl: () => native.invoke('bridge_url'),

@@ -69,7 +69,18 @@ async function getJson(url) {
   if (!r.ok) throw new Error(`lrclib ответил ${r.status}`);
   return r.json();
 }
-const { lrclibFind, lyricsSearchUrl } = require('./src/lib.js');
+const { lrclibFind, lyricsSearchUrl, catalogAllowed } = require('./src/lib.js');
+ipcMain.handle('catalog:json',async (_e,url)=>{
+  if(!catalogAllowed(url))throw new Error('Unsupported catalog request');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await net.fetch(url,{headers:UA,signal:controller.signal,redirect:'error'});
+    if(!r.ok)throw new Error('Catalog HTTP '+r.status);
+    const reader=r.body.getReader(),chunks=[];let total=0;
+    while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>2*1024*1024){await reader.cancel();throw new Error('Catalog response too large');}chunks.push(Buffer.from(value));}
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  }finally{clearTimeout(timer);}
+});
 ipcMain.handle('lyrics:find', (_e, q) => lrclibFind(getJson, q));
 ipcMain.handle('lyrics:open', (_e, site, q) => { const url=lyricsSearchUrl(site,q); if(url) return shell.openExternal(url); });
 

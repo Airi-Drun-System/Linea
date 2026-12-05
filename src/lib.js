@@ -274,4 +274,52 @@ const fmNeed = (dur) => (dur > 30 ? Math.min(dur / 2, 240) : Infinity);
 // и по названию, исполнителю и длине; песни по ссылке пускаем только с настоящим адресом YouTube или SoundCloud
 const sameSong = (a, b) => a.id === b.id || (!a.kind && !b.kind && a.name === b.name && (a.artist || '') === (b.artist || '') && Math.abs((a.duration || 0) - (b.duration || 0)) < 1500);
 const netOk = (r) => (r.kind === 'yt' ? /^[\w-]{11}$/.test(r.vid) : r.kind === 'sc' ? /^https:\/\/([a-z0-9-]+\.)?soundcloud\.com\//.test(r.url) : !r.kind);
-if (typeof module !== 'undefined') module.exports = { lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
+
+const catalogUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s||''));
+function catalogUrl(kind,query,offset=0){
+  if(!['recording','artist','release-group'].includes(kind))return null;
+  query=String(query||'').trim().slice(0,1800);
+  if(!query)return null;
+  const u=new URL('https://musicbrainz.org/ws/2/'+kind);
+  u.searchParams.set('query',query);u.searchParams.set('fmt','json');u.searchParams.set('limit','25');
+  u.searchParams.set('offset',String(Math.max(0,Math.min(500,Math.floor(Number(offset)||0)))));
+  return u.href;
+}
+function catalogRadioUrl(id){
+  if(!catalogUuid(id))return null;
+  return 'https://api.listenbrainz.org/1/lb-radio/artist/'+id+'?mode=medium&max_similar_artists=8&max_recordings_per_artist=2&pop_begin=0&pop_end=100';
+}
+function catalogAllowed(raw){
+  try{
+    if(typeof raw!=='string'||raw.length>5000)return false;
+    const u=new URL(raw);
+    if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash)return false;
+    if(u.hostname==='musicbrainz.org')return /^\/ws\/2\/(recording|artist|release-group)$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['query','fmt','limit','offset'].includes(k))&&u.searchParams.get('fmt')==='json'&&Number(u.searchParams.get('limit'))<=25&&Number(u.searchParams.get('offset'))<=500;
+    if(u.hostname==='api.listenbrainz.org')return u.pathname.startsWith('/1/lb-radio/artist/')&&catalogUuid(u.pathname.slice('/1/lb-radio/artist/'.length))&&u.search==='?mode=medium&max_similar_artists=8&max_recordings_per_artist=2&pop_begin=0&pop_end=100';
+    return false;
+  }catch{return false;}
+}
+function catalogParse(kind,data){
+  const key={recording:'recordings',artist:'artists','release-group':'release-groups'}[kind],rows=Array.isArray(data?.[key])?data[key]:[];
+  const result=[],ids=new Set();
+  for(const x of rows){
+    if(!catalogUuid(x?.id)||ids.has(x.id))continue;
+    const title=String(x.title||x.name||'').slice(0,300);
+    if(!title)continue;
+    const credits=Array.isArray(x['artist-credit'])?x['artist-credit']:[];
+    const artist=credits.map(a=>String(a.name||a.artist?.name||'')+String(a.joinphrase||'')).join('').slice(0,300);
+    result.push({id:x.id,kind,title,artist,artistId:catalogUuid(credits[0]?.artist?.id)?credits[0].artist.id:null,album:String(x.releases?.[0]?.title||'').slice(0,200),detail:String(x.disambiguation||x['primary-type']||x.type||'').slice(0,150),duration:Number(x.length)||0});
+    ids.add(x.id);
+  }
+  return result;
+}
+function catalogRadioIds(data,seed){
+  if(!data||typeof data!=='object'||Array.isArray(data))return [];
+  const ids=new Set();
+  for(const [artist,rows] of Object.entries(data))if(artist!==seed&&Array.isArray(rows)){
+    for(const row of rows)if(catalogUuid(row?.recording_mbid))ids.add(row.recording_mbid);
+  }
+  return [...ids].slice(0,16);
+}
+
+if (typeof module !== 'undefined') module.exports = { catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };

@@ -1,5 +1,13 @@
 'use strict';
 const assert = require('assert');
+const {catalogUrl,catalogRadioUrl,catalogAllowed,catalogParse,catalogRadioIds}=require('../src/lib.js');
+const catId='12345678-1234-1234-1234-123456789abc';
+assert.ok(catalogAllowed(catalogUrl('recording','Кино',0)));
+assert.ok(catalogAllowed(catalogRadioUrl(catId)));
+assert.strictEqual(catalogAllowed('https://musicbrainz.org.evil.example/ws/2/recording'),false);
+assert.strictEqual(catalogUrl('unknown','test'),null);
+assert.strictEqual(catalogParse('recording',{recordings:[{id:catId,title:'Track','artist-credit':[{name:'Artist'}]}]})[0].artist,'Artist');
+assert.deepStrictEqual(catalogRadioIds({other:[{recording_mbid:catId}]},'seed'),[catId]);
 const { parseLRC, lineAt, fmtDur, cleanName, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle, lrclibFind, lyricsSearchUrl, lyricsTitle } = require('../src/lib.js');
 
 const L = parseLRC('[ar:x]\n[00:01.50]раз\n[00:00.20][00:03.00]два\nбез метки\n[01:02.5]три');
