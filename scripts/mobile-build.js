@@ -14,5 +14,5 @@ if (!page.includes("'unsafe-inline';")) throw new Error('CSP не нашлась
 fs.copyFileSync(path.join(root, 'node_modules', '@capacitor', 'core', 'dist', 'capacitor.js'), path.join(www, 'capacitor.js'));
 fs.writeFileSync(html, page);
 const build = Number(process.env.LN_BUILD) || 0, version = process.env.LN_VERSION || 'dev';
-fs.writeFileSync(path.join(www, 'build.js'), `window.LN_BUILD = ${build};\nwindow.LN_VERSION = ${JSON.stringify(version)};\n`);
+fs.writeFileSync(path.join(www, 'build.js'), `window.LN_BUILD = ${build};\nwindow.LN_VERSION = ${JSON.stringify(version)};\nwindow.LN_PREVIEW = ${process.env.LN_PREVIEW === 'true'};\n`);
 console.log('www готов, сборка', build, version);

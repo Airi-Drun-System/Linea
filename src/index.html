@@ -440,6 +440,11 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 .libraryFilters select{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:rgb(var(--bg-rgb));color:inherit;padding:6px 5px;font:11px var(--ui)}
 .song{content-visibility:auto;contain-intrinsic-size:auto 70px}
 .thumb>img{width:100%;height:100%;object-fit:cover;display:block}
+.queueCard{max-height:min(75vh,600px)}
+.queueItem{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:var(--glass)}
+.queueItem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.queueItem button{flex:none;padding:6px 10px;border-radius:8px;background:var(--glass-2)}
+.queueItem button:disabled{opacity:.35}
 @media(prefers-reduced-motion:reduce){.backdrop.grad-on.anim .grad{animation:none}.settingsShell{animation:none!important}}
 .settingsPanel{display:grid;gap:16px}
 .settingsTitle{display:grid;gap:4px;padding:2px 0 8px}
@@ -488,6 +493,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <button class="brandBtn" id="libBtn" title="Мои песни"><img src="logo.png" alt=""><span>Linea</span><small>Песни</small></button>
     <span class="grow"></span>
     <button class="iconBtn" id="searchBtn" aria-label="Поиск" title="Найти песню (Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
+    <button class="iconBtn" id="queueBtn" aria-label="Очередь" title="Очередь воспроизведения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h13v2H3zm0 6h9v2H3zm12-3 7 4-7 4z"/></svg></button>
     <button class="iconBtn" id="bgBtn" aria-label="Настройки" title="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
     <span class="winBtns"><button data-win="min" aria-label="Свернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8"/></svg></button><button data-win="max" aria-label="Развернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5h7v7h-7z"/></svg></button><button data-win="close" class="close" aria-label="Закрыть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span>
   </header>
@@ -547,6 +553,15 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <p class="small">Или найди песню прямо на сайте и нажми там «В Linea»:</p>
     <div class="acts"><button data-site="sc">Найти на SoundCloud</button><button data-site="music">YouTube Music</button><button data-site="yt">YouTube</button></div>
     <p class="small">Ссылку можно и просто вставить в плеер: Ctrl+V.</p>
+  </div>
+</div>
+
+<div class="over" id="queueDlg" hidden>
+  <div class="card queueCard">
+    <div class="sRow"><h3>Очередь</h3><span class="grow"></span><button class="x" id="queueClose" aria-label="Закрыть">×</button></div>
+    <p class="small">Эти песни сыграют перед обычной очередью. Список действует до закрытия Linea.</p>
+    <div class="sRes" id="queueList"></div>
+    <div class="acts"><span class="small" id="queueCount"></span><button id="queueClear">Очистить очередь</button></div>
   </div>
 </div>
 

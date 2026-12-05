@@ -609,7 +609,7 @@ function renderSongs() {
   const meta = shown.map((s) => [s.name, s.artist, s.duration, !!s.feed, !!lyricsOf(s), !!s.lyrAuto].join('\u001f'));
   $('libraryListTitle').textContent = view === 'feed' ? 'Рекомендации' : (plById(view)?.name || 'Все песни');
   $('libraryCount').textContent = query || source !== 'all' ? shown.length + ' / ' + list.length : plural(list.length);
-  if (songRowsView === view && shown.length === songRows.length && shown.every((s,i) => s === songRows[i] && meta[i] === songRowsMeta[i])) {
+  if (shown.length && songRowsView === view && shown.length === songRows.length && shown.every((s,i) => s === songRows[i] && meta[i] === songRowsMeta[i])) {
     if (songRowsActive !== cur) {
       box.querySelector('.song.on')?.classList.remove('on');
       const index = shown.indexOf(cur);
@@ -656,11 +656,12 @@ function renderSongs() {
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Убрать?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 2500); return; }
       await DB.del(s.id);
       songs.splice(songs.indexOf(s), 1);
+      for (let i = manualQueue.length - 1; i >= 0; i--) if (manualQueue[i].id === s.id) manualQueue.splice(i, 1);
       const fi = feed.indexOf(s);
       if (fi >= 0) feed.splice(fi, 1);
       playlists.forEach((p) => { p.ids = p.ids.filter((id) => id !== s.id); });
       savePls(); renderPls();
-      if (s === cur) { audio.pause(); audio.removeAttribute('src'); cur = null; if (songs[0]) load(songs[0], false); else showSong(); }
+      if (s === cur) { audio.pause(); audio.removeAttribute('src'); cur = null; if (playableSongs(songs)[0]) load(playableSongs(songs)[0], false); else showSong(); }
       renderSongs(); upText();
     });
     el.addEventListener('click', () => { ctx = view; if (s !== cur) { pushHist(); load(s, true); } else toggle(); });
@@ -682,7 +683,41 @@ let view = 'all', ctx = 'all'; // что открыто в списке и от�
 const savePls = () => store.set('ln.playlists', playlists);
 const plById = (id) => playlists.find((p) => p.id === id);
 const listOf = (v) => { if (v === 'feed') return feed; if (v === 'search') return found; const p = plById(v); return p ? p.ids.map((id) => songs.find((s) => s.id === id)).filter(Boolean) : songs; };
-const queue = () => listOf(ctx);
+const playableSongs = (list) => window.lnApp?.bridgeUrl ? list : list.filter((s) => !s.kind);
+const queue = () => playableSongs(listOf(ctx));
+const manualQueue = [];
+function enqueue(song, next) {
+  if (!playableSongs([song]).length) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
+  if (manualQueue.length >= 500) { toast('Очередь заполнена'); return; }
+  if (next) manualQueue.unshift(song); else manualQueue.push(song);
+  upText();
+  toast(next ? 'Будет играть следующей' : 'Добавлено в очередь');
+}
+function renderManualQueue() {
+  const box = $('queueList'); box.replaceChildren();
+  $('queueCount').textContent = plural(manualQueue.length);
+  $('queueClear').disabled = !manualQueue.length;
+  if (!manualQueue.length) {
+    const empty = document.createElement('p'); empty.className = 'none';
+    empty.textContent = 'Дополнительная очередь пуста. Нажми правой кнопкой на песню и выбери «Играть следующей» или «В очередь».';
+    box.append(empty); return;
+  }
+  const frag = document.createDocumentFragment();
+  manualQueue.forEach((s, index) => {
+    const row = document.createElement('div'); row.className = 'queueItem';
+    const title = document.createElement('span'); title.textContent = (index + 1) + '. ' + s.name + (s.artist ? ' · ' + s.artist : '');
+    const move = document.createElement('button'); move.type = 'button'; move.textContent = '↑'; move.title = move.ariaLabel = 'Выше'; move.disabled = index === 0;
+    move.addEventListener('click', () => { [manualQueue[index - 1], manualQueue[index]] = [manualQueue[index], manualQueue[index - 1]]; upText(); });
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = '×'; del.title = del.ariaLabel = 'Убрать из очереди';
+    del.addEventListener('click', () => { manualQueue.splice(index, 1); upText(); });
+    row.append(title, move, del); frag.append(row);
+  });
+  box.append(frag);
+}
+$('queueBtn').addEventListener('click', () => { $('queueDlg').hidden = false; renderManualQueue(); });
+$('queueClose').addEventListener('click', () => { $('queueDlg').hidden = true; });
+$('queueClear').addEventListener('click', () => { manualQueue.length = 0; upText(); });
+$('queueDlg').addEventListener('click', (e) => { if (e.target === $('queueDlg')) $('queueDlg').hidden = true; });
 const plural = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'песня' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'песни' : 'песен'}`;
 
 function renderPls() {
@@ -795,8 +830,9 @@ function hideMenu() { $('menu').hidden = true; }
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target)) hideMenu(); });
 addEventListener('blur', hideMenu);
 function songMenu(s, x, y) {
-  if (s.feed) { showMenu([{ text: 'Сохранить в Мои песни', act: () => like(s) }], x, y); return; }
-  const items = [{ text: 'Играть', act: () => { ctx = view; pushHist(); load(s, true); } }, { label: 'Добавить в плейлист' }];
+  const actions = [{ text: 'Играть следующей', act: () => enqueue(s, true) }, { text: 'В очередь', act: () => enqueue(s, false) }];
+  if (s.feed) { showMenu([{ text: 'Сохранить в Мои песни', act: () => like(s) }, ...actions], x, y); return; }
+  const items = [{ text: 'Играть', act: () => { ctx = view; pushHist(); load(s, true); } }, ...actions, { label: 'Добавить в плейлист' }];
   playlists.forEach((p) => items.push({ text: p.name, act: () => addToPl(p, s.id) }));
   items.push({ text: '+ Новый плейлист', act: () => newPl(s) });
   const cp = plById(view);
@@ -1067,7 +1103,7 @@ function soundFx(tc = 0.1) {
 }
 const PATH = { play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z' };
 function play(fadeIn) {
-  if (!cur) { if (songs[0]) load(songs[0], true); return; }
+  if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
   // анализатор баса для обложки и громкость каждой деки: подключаем один раз, после первого нажатия
   if (!actx) {
     actx = new AudioContext();
@@ -1118,9 +1154,11 @@ function showSong() {
   renderLines();
 }
 function upText() {
-  const q = queue(), nx = cur && q.length && q[(q.indexOf(cur) + 1) % q.length];
+  const q = queue(), nx = manualQueue[0] || (cur && q.length && q[(q.indexOf(cur) + 1) % q.length]);
+  $('queueBtn').title = manualQueue.length ? 'Очередь: ' + manualQueue.length : 'Очередь воспроизведения';
+  if (!$('queueDlg').hidden) renderManualQueue();
   $('up').textContent = '';
-  if (settings.shuffle && q.length > 2) { $('up').textContent = 'Дальше: случайная'; return; }
+  if (!manualQueue.length && settings.shuffle && q.length > 2) { $('up').textContent = 'Дальше: случайная'; return; }
   if (!nx || nx === cur) return;
   const b = document.createElement('b'); b.textContent = nx.name;
   $('up').append('Дальше: ', b);
@@ -1175,8 +1213,14 @@ const hist = [];
 let slideDir = 0;
 function pushHist() { if (cur) { hist.push(cur); if (hist.length > 100) hist.shift(); } }
 function step(d) {
-  const q = queue().length ? queue() : songs;
-  if (sync || !q.length) return;
+  const activeQueue = queue();
+  const q = activeQueue.length ? activeQueue : playableSongs(songs);
+  if (sync) return;
+  if (d > 0 && manualQueue.length) {
+    const next = manualQueue.shift();
+    pushHist(); slideDir = d; load(next, true); return;
+  }
+  if (!q.length) return;
   if (d < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; } // как в любом плеере: сначала в начало песни
   let nx = null;
   if (d < 0) while (hist.length && !nx) { const h = hist.pop(); if ((songs.includes(h) || feed.includes(h) || found.includes(h)) && h !== cur) nx = h; }
@@ -2091,6 +2135,7 @@ addEventListener('keydown', (e) => {
   if (!$('nameDlg').hidden) return;
   if (!$('sepDlg').hidden) { if (e.code === 'Escape') $('sepDlg').hidden = true; return; }
   if (!$('bgDlg').hidden) { if (e.code === 'Escape') $('bgDlg').hidden = true; return; }
+  if (!$('queueDlg').hidden) { if (e.code === 'Escape') $('queueDlg').hidden = true; return; }
   if (!$('findDlg').hidden) { if (e.code === 'Escape') $('findDlg').hidden = true; return; }
   if (!$('urlDlg').hidden) { if (e.code === 'Escape') $('urlDlg').hidden = true; return; }
   if (!$('searchDlg').hidden) { if (e.code === 'Escape') $('searchDlg').hidden = true; return; }

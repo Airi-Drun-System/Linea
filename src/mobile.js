@@ -8,6 +8,7 @@
   // без плагина (старый мост) всё остальное — поиск, обновления, настройки — всё равно работает
   const L = C.registerPlugin ? C.registerPlugin('Linea') : { addListener: () => {}, playing: async () => {}, minimize: async () => {} };
   const BUILD = window.LN_BUILD || 0; // номер сборки, его вписывает сборка APK (build.js)
+  const PREVIEW = window.LN_PREVIEW === true;
   const REL = 'https://github.com/Airi-Drun-System/Linea/releases/download/android/';
   const getJson = async (url) => {
     const r = await fetch(url);
@@ -20,6 +21,7 @@
   let updReady = null, artId = '', art = '';
   const updListeners = [];
   async function updCheck() {
+    if (PREVIEW) return true;
     try {
       const v = await getJson(REL + 'android.json?t=' + Date.now());
       if (v && v.build > BUILD) { updReady = v.version; updListeners.forEach((f) => f(v.version)); }
@@ -85,7 +87,7 @@
       } finally { await L.saveClose(); }
       return true;
     },
-    updState: async () => ({ version: window.LN_VERSION || 'Android', ready: updReady, can: true }),
+    updState: async () => ({ version: window.LN_VERSION || 'Android', ready: updReady, can: !PREVIEW }),
     updCheck,
     updInstall: () => window.open(REL + 'Linea-android.apk', '_blank'),
     onUpd: (fn) => updListeners.push(fn),
@@ -96,6 +98,5 @@
     if (open) dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
     else L.minimize().catch(() => {});
   }
-  setTimeout(updCheck, 5000);
-  setInterval(updCheck, 2 * 60 * 60 * 1000);
+  if (!PREVIEW) { setTimeout(updCheck, 5000); setInterval(updCheck, 2 * 60 * 60 * 1000); }
 })();

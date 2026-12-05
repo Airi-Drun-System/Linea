@@ -1,0 +1,70 @@
+name: Linea Preview (Android)
+
+on:
+  push:
+    branches: [redesign-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      LN_BUILD: ${{ github.run_number }}
+      LN_VERSION: 0.3.${{ github.run_number }}-preview
+      LN_PREVIEW: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node scripts/mobile-build.js
+      - name: Separate preview label
+        run: node -e "const fs=require('fs');const p=require('./capacitor.config.json');p.appName='Linea Preview';fs.writeFileSync('capacitor.config.json',JSON.stringify(p,null,2));"
+      - run: npx cap add android
+      - run: node mobile/patch.js
+      - name: Separate Android application ID
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          old = 'applicationId "com.vegasdev.linea"'
+          assert old in s
+          p.write_text(s.replace(old, 'applicationId "com.vegasdev.linea.preview"'))
+          PY
+      # иконка — серый куб во все плотности, заставка — тёмный фон с кубом
+      - name: Icons and splash
+        run: |
+          set -e
+          command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          R=android/app/src/main/res
+          rm -rf $R/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            convert build/icon.png -resize ${s}x${s} $R/mipmap-$n/ic_launcher.png
+            cp $R/mipmap-$n/ic_launcher.png $R/mipmap-$n/ic_launcher_round.png
+            rm -f $R/mipmap-$n/ic_launcher_foreground.png
+          done
+          for f in $(find $R -name splash.png); do
+            w=$(identify -format %w $f); h=$(identify -format %h $f); i=$(( (w<h?w:h)/3 ))
+            convert -size ${w}x${h} xc:'#09090D' \( build/icon.png -resize ${i}x${i} \) -gravity center -composite $f
+          done
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linea-Preview-Android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
