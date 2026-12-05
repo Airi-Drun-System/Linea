@@ -459,6 +459,85 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 .settingsGroup .ovRow>.find{flex:1;min-width:100px}
 @media(max-width:680px){#bgDlg{padding:6px}#bgDlg .settingsShell{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:18px}.settingsLayout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.settingsHeader{padding:12px 16px}.settingsNav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.settingsTab{white-space:nowrap;padding:9px 12px}.settingsBody{padding:14px}.settingsGroup{padding:12px}.settingsTitle h3{font-size:21px}}
 
+
+/* Configurable player layout and Material 3-inspired theme. No WebGL, only CSS transforms. */
+:root{--cover-angle:16deg;--cover-scale:1;--cover-radius:24px;--lyric-dim:.3;--lyric-blur:1.5px;--library-width:340px}
+.lyricsEmpty{display:none;min-width:0;color:var(--fg);gap:12px}
+.lyricsEmpty h2{font:700 clamp(24px,3vw,40px)/1.2 var(--ui)}
+.lyricsEmpty p{max-width:36ch;color:var(--dim);font-size:14px}
+.lyricsEmpty button{justify-self:start}
+.emptyKicker{font:700 11px var(--ui);letter-spacing:.14em;color:var(--dim)}
+.stage:not(.yt) .cover{border-radius:var(--cover-radius);height:min(calc(100% * var(--cover-scale)),calc(420px * var(--cover-scale)));max-height:100%}
+.ln:not(.on):not(.next){filter:blur(var(--lyric-blur));color:rgba(var(--fg-rgb),var(--lyric-dim))}
+.ln.past:not(.on):not(.next){color:rgba(var(--fg-rgb),min(.9,calc(var(--lyric-dim) + .1)))}
+.ln:not(.on):hover,.ln[contenteditable=true]{filter:none}
+:root[data-lyric-align="left"] .ln{text-align:left;transform-origin:left center;text-wrap:pretty}
+:root[data-lyric-align="center"] .ln{text-align:center;transform-origin:center}
+#bgMode{grid-template-columns:repeat(2,minmax(0,1fr))}
+.backdrop.solid-on .img,.backdrop.solid-on .grad,.backdrop.solid-on .shade{visibility:hidden}
+.backdrop.solid-on{background:var(--ink)}
+:root[data-player-layout="split"] .center{width:min(1500px,100%);gap:clamp(8px,1.3vh,16px)}
+@media(min-width:1200px){
+  .side{width:var(--library-width)}
+  .app{left:var(--library-width);padding-inline:clamp(20px,2.4vw,48px)}
+  body.libHide .app{left:0}
+}
+@media(min-width:920px) and (min-height:600px){
+  :root[data-player-layout="split"] .center>.stage{order:0}
+  :root[data-player-layout="split"] .center>.seek{order:1;width:min(920px,92%)}
+  :root[data-player-layout="split"] .center>.meta{order:2;width:min(920px,92%)}
+  :root[data-player-layout="split"] .center>.btns{order:3}
+  :root[data-player-layout="split"] .center>.modes{order:4;flex-wrap:wrap}
+  :root[data-player-layout="split"] .center>.up{order:5;max-width:90%}
+  :root[data-player-layout="split"] .center>.syncBar{order:6}
+}
+@container (min-width:680px) and (min-height:240px){
+  :root[data-player-layout="split"] .stage:not(.yt):is(.lyrOn,.noLyrics) .cover{
+    position:absolute;left:24%;top:50%;translate:-50% -50%;
+    width:min(calc(38cqw * var(--cover-scale)),calc(83cqh * var(--cover-scale)),520px);height:auto;max-width:45cqw;max-height:94cqh;
+    opacity:1;pointer-events:auto;
+    transform:perspective(1100px) rotateY(calc(-1 * var(--cover-angle))) scale(calc(1 + var(--kick)*.035));
+    box-shadow:14px 22px 45px rgba(0,0,0,.26),inset 0 0 0 1px rgba(255,255,255,.12);
+    animation:none;
+  }
+  :root[data-player-layout="split"] .stage:not(.yt).lyrOn .lyr{inset:0 1.5% 0 47%;height:100%;opacity:1;pointer-events:auto}
+  :root[data-player-layout="split"] .stage:not(.yt).noLyrics .lyricsEmpty{display:grid;position:absolute;left:48%;right:4%;top:50%;translate:0 -50%}
+  :root[data-player-layout="split"][data-lyric-align="auto"] .stage.lyrOn:not(.yt) .ln{text-align:left;transform-origin:left center;text-wrap:pretty}
+}
+:root[data-ui-style="md3"]{
+  --display:var(--ui);--md-surface:color-mix(in srgb,rgb(var(--bg-rgb)) 95%,var(--a1));--md-container:color-mix(in srgb,rgb(var(--bg-rgb)) 87%,var(--a1));--md-high:color-mix(in srgb,rgb(var(--bg-rgb)) 78%,var(--a1));--md-selected:color-mix(in srgb,rgb(var(--bg-rgb)) 66%,var(--a1));
+  --glass:var(--md-container);--glass-2:var(--md-high);--line:color-mix(in srgb,var(--fg) 13%,transparent)
+}
+:root[data-ui-style="md3"] body,:root[data-ui-style="md3"] .backdrop.solid-on{background:var(--md-surface)}
+:root[data-ui-style="md3"] .side{background:var(--md-surface);backdrop-filter:none;border-right:1px solid var(--line);padding:20px 14px}
+:root[data-ui-style="md3"] .app{background:color-mix(in srgb,var(--md-surface) 78%,transparent)}
+:root[data-ui-style="md3"] .brandBtn{font:700 21px var(--ui)}
+:root[data-ui-style="md3"] .meta h1{font:700 clamp(22px,2.8vw,36px)/1.15 var(--ui)}
+:root[data-ui-style="md3"] :is(.pl,.song){border-radius:20px;background:transparent;box-shadow:none}
+:root[data-ui-style="md3"] :is(.pl.on,.song.on,.settingsTab.on,.libraryNav button.on){background:var(--md-selected);color:var(--fg);box-shadow:none}
+:root[data-ui-style="md3"] :is(.pl,.song):hover{background:var(--md-container)}
+:root[data-ui-style="md3"] :is(.song img,.mos){border-radius:12px}
+:root[data-ui-style="md3"] :is(.step,.pill,.card,.menu,.over,.glass){backdrop-filter:none}
+:root[data-ui-style="md3"] :is(.step,.mode[aria-pressed="true"],.iconBtn:hover){background:var(--md-high);border-color:transparent;color:var(--fg)}
+:root[data-ui-style="md3"] #play{border-radius:26px;box-shadow:none;width:84px;height:68px}
+:root[data-ui-style="md3"] .step{border-radius:19px}
+:root[data-ui-style="md3"] .card{background:var(--md-surface);border:0;border-radius:28px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+:root[data-ui-style="md3"] #bgDlg .settingsShell{background:var(--md-surface);border-radius:28px}
+:root[data-ui-style="md3"] .settingsNav{background:var(--md-surface)}
+:root[data-ui-style="md3"] .settingsTab{border-radius:22px}
+:root[data-ui-style="md3"] .settingsGroup{background:var(--md-container);border:0;border-radius:24px;padding:20px}
+:root[data-ui-style="md3"] .settingsTitle h3{font:700 25px var(--ui)}
+:root[data-ui-style="md3"] :is(.chipB,.seg button,.netBtn,.settingsGroup .acts button){border-radius:24px}
+:root[data-ui-style="md3"] :is(.find,.field select,.libraryFilters select){background:var(--md-high);border-radius:14px;border:1px solid var(--line);color:var(--fg)}
+:root[data-ui-style="md3"] .chk span{height:28px;width:48px;background:var(--md-high);border:1px solid var(--line)}
+:root[data-ui-style="md3"] .chk span::after{top:4px;left:4px;background:var(--dim)}
+:root[data-ui-style="md3"] .chk input:checked+span{background:var(--a1)}
+:root[data-ui-style="md3"] .chk input:checked+span::after{transform:translateX(20px);background:var(--on-a1)}
+:root[data-motion="reduced"] :is(.app,.song,.cover,.meta.swap>*,.backdrop .grad,.txDemo,.brandBtn span,.meta h1){animation:none!important}
+:root[data-motion="reduced"] :is(.lines,.ln,.cover,.backdrop .img,.side,.app){transition:none!important}
+:root[data-motion="reduced"] .ln{filter:none}
+@media(max-height:700px){:root[data-ui-style="md3"] #play{height:56px;width:68px}}
+
 </style>
 </head>
 <body>
@@ -500,6 +579,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <section class="stage" id="stage">
       <div class="cover"><img id="coverImg" alt=""></div>
       <section class="lyr" id="lyr"><div class="lines" id="lines"></div></section>
+      <section class="lyricsEmpty"><span class="emptyKicker">ТЕКСТ ПЕСНИ</span><h2>Пока без слов</h2><p>Найди синхронный текст или добавь свой файл LRC в настройках.</p><button class="chipB" id="lyrFindEmpty">Найти слова</button></section>
     </section>
     <div class="meta" id="meta"><h1 id="title">Linea</h1><p id="artist">Добавь песни слева</p><button class="srcLink" id="srcLink" hidden></button><button class="srcLink" id="lyrFix" hidden>Слова примерно — поправить</button></div>
     <div class="seek"><span id="cur">0:00</span><div class="wave"><canvas id="waveCv"></canvas><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Перемотка"></div><span id="dur">0:00</span></div>
@@ -584,7 +664,23 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="menu" id="menu" role="menu" hidden></div>
 <div class="updBar" id="updBar" hidden><span id="updTxt">Вышло обновление Linea</span><button id="updGo">Обновить</button><button class="x" id="updLater" aria-label="Позже">×</button></div>
 
-<div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="lyrics" aria-pressed="false">Тексты</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
+<div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="lyrics" aria-pressed="false">Тексты</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Стиль интерфейса и компоновка</h4>
+<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea — фирменный</option><option value="md3">Material 3 — тональные поверхности</option></select></label>
+<label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
+<p class="small">На узком экране плеер автоматически возвращается к компактному виду. Видео YouTube остаётся плоским.</p>
+<label class="rng"><span>Наклон обложки в перспективе<b id="coverAngleV"></b></span><input type="range" id="coverAngle" min="0" max="30" step="1"></label>
+<label class="rng"><span>Масштаб обложки<b id="coverScaleV"></b></span><input type="range" id="coverScale" min="75" max="125" step="1"></label>
+<label class="rng"><span>Скругление обложки<b id="coverRoundV"></b></span><input type="range" id="coverRound" min="0" max="48" step="1"></label>
+<label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>
+<label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label>
+</div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
+<label class="field">Выравнивание текста<select id="lyricAlign"><option value="auto">Автоматически</option><option value="left">По левому краю</option><option value="center">По центру</option></select></label>
+<label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
+<label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
+<label class="field">Полоса перемотки<select id="waveStyle"><option value="wave">Живая волна</option><option value="bars">Столбики</option><option value="line">Прямая линия</option></select></label>
+<label class="chk"><input type="checkbox" id="mascot"><span></span>Котокролик на полосе перемотки</label>
+<label class="field">Анимации<select id="motion"><option value="system">Как в системе</option><option value="reduced">Минимум анимаций</option></select></label>
+<div class="acts"><button id="appearanceReset">Сбросить параметры вида</button></div></div><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
     <label class="rng"><span>Прозрачность списка песен <b id="sideAV"></b></span><input type="range" id="sideA" min="0.2" max="1" step="0.05"></label>
     <div class="field pcOnly">Иконка Linea<div class="icos" id="icos"><button class="icoB" data-ico="grey" title="Серый"><img src="icons/grey.png" alt="Серый"></button><button class="icoB" data-ico="white" title="Белый"><img src="icons/white.png" alt="Белый"></button><button class="icoB" data-ico="ice" title="Лёд"><img src="icons/ice.png" alt="Лёд"></button><button class="icoB" data-ico="lime" title="Лайм"><img src="icons/lime.png" alt="Лайм"></button><button class="icoB" data-ico="sunset" title="Закат"><img src="icons/sunset.png" alt="Закат"></button><button class="icoB" data-ico="red" title="Красный"><img src="icons/red.png" alt="Красный"></button><button class="icoB" data-ico="gold" title="Золото"><img src="icons/gold.png" alt="Золото"></button></div></div>
     <div class="ovRow"><span>Цвет кнопок и волны</span><span class="cols"><button class="chipB" id="accAuto">Из обложки</button><input type="color" id="accCol" aria-label="Свой цвет"></span></div>
@@ -593,7 +689,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
       <span class="cols" id="txCols"><input type="color" id="tx1" aria-label="Цвет 1"><input type="color" id="tx2" aria-label="Цвет 2"><b class="txDemo" id="txDemo">Linea</b></span>
     </div>
     <label class="rng"><span>Размер слов <b id="lyrSizeV"></b></span><input type="range" id="lyrSize" min="0.7" max="1.5" step="0.05"></label>
-    <label class="chk pcOnly"><input type="checkbox" id="trayOn"><span></span>Крестик прячет Linea в трей, музыка играет дальше</label></div><div class="settingsGroup"><h4>Фон</h4><div class="seg" id="bgMode"><button data-m="cover">Обложка песни</button><button data-m="images">Свои картинки</button><button data-m="gradient">Градиент</button></div>
+    <label class="chk pcOnly"><input type="checkbox" id="trayOn"><span></span>Крестик прячет Linea в трей, музыка играет дальше</label></div><div class="settingsGroup"><h4>Фон</h4><div class="seg" id="bgMode"><button data-m="cover">Обложка песни</button><button data-m="images">Свои картинки</button><button data-m="gradient">Градиент</button><button data-m="solid">Однотонный</button></div>
     <div id="bgImagesBox">
       <div class="thumbs" id="bgThumbs"></div>
       <label class="rng"><span>Смена картинки каждые <b id="bgIntV"></b></span><input type="range" id="bgInt" min="3" max="60" step="1"></label>

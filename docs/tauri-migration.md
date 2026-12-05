@@ -20,3 +20,6 @@ The current online player uses the official YouTube player and YouTube Data API 
 
 ## Shared performance pass
 Settings no longer use full-window liquid glass. Background visual rendering pauses while settings are open, inactive playback redraws less frequently, visible rows defer layout and image decoding, and library filters preserve access to local files. Runtime FPS and memory still require measurement on the target device.
+
+## Player appearance
+The default wide-screen layout keeps cover art and synchronized lyrics side by side, with a CSS perspective transform on artwork only. The classic layout remains selectable. The optional Material 3-inspired styling uses lightweight tonal color mixing (not the full official Material color algorithm). Appearance preferences are saved locally; mobile and narrow layouts remain compact. Runtime visual checks on Windows and Android remain pending.
