@@ -133,17 +133,20 @@ assert.ok(netOk({ kind: 'yt', vid: 'dQw4w9WgXcQ' }) && netOk({ kind: 'sc', url: 
 assert.ok(!netOk({ kind: 'yt', vid: 'x"><' }) && !netOk({ kind: 'sc', url: 'javascript:alert(1)' }) && !netOk({ kind: 'zz' }));
 // слова: точное совпадение, потом поиск с близкой длиной
 (async () => {
-  const db = { get: { plainLyrics: 'p' }, search: [{ duration: 300, syncedLyrics: 'far' }, { duration: 182, syncedLyrics: 'near' }] };
+  const db = { get: { trackName:'x',artistName:'y',plainLyrics: 'p' }, search: [{trackName:'x',artistName:'y', duration: 300, syncedLyrics: 'far' }, {trackName:'x',artistName:'y', duration: 182, syncedLyrics: 'near' }] };
   const gj = async (u) => (u.includes('/api/get') ? db.get : db.search);
   assert.deepStrictEqual(await lrclibFind(gj, { title: 'x', artist: 'y', duration: 180 }), { synced: 'near' });
   db.search = [];
-  assert.deepStrictEqual(await lrclibFind(gj, { title: 'x', artist: 'y', duration: 180 }), { plain: 'p' });
+  assert.deepStrictEqual(await lrclibFind(gj, { title: 'x', artist: 'y', duration: 180,loose:true }), { plain: 'p' });
+  assert.strictEqual(await lrclibFind(gj,{title:'x',artist:'y',duration:180}),null);
   assert.strictEqual(await lrclibFind(gj, { title: '' }), null);
   assert.strictEqual(await lrclibFind(async () => { throw new Error('net'); }, { title: 'x' }), null);
   assert.strictEqual(lyricsTitle('Track (Official Audio).mp3'), 'Track');
   assert.strictEqual(lyricsSearchUrl('invalid','track'), null);
   assert.ok(new URL(lyricsSearchUrl('genius','a & b')).searchParams.get('q').includes('site:genius.com'));
-  const strict = await lrclibFind(async () => [{trackName:'wrong',duration:180,syncedLyrics:'bad'},{trackName:'Track',duration:180,syncedLyrics:'ok'}],{title:'Track',duration:180});
+  const strict = await lrclibFind(async () => [{trackName:'wrong',artistName:'Artist',duration:180,syncedLyrics:'bad'},{trackName:'Track',artistName:'Artist',duration:180,syncedLyrics:'ok'}],{title:'Track',artist:'Artist',duration:180});
   assert.deepStrictEqual(strict,{synced:'ok'});
+  assert.strictEqual(await lrclibFind(async()=>[{trackName:'Track',artistName:'Other',duration:180,syncedLyrics:'bad'}],{title:'Track',artist:'Artist',duration:180}),null);
+  assert.strictEqual(await lrclibFind(async()=>[{trackName:'Track',artistName:'Artist',duration:180,syncedLyrics:'bad'}],{title:'Track (slowed)',artist:'Artist',duration:180}),null);
   console.log('lib: ok');
 })();

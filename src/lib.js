@@ -203,39 +203,35 @@ function lyricsTitle(s) {
     .replace(/\s*[([](?:official(?: music)? video|official audio|lyrics?|lyric video|sped up|slowed(?:\s*\+\s*reverb)?|remaster(?:ed)?(?:\s*\d{4})?|audio|hq|hd)[)\]]/gi,' ')
     .replace(/\s+(?:official music video|official audio|lyrics video|sped up|slowed reverb)$/i,'').replace(/\s+/g,' ').trim();
 }
-async function lrclibFind(getJson, q) {
-  q = q || {};
-  const raw = String(q.title || '').slice(0,200).trim(), artist = String(q.artist || '').slice(0,200).trim();
-  const duration = Math.max(0,Math.round(Number(q.duration)||0));
-  if (!raw) return null;
-  const title = lyricsTitle(raw) || raw;
-  const fetchSafe = async (url) => { try { return await getJson(url); } catch { return null; } };
-  const enc = encodeURIComponent, near = x => !duration || Math.abs(Number(x.duration||0)-duration)<=8;
-  const titleKey = lyricsClean(title), artistKey = lyricsClean(artist);
-  const titleMatch = x => !x.trackName || lyricsClean(lyricsTitle(x.trackName))===titleKey;
-  const artistMatch = x => !artistKey || !x.artistName || lyricsClean(x.artistName)===artistKey;
-  const distance = x => duration ? Math.abs(Number(x.duration||0)-duration) : 0;
-  let plain = null;
-  if (artist) {
-    const exact = await fetchSafe('https://lrclib.net/api/get?track_name='+enc(title)+'&artist_name='+enc(artist)+(duration?'&duration='+duration:''));
-    if (exact && exact.syncedLyrics && (!exact.duration || near(exact))) return {synced:exact.syncedLyrics};
-    if (exact?.plainLyrics) plain = exact.plainLyrics;
+async function lrclibFind(getJson,q){
+  q=q||{};
+  const raw=String(q.title||'').slice(0,200).trim(),artist=String(q.artist||'').slice(0,200).trim();
+  const duration=Math.max(0,Math.round(Number(q.duration)||0)),title=lyricsTitle(raw)||raw;
+  if(!title||(!artist&&!q.loose))return null;
+  const enc=encodeURIComponent,fetchSafe=async url=>{try{return await getJson(url);}catch{return null;}};
+  const titleKey=lyricsClean(title),artistKey=lyricsClean(artist);
+  const version=s=>(String(s||'').toLowerCase().match(/slowed|sped[ -]?up|nightcore|remix|live|acoustic|instrumental|karaoke|remaster/g)||[]).sort().join('|');
+  const match=x=>x&&x.trackName&&x.artistName&&lyricsClean(lyricsTitle(x.trackName))===titleKey&&(!artistKey||lyricsClean(x.artistName)===artistKey);
+  const near=x=>duration>0&&Number(x.duration)>0&&Math.abs(Number(x.duration)-duration)<=5;
+  const synced=x=>x.syncedLyrics&&near(x)&&version(raw)===version(x.trackName);
+  const dist=x=>duration?Math.abs(Number(x.duration||0)-duration):Infinity;
+  let rows=[];
+  if(artist){
+    const exact=await fetchSafe('https://lrclib.net/api/get?track_name='+enc(title)+'&artist_name='+enc(artist)+(duration?'&duration='+duration:''));
+    if(match(exact)&&synced(exact))return {synced:exact.syncedLyrics};
+    if(match(exact))rows.push(exact);
   }
-  const queries = [];
-  if (artist) queries.push('track_name='+enc(title)+'&artist_name='+enc(artist));
-  queries.push('q='+enc([artist,title].filter(Boolean).join(' ')));
-  if (artist) queries.push('q='+enc(title));
-  if (raw!==title) queries.push('q='+enc([artist,raw].filter(Boolean).join(' ')));
-  for (const query of [...new Set(queries)].slice(0,q.loose?4:2)) {
-    const list = await fetchSafe('https://lrclib.net/api/search?'+query);
-    if (!Array.isArray(list)) continue;
-    const matches = list.filter(x=>x && titleMatch(x) && artistMatch(x)).sort((a,b)=>distance(a)-distance(b));
-    const synced = matches.find(x=>x.syncedLyrics && near(x));
-    if (synced) return {synced:synced.syncedLyrics};
-    if (!plain) plain = matches.find(x=>x.plainLyrics && (q.loose || near(x)))?.plainLyrics || null;
-    if (plain && !q.loose) break;
+  const queries=[artist?'track_name='+enc(title)+'&artist_name='+enc(artist):'q='+enc(title),'q='+enc([artist,title].filter(Boolean).join(' '))];
+  for(const query of [...new Set(queries)]){
+    const list=await fetchSafe('https://lrclib.net/api/search?'+query);
+    if(Array.isArray(list))rows.push(...list.filter(match));
   }
-  return plain ? {plain} : null;
+  if(!artistKey&&new Set(rows.map(x=>lyricsClean(x.artistName))).size!==1)return null;
+  rows.sort((a,b)=>dist(a)-dist(b));
+  const best=rows.find(synced);
+  if(best)return {synced:best.syncedLyrics};
+  if(q.loose&&artistKey){const plain=rows.find(x=>x.plainLyrics);if(plain)return {plain:plain.plainLyrics};}
+  return null;
 }
 // слабые устройства: кадры копим окнами по 2 с; если в двух окнах подряд больше половины кадров дольше 22 мс
 // (меньше 45 в секунду) — пора упрощать картинку. Половина, а не среднее: одна заминка (декодируем файл) — не тормоза.

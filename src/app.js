@@ -239,7 +239,7 @@ function netMeta(m) {
   if (s.noName && m.title) { Object.assign(s, splitTitle(m.title, m.artist)); delete s.noName; ch = true; showSong(); }
   if (ch) { saveSong(s); renderSongs(); msPush(); }
   // у треков из плейлиста слова ищем, когда они впервые заиграли, а не все сразу
-  if (!lyricsOf(s) && (ch || !s.lyrTried)) { s.lyrTried = true; findLyrics(s, true); }
+  if (!s.lyrBlocked && !lyricsOf(s) && (ch || !s.lyrTried)) { s.lyrTried = true; findLyrics(s, true); }
 }
 // список треков плейлиста через невидимый плеер в мостике. Мостик перезапускается, когда закрыли окно сайта, —
 // тогда запрос шлётся заново (onBrowseClosed); а если мостик так и не ответил, экран загрузки не должен висеть вечно
@@ -268,7 +268,7 @@ const lyricsOf = (s) => (s && s.lyrics && s.lyrics.length ? s.lyrics : null);
 // телефон от такого падает. Волна и авторазметка — украшения, у длинных обойдёмся без них
 const decodable = (s) => !!s.blob && !s.kind && !(s.duration > 10 * 60000 || s.blob.size > 1e8);
 // есть только текст без таймингов — строки расставим по звуку сами
-const autoNeed = (s) => decodable(s) && !!s.plain && !lyricsOf(s);
+const autoNeed = (s) => !s.lyrBlocked && decodable(s) && !!s.plain && !lyricsOf(s);
 
 function toast(text) {
   const t = document.createElement('div');
@@ -326,6 +326,8 @@ for (const ev of ['dragleave', 'drop']) addEventListener(ev, (e) => { e.preventD
 addEventListener('drop', (e) => {
   if (!e.dataTransfer.types.includes('Files')) return;
   const fs = [...(e.dataTransfer?.files || [])], lib = fs.find((x) => /\.linea$/i.test(x.name));
+  const lyricFile=fs.find(x=>/\.(lrc|txt)$/i.test(x.name));
+  if(lyricFile){if(cur)importLyrics(lyricFile,cur).catch(()=>toast('Не удалось открыть текст'));else toast('Сначала выбери песню');return;}
   if (lib) libImport(lib);
   else addFiles(fs.filter((x) => /^audio\//.test(x.type) || /^video\//.test(x.type) || /\.(mp3|ogg|wav|flac|m4a|opus|aac|mp4|webm|mov|mkv)$/i.test(x.name)));
 });
@@ -1212,6 +1214,7 @@ async function load(song, autoplay) {
   recFinish();
   recSession=settings.recPersonal===false?null:{song,seconds:0,at:performance.now(),pos:0};
   if (sync) syncDone(false);
+  if(cur!==song){lyricDialogGeneration++;lyricDialogSong=null;$('findDlg').hidden=true;$('syncDlg').hidden=true;}
   // плавный переход: старая песня затихает на своей деке, новая нарастает на другой (песни из интернета — без него)
   const fade = !!(autoplay && actx && settings.xfade && cur && cur !== song && !audio.paused && audio !== net && !song.kind);
   if (audio === net && !song.kind) { net.removeAttribute('src'); audio = decks[0]; }
@@ -1389,19 +1392,33 @@ if ('mediaSession' in navigator) {
 
 // ==================== слова ====================
 let lineIdx = -2, sungN = -1, lyricFillCache = [], editing = false, sync = null, seeking = false, lastCur = '', kick = 0, bassAvg = 0;
-const searching = new Set();
+const searching = new Map();
+let lyricDialogSong=null, lyricDialogGeneration=0;
+const lyricsVisible=s=>!!s&&!s.lyrHidden;
+function invalidateLyrics(song){searching.delete(song.id);}
+function resetLyrics(song){
+  if(!song)return;
+  invalidateLyrics(song);
+  song.lyrics=null;delete song.plain;delete song.lyrAuto;
+  song.lyrOff=0;song.lyrTried=true;song.lyrBlocked=true;
+  saveSong(song);
+  if(song===cur)renderLines();
+  renderSongs();
+}
 function renderLines() {
   const box = $('lines');
   box.textContent = '';
-  const lines = sync ? sync.lines.map((text) => ({ text })) : lyricsOf(cur) || [];
+  const lines = sync ? sync.lines.map((text) => ({ text })) : lyricsVisible(cur) ? lyricsOf(cur) || [] : [];
   $('lyr').classList.toggle('syncing', !!sync);
   // в центре либо слова, либо обложка; кнопка «Слова» переключает
   $('stage').classList.toggle('hasTrack', !!cur);
-  $('stage').classList.toggle('noLyrics', !!cur && !lines.length && settings.lyricsOn !== false);
-  $('stage').classList.toggle('lyrOn', lines.length > 0 && (!!sync || settings.lyricsOn !== false));
-  $('lyrFindEmpty').hidden = !window.lnApp?.findLyrics;
-  $('lyrBtn').hidden = !lyricsOf(cur);
-  $('lyrBtn').ariaPressed = String(settings.lyricsOn !== false);
+  $('stage').classList.toggle('noLyrics', lyricsVisible(cur)&&!lines.length);
+  $('stage').classList.toggle('lyrOn', lines.length>0&&(!!sync||lyricsVisible(cur)));
+  $('lyr').hidden=!(lines.length>0&&(!!sync||lyricsVisible(cur)));
+  $('lyrFindEmpty').hidden=false;
+  $('lyrBtn').hidden=!cur;
+  $('lyrBtn').ariaPressed=String(lyricsVisible(cur)&&!!lyricsOf(cur));
+  $('lyrBtn').title=lyricsOf(cur)?(lyricsVisible(cur)?'Скрыть слова':'Показать слова'):'Найти или добавить слова';
   $('findLrc').hidden = !window.lnApp;
   $('offs').hidden = !lyricsOf(cur) || !!sync;
   $('lyrFix').hidden = !(cur && cur.lyrAuto && lyricsOf(cur)) || !!sync;
@@ -1445,7 +1462,7 @@ function editLine(el, l) {
       const text = el.textContent.replace(/\s+/g, ' ').trim();
       if (!text) L.splice(i, 1);
       else if (text !== l.text) L[i] = retextLine(l, text, L[i + 1] && L[i + 1].t);
-      saveSong(song);
+      invalidateLyrics(song);saveSong(song);
     }
     renderLines();
   };
@@ -1458,50 +1475,53 @@ function editLine(el, l) {
   el.addEventListener('blur', onBlur);
 }
 // слова с таймингами — с lrclib.net (только в программе для Windows)
-async function findLyrics(song, quiet, q) {
-  if (!song || !window.lnApp?.findLyrics || searching.has(song.id)) return false;
-  searching.add(song.id);
-  if (song === cur) renderLines();
-  try {
-    const r = await window.lnApp.findLyrics(Object.assign({ title: song.name, artist: song.artist || '', duration: Math.round(song.duration / 1000) }, q));
-    const lines = r && r.synced ? parseLRC(r.synced) : [];
-    if (lines.length) { song.lyrics = lines; song.lyrOff = 0; delete song.lyrAuto; }
-    else if (r && r.plain) { song.plain = r.plain; if (song.lyrAuto) song.lyrics = null; } // новый текст расставим заново
-    saveSong(song);
-    const auto = autoNeed(song);
-    if (auto && song === cur) waveOf(song);
-    if (!quiet && !lines.length) {
-      if (auto) toast('Нашёлся текст без таймингов. Строки встанут по звуку, примерно');
-      else if (r && r.plain && q) { searching.delete(song.id); syncOpen(r.plain); toast('Нашёлся текст. Разметь его пробелом'); }
-      else toast(r && r.plain ? 'Нашёлся только текст без таймингов' : 'Слова не нашлись');
+async function findLyrics(song,quiet,q){
+  if(!song||!window.lnApp?.findLyrics||(quiet&&(song.lyrBlocked||searching.has(song.id))))return false;
+  const token={};searching.set(song.id,token);
+  try{
+    const r=await window.lnApp.findLyrics(Object.assign({title:song.name,artist:song.artist||'',duration:Math.round(song.duration/1000)},q));
+    if(searching.get(song.id)!==token)return false;
+    if(!quiet&&(song!==cur||$('findDlg').hidden||lyricDialogSong!==song))return false;
+    const lines=r?.synced?parseLRC(r.synced):[];
+    if(lines.length){
+      song.lyrics=lines;song.lyrOff=0;delete song.lyrAuto;delete song.plain;
+      song.lyrBlocked=false;if(!quiet)song.lyrHidden=false;
+      saveSong(song);return true;
     }
-    return lines.length > 0;
-  } catch { return false; } finally {
-    searching.delete(song.id);
-    if (song === cur) renderLines();
-    renderSongs();
+    // Never auto-attach an uncertain plain-text match or invent its timing.
+    if(!quiet&&r?.plain&&song===cur){
+      $('findDlg').hidden=true;syncOpen(r.plain);toast('Найден текст без точных таймингов. Проверь и разметь его.');
+    }
+    return false;
+  }catch{return false;}finally{
+    if(searching.get(song.id)===token){
+      searching.delete(song.id);
+      if(song===cur)renderLines();
+      renderSongs();
+    }
   }
 }
-function findOpen() {
-  if (!cur) return;
-  $('findQ').value = cur.artist ? `${cur.artist} — ${cur.name}` : cur.name;
-  $('lyricsSearchStatus').textContent = 'Поиск по названию, исполнителю и вариантам названия.';
-  $('findDlg').hidden = false;
-  $('findQ').select();
+function findOpen(){
+  if(!cur)return;
+  lyricDialogSong=cur;lyricDialogGeneration++;
+  $('findGo').disabled=false;
+  $('findQ').value=cur.artist?cur.artist+' — '+cur.name:cur.name;
+  $('lyricsSearchStatus').textContent='Укажи точное название и исполнителя. При сомнении текст не будет подставлен.';
+  $('findReset').hidden=!(lyricsOf(cur)||cur.plain);
+  $('findDlg').hidden=false;$('findQ').select();
 }
-async function findGo() {
-  const v = $('findQ').value.trim(), song = cur;
-  if (!v || !song) return;
-  $('findGo').disabled = true;
-  $('lyricsSearchStatus').textContent = 'Ищу варианты в LRCLIB…';
-  const m = v.split(/\s+[-—–]\s+/);
-  try {
-    const found = await findLyrics(song, false, m.length > 1 ? { artist: m[0], title: m.slice(1).join(' - '), loose: true } : { artist: '', title: v, loose: true });
-    if (cur !== song || $('findDlg').hidden) return;
-    if (found) { $('findDlg').hidden = true; return; }
-    $('lyricsSearchStatus').textContent = song.plain ? 'Есть текст без точных таймингов. Можно разметить вручную.' : 'Синхронный текст не найден. Попробуй другие сайты ниже.';
-    if (!$('syncDlg').hidden) $('findDlg').hidden = true;
-  } finally { $('findGo').disabled = false; }
+async function findGo(){
+  const v=$('findQ').value.trim(),song=cur;
+  if(!v||!song||lyricDialogSong!==song)return;
+  const gen=++lyricDialogGeneration;
+  $('findGo').disabled=true;$('lyricsSearchStatus').textContent='Ищу точное совпадение…';
+  const m=v.split(/\s+[-—–]\s+/);
+  try{
+    const found=await findLyrics(song,false,m.length>1?{artist:m[0],title:m.slice(1).join(' - '),loose:true}:{artist:cur.artist||'',title:v,loose:true});
+    if(gen!==lyricDialogGeneration||cur!==song||$('findDlg').hidden)return;
+    if(found){$('findDlg').hidden=true;return;}
+    $('lyricsSearchStatus').textContent='Надёжного совпадения нет. Уточни исполнителя или добавь свой текст.';
+  }finally{if(gen===lyricDialogGeneration)$('findGo').disabled=false;}
 }
 document.querySelectorAll('[data-lyrics-site]').forEach(b=>b.addEventListener('click',()=>{
   const q = $('findQ').value.trim(), site = b.dataset.lyricsSite;
@@ -1513,19 +1533,31 @@ document.querySelectorAll('[data-lyrics-site]').forEach(b=>b.addEventListener('c
 $('findLrc').addEventListener('click', findOpen);
 $('lyrFindEmpty').addEventListener('click', findOpen);
 $('findGo').addEventListener('click', findGo);
-$('findCancel').addEventListener('click', () => { $('findDlg').hidden = true; });
+$('findCancel').addEventListener('click',()=>{$('findDlg').hidden=true;lyricDialogGeneration++;});
+$('findReset').addEventListener('click',()=>{
+  if(cur!==lyricDialogSong)return;
+  resetLyrics(cur);$('findReset').hidden=true;$('findGo').disabled=false;
+  lyricDialogGeneration++;$('lyricsSearchStatus').textContent='Текст удалён. Автопоиск для этой песни отключён; можно найти вручную.';
+});
+$('findPaste').addEventListener('click',()=>{if(!cur)return;invalidateLyrics(cur);$('findDlg').hidden=true;syncOpen('');});
+$('findImport').addEventListener('click',()=>{if(cur)$('lrcFile').click();});
 $('findQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') findGo(); });
 $('fileLrc').addEventListener('click', () => cur && $('lrcFile').click());
-$('lrcFile').addEventListener('change', async (e) => {
-  const f = e.target.files[0], song = cur;
-  e.target.value = '';
-  if (!f || !song) return;
-  const lines = parseLRC(await f.text());
-  if (!lines.length) { toast('В файле нет меток времени вида [01:23.45]'); return; }
-  song.lyrics = lines;
-  delete song.lyrAuto;
-  saveSong(song);
-  renderLines(); renderSongs();
+async function importLyrics(f,song){
+  if(!f||!song)return;
+  if(f.size>1024*1024){toast('Файл текста слишком большой');return;}
+  invalidateLyrics(song);
+  const text=await f.text();
+  if(cur!==song)return;
+  const lines=parseLRC(text);
+  $('findDlg').hidden=true;
+  if(!lines.length){syncOpen(text);return;}
+  song.lyrics=lines;song.lyrOff=0;song.lyrHidden=false;song.lyrBlocked=false;delete song.lyrAuto;delete song.plain;
+  saveSong(song);renderLines();renderSongs();toast('Слова добавлены');
+}
+$('lrcFile').addEventListener('change',async e=>{
+  const f=e.target.files[0],song=cur;e.target.value='';
+  await importLyrics(f,song).catch(()=>toast('Не удалось открыть текст'));
 });
 
 // разметка: песня с начала, пробел на каждой новой строке
@@ -1533,7 +1565,7 @@ function syncOpen(text) {
   if (!cur) return;
   const L = lyricsOf(cur);
   $('syncText').value = typeof text === 'string' ? text : L ? L.map((l) => l.text).filter(Boolean).join('\n') : cur.plain || '';
-  $('syncClear').hidden = !L;
+  $('syncClear').hidden = !(L||cur.plain);
   $('syncDlg').hidden = false;
   $('syncText').focus();
 }
@@ -1550,7 +1582,7 @@ function syncUndo() {
 function syncDone(save) {
   if (save) {
     cur.lyrics = sync.lines.map((text, k) => ({ t: sync.stamps[k], text }));
-    cur.lyrOff = 0;
+    invalidateLyrics(cur);cur.lyrOff = 0;cur.lyrHidden=false;cur.lyrBlocked=false;delete cur.plain;
     delete cur.lyrAuto;
     saveSong(cur);
     renderSongs();
@@ -1573,7 +1605,7 @@ $('syncGo').addEventListener('click', () => {
   play();
 });
 // и текст тоже, иначе авторазметка вернёт слова при следующем запуске песни
-$('syncClear').addEventListener('click', () => { cur.lyrics = null; delete cur.plain; delete cur.lyrAuto; saveSong(cur); $('syncDlg').hidden = true; renderLines(); renderSongs(); });
+$('syncClear').addEventListener('click',()=>{resetLyrics(cur);$('syncDlg').hidden=true;toast('Текст сброшен');});
 $('syncCancel').addEventListener('click', () => { $('syncDlg').hidden = true; });
 $('syncTap').addEventListener('click', () => sync && syncTap());
 $('syncUndo').addEventListener('click', () => sync && syncUndo());
@@ -2355,7 +2387,7 @@ function frame(now) {
   if (waveDirty || !audio.paused || seeking || waveHover || waveAmp > .01 || Math.abs(waveMorph - (settings.waveStyle === 'bars' ? 1 : 0)) > .01) { drawWave(); waveDirty = false; }
   const L = lyricsOf(cur), els = $('lines').children;
   const lt = t - ((cur && cur.lyrOff) || 0); // слова со сдвигом
-  if (editing || !els.length || (!sync && (!L || settings.lyricsOn === false))) return;
+  if (editing || !els.length || (!sync && (!L || !lyricsVisible(cur)))) return;
   const i = sync ? sync.i : lineAt(L, lt);
   if (i !== lineIdx) {
     lineIdx = i;
@@ -2413,7 +2445,11 @@ $('scrim').addEventListener('click', () => libOpen(false));
 $('songs').addEventListener('click', (e) => { if (e.target.closest('.song') && !e.target.closest('.del')) libOpen(false); });
 document.querySelectorAll('[data-win]').forEach((b) => b.addEventListener('click', () => window.lnApp && window.lnApp.win && window.lnApp.win(b.dataset.win)));
 if (!(window.lnApp && window.lnApp.win)) document.querySelector('.winBtns').hidden = true;
-$('lyrBtn').addEventListener('click', () => { settings.lyricsOn = settings.lyricsOn === false; saveSettings(); renderLines(); });
+$('lyrBtn').addEventListener('click',()=>{
+  if(!cur)return;
+  if(!lyricsOf(cur)){findOpen();return;}
+  cur.lyrHidden=!cur.lyrHidden;saveSong(cur);renderLines();
+});
 // кнопка, нажатая мышью, не держит фокус: пробел остаётся паузой
 addEventListener('mouseup', (e) => { const b = e.target.closest && e.target.closest('button,input[type=range]'); if (b) b.blur(); });
 addEventListener('keydown', (e) => {
