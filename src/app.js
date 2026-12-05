@@ -183,8 +183,9 @@ let bridgeEl = null, bridgeOrigin = '', bridgeUp = false, bridgeQ = [], openN = 
 const listWait = new Map();
 function bridge(m) {
   if (bridgeUp) { bridgeEl.contentWindow.postMessage(m, bridgeOrigin); return; }
+  if (!window.lnApp?.bridgeUrl) return;
   bridgeQ.push(m);
-  if (bridgeEl || !window.lnApp || !window.lnApp.bridgeUrl) return;
+  if (bridgeEl) return;
   bridgeEl = document.createElement('iframe');
   bridgeEl.className = 'bridge';
   bridgeEl.allow = 'autoplay; encrypted-media';
@@ -863,7 +864,7 @@ function renderBgDlg() {
   $('ovOn').checked = !!settings.overlay;
   $('ovMove').hidden = !settings.overlay;
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
-  document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile; });
+  document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile || !!window.lnApp.tauriPreview; });
   const own = ownBytes();
   $('expRow').hidden = !own;
   $('expSize').textContent = own ? ` (${fmtBytes(own)}${own > 1e9 ? ' — файл выйдет большим' : ''})` : '';
@@ -1079,6 +1080,7 @@ function upText() {
   $('up').append('Дальше: ', b);
 }
 async function load(song, autoplay) {
+  if (song.kind && !window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   if (sync) syncDone(false);
   // плавный переход: старая песня затихает на своей деке, новая нарастает на другой (песни из интернета — без него)
   const fade = !!(autoplay && actx && settings.xfade && cur && cur !== song && !audio.paused && audio !== net && !song.kind);
@@ -1441,10 +1443,14 @@ async function ytResolve(song) {
 function searchOpen() {
   $('searchDlg').hidden = false;
   $('sIn').focus(); $('sIn').select();
-  $('sNote').textContent = settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
+  $('sNote').textContent = window.lnApp?.tauriPreview ? 'В Rust Preview поиск открывается в браузере.' : settings.ytKey ? 'Поиск по музыкальным видео YouTube.' : 'Без ключа можно искать в YouTube Music и добавлять песни по ссылке.';
 }
 function browseMusic() {
   if (!window.lnApp?.browse) { $('sNote').textContent = 'Открой YouTube Music в браузере и скопируй ссылку на песню.'; return; }
+  if (window.lnApp.tauriPreview) {
+    window.lnApp.browse('music', $('sIn').value.trim()).then(() => { $('sNote').textContent = 'YouTube Music открыт в браузере. Встроенное воспроизведение ещё переносится.'; }).catch(() => { $('sNote').textContent = 'Не удалось открыть браузер.'; });
+    return;
+  }
   window.lnApp.browse('music', $('sIn').value.trim());
   $('sNote').textContent = window.lnApp.mobile ? 'В YouTube Music выбери «Поделиться → Linea» или скопируй ссылку.' : 'На странице песни нажми «В Linea» или скопируй ссылку.';
 }
@@ -1453,7 +1459,7 @@ let searchGeneration = 0;
 async function searchGo() {
   const q = $('sIn').value.trim();
   if (!q) return;
-  if (!settings.ytKey) { browseMusic(); return; }
+  if (window.lnApp?.tauriPreview || !settings.ytKey) { browseMusic(); return; }
   const generation = ++searchGeneration;
   $('sNote').textContent = 'Ищу…';
   $('sRes').textContent = '';
@@ -2229,7 +2235,8 @@ setTimeout(fmFlush, 15000);
   songs.push(...(await DB.all()).sort((a, b) => b.added - a.added));
   renderPls();
   renderSongs();
-  const last = songs.find((s) => s.id === store.get('ln.last', '')) || songs[0];
+  const playable = window.lnApp?.bridgeUrl ? songs : songs.filter((s) => !s.kind);
+  const last = playable.find((s) => s.id === store.get('ln.last', '')) || playable[0];
   if (last) load(last, false); else showSong();
   requestAnimationFrame(frame);
 })();

@@ -5,7 +5,9 @@ The existing Electron/Capacitor release remains the reference implementation. Th
 ## Acceptance checklist
 - [x] Independent Tauri 2 project and Rust entry point.
 - [x] Reuse the redesigned frontend for the experimental local player.
-- [ ] Windows compilation and manual playback verification.
+- [x] Initial Windows compilation succeeded (run 47448209519).
+- [ ] Manual playback verification.
+- [x] Native LRCLIB adapter and external YouTube Music search implemented; new build and runtime verification pending.
 - [ ] Port the official online playback bridge and network adapters.
 - [ ] Port library migration, overlay, media keys, tray, and source separation.
 - [ ] Port Android media service, audio focus, share handling, widget, and signing.
