@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const settings = Object.assign({ volume: 0.8 }, store.get('ln.settings', {}));
+const settings = Object.assign({ volume: 0.8, glass: 'plain', fx: 'off' }, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if (window.lnApp && window.lnApp.mobile && !settings.glass) settings.glass = 'plain'; // жидкое стекло слишком тяжёлое для телефона
 // слабые устройства: насколько упрощена картинка (0–2, см. «кадр»). Телефон сразу полегче; при запуске пробуем
@@ -323,7 +323,16 @@ addEventListener('drop', (e) => {
   if (lib) libImport(lib);
   else addFiles(fs.filter((x) => /^audio\//.test(x.type) || /^video\//.test(x.type) || /\.(mp3|ogg|wav|flac|m4a|opus|aac|mp4|webm|mov|mkv)$/i.test(x.name)));
 });
-$('find').addEventListener('input', () => { query = $('find').value.trim().toLowerCase(); renderSongs(); });
+let searchFilterTimer;
+$('find').addEventListener('input', () => {
+  clearTimeout(searchFilterTimer);
+  searchFilterTimer = setTimeout(() => { query = $('find').value.trim().toLowerCase(); renderSongs(); }, 90);
+});
+$('librarySource').value = settings.librarySource || 'all';
+$('librarySort').value = settings.librarySort || 'added';
+for (const [id, key] of [['librarySource', 'librarySource'], ['librarySort', 'librarySort']]) {
+  $(id).addEventListener('change', () => { settings[key] = $(id).value; saveSettings(); $('songs').scrollTop = 0; renderSongs(); });
+}
 
 // ==================== песни по ссылке: SoundCloud, YouTube и прямые ссылки на файл ====================
 const netId = (it) => (it.kind === 'yt' ? 'yt' + it.vid : 'sc' + hashStr(it.url).toString(36));
@@ -585,15 +594,34 @@ function observeSongImage(img, song) {
   if (!songImageObserver) { songImage(song).then(() => { if (img.isConnected) img.src = song.imgUrl; }); return; }
   songImageTargets.set(img, song); songImageObserver.observe(img);
 }
+let songRows = [], songRowsView = '', songRowsMeta = [], songRowsActive = null;
 function renderSongs() {
-  if (songImageObserver) songImageObserver.disconnect();
   const box = $('songs');
   const keep = box.scrollTop;
-  box.textContent = '';
   const list = listOf(view);
-  const shown = list.filter((s) => !query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query));
+  const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
+  const shown = list.filter((s) => (!query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query)) &&
+    (source === 'all' || (source === 'local' ? !s.kind : !!s.kind)));
+  if (view !== 'feed' && (settings.librarySort === 'name' || settings.librarySort === 'artist')) {
+    const key = settings.librarySort;
+    shown.sort((a,b) => String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { numeric: true, sensitivity: 'base' }));
+  }
+  const meta = shown.map((s) => [s.name, s.artist, s.duration, !!s.feed, !!lyricsOf(s), !!s.lyrAuto].join('\u001f'));
   $('libraryListTitle').textContent = view === 'feed' ? 'Рекомендации' : (plById(view)?.name || 'Все песни');
-  $('libraryCount').textContent = query ? shown.length + ' / ' + list.length : plural(list.length);
+  $('libraryCount').textContent = query || source !== 'all' ? shown.length + ' / ' + list.length : plural(list.length);
+  if (songRowsView === view && shown.length === songRows.length && shown.every((s,i) => s === songRows[i] && meta[i] === songRowsMeta[i])) {
+    if (songRowsActive !== cur) {
+      box.querySelector('.song.on')?.classList.remove('on');
+      const index = shown.indexOf(cur);
+      if (index >= 0) box.children[index]?.classList.add('on');
+      songRowsActive = cur;
+    }
+    return;
+  }
+  songRows = shown; songRowsMeta = meta; songRowsView = view; songRowsActive = cur;
+  if (songImageObserver) songImageObserver.disconnect();
+  box.textContent = '';
+  const frag = document.createDocumentFragment();
   shown.forEach((s, i) => {
     const el = document.createElement('div');
     el.className = 'song' + (s === cur ? ' on' : '');
@@ -637,8 +665,9 @@ function renderSongs() {
     });
     el.addEventListener('click', () => { ctx = view; if (s !== cur) { pushHist(); load(s, true); } else toggle(); });
     el.addEventListener('keydown', (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } });
-    box.appendChild(el);
+    frag.appendChild(el);
   });
+  box.appendChild(frag);
   if (!list.length && view === 'feed') box.innerHTML = '<p class="none">' + (feedBusy ? 'Подбираем музыку…' : 'Пока нет рекомендаций. Включи источники или нажми «Обновить».') + '</p>';
   else if (!list.length && view === 'all') box.innerHTML = '<p class="none">Тут будут твои песни. Добавь файлы или ссылку.</p>';
   else if (!list.length) box.innerHTML = '<p class="none">Плейлист пустой. Перетащи сюда песни из «Все песни» или нажми на песню правой кнопкой.</p>';
@@ -661,6 +690,7 @@ function renderPls() {
   box.textContent = '';
   const discover = view === 'feed';
   $('feedBox').hidden = !discover;
+  $('libraryFilters').hidden = discover;
   for (const id of ['libraryImport', 'libraryPlaylists', 'pls']) $(id).hidden = discover;
   for (const [id, active] of [['libraryHome', !discover], ['libraryDiscover', discover]]) {
     $(id).classList.toggle('on', active);
@@ -697,7 +727,7 @@ let lastLibraryView = 'all';
 function openLibrary(next) {
   if (view !== 'feed') lastLibraryView = view;
   view = next;
-  query = ''; $('find').value = ''; $('songs').scrollTop = 0;
+  clearTimeout(searchFilterTimer); query = ''; $('find').value = ''; $('songs').scrollTop = 0;
   renderPls(); renderSongs();
   if (next === 'feed' && !feed.length && !feedBusy && window.lnApp?.bridgeUrl) {
     feedFill();
@@ -828,7 +858,10 @@ const BG_RANGES = [
   ['bgBright', 'bright', (v) => Math.round(v * 100) + '%'],
   ['bgInt', 'interval', (v) => v + ' с'],
 ];
+let settingsThumbKey = null;
 function renderBgDlg() {
+  if ($('bgDlg').hidden) return;
+  const section = document.querySelector('[data-settings-panel]:not([hidden])')?.dataset.settingsPanel;
   document.querySelectorAll('#bgMode button').forEach((b) => b.classList.toggle('on', b.dataset.m === BG.mode));
   $('bgImagesBox').hidden = BG.mode !== 'images';
   $('bgGradBox').hidden = BG.mode !== 'gradient';
@@ -851,8 +884,8 @@ function renderBgDlg() {
   $('trayOn').checked = settings.tray !== false;
   $('ytKey').value = settings.ytKey || '';
   $('dcId').value = settings.dcId || '';
-  fmRender();
-  updRefresh();
+  if (section === 'services') fmRender();
+  if (section === 'about') updRefresh();
   document.querySelectorAll('#themeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.th === (settings.theme || 'dark')));
   $('sideA').value = settings.sideA || 0.55; $('sideAV').textContent = Math.round((1 - (settings.sideA || 0.55)) * 100) + '%';
   document.querySelectorAll('#txMode button').forEach((b) => b.classList.toggle('on', b.dataset.t === (settings.tx || 'plain')));
@@ -865,17 +898,25 @@ function renderBgDlg() {
   $('ovMove').hidden = !settings.overlay;
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
   document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile || !!window.lnApp.tauriPreview; });
-  const own = ownBytes();
-  $('expRow').hidden = !own;
-  $('expSize').textContent = own ? ` (${fmtBytes(own)}${own > 1e9 ? ' — файл выйдет большим' : ''})` : '';
+  if (section === 'data') {
+    const own = ownBytes();
+    $('expRow').hidden = !own;
+    $('expSize').textContent = own ? ` (${fmtBytes(own)}${own > 1e9 ? ' — файл выйдет большим' : ''})` : '';
+  }
   $('bgSong').textContent = cur && cur.bg ? 'Убрать картинку этой песни' : 'Своя картинка для этой песни';
   $('bgSong').disabled = !cur;
+  if (section !== 'appearance' || BG.mode !== 'images') return;
+  const thumbKey = bgImgs.map((im) => im.id + ':' + im.url).join('|');
+  if (thumbKey === settingsThumbKey) return;
+  settingsThumbKey = thumbKey;
   const box = $('bgThumbs');
   box.textContent = '';
   bgImgs.forEach((im) => {
     const t = document.createElement('div');
     t.className = 'thumb';
-    t.style.backgroundImage = `url("${im.url}")`;
+    const preview = document.createElement('img');
+    preview.alt = ''; preview.loading = 'lazy'; preview.decoding = 'async'; preview.src = im.url;
+    t.appendChild(preview);
     const x = document.createElement('button');
     x.textContent = '×'; x.title = 'Убрать';
     x.addEventListener('click', async () => { await DB.bgs.del(im.id); URL.revokeObjectURL(im.url); bgImgs = bgImgs.filter((y) => y !== im); bgShown = null; renderBgDlg(); applyBg(); });
@@ -899,15 +940,19 @@ function openSettingsTab(name) {
   }
   for (const panel of settingsPanels) panel.hidden = panel.dataset.settingsPanel !== name;
   document.querySelector('.settingsBody').scrollTop = 0;
+  renderBgDlg();
 }
 for (const tab of settingsTabs) tab.addEventListener('click', () => openSettingsTab(tab.dataset.settingsTab));
-$('bgBtn').addEventListener('click', () => { renderBgDlg(); $('bgDlg').hidden = false; });
+$('bgBtn').addEventListener('click', () => { $('bgDlg').hidden = false; $('bgV').pause(); renderBgDlg(); });
+new MutationObserver(() => {
+  if ($('bgDlg').hidden) { waveDirty = true; vSync(true); }
+}).observe($('bgDlg'), { attributes: true, attributeFilter: ['hidden'] });
 $('bgClose').addEventListener('click', () => { $('bgDlg').hidden = true; });
 $('bgDlg').addEventListener('click', (e) => { if (e.target === $('bgDlg')) $('bgDlg').hidden = true; });
 document.querySelectorAll('#bgMode button').forEach((b) => b.addEventListener('click', () => { BG.mode = b.dataset.m; bgShown = null; saveBg(); applyBg(); renderBgDlg(); }));
 for (const [id, key, fmt] of BG_RANGES) {
-  $(id).addEventListener('input', () => { BG[key] = Number($(id).value); $(id + 'V').textContent = fmt(BG[key]); saveBg(); if (key !== 'interval') applyBg(); });
-  if (key === 'interval') $(id).addEventListener('change', applyBg);
+  $(id).addEventListener('input', () => { BG[key] = Number($(id).value); $(id + 'V').textContent = fmt(BG[key]); });
+  $(id).addEventListener('change', () => { saveBg(); applyBg(); });
 }
 ['g1', 'g2', 'g3'].forEach((id) => $(id).addEventListener('input', () => { BG.colors = ['g1', 'g2', 'g3'].map((g) => $(g).value); saveBg(); applyBg(); $('gAuto').classList.remove('on'); }));
 $('gAuto').addEventListener('click', () => { BG.colors = null; saveBg(); applyBg(); renderBgDlg(); });
@@ -994,13 +1039,14 @@ function lgApply(el) {
 }
 const liquid = () => settings.glass !== 'plain' && lite < 1;
 const lgRO = new ResizeObserver((es) => { if (!liquid()) return; es.forEach((e) => lgApply(e.target)); });
-const LG_SEL = '.step, .card, .menu';
+const LG_SEL = '.step, .menu'; // Never generate screen-sized displacement maps for modal dialogs.
 function lgWatch(el) { el.classList.add('lg'); lgRO.observe(el); if (liquid()) lgApply(el); }
 function lgRefresh() {
   const on = liquid();
   document.body.classList.toggle('liquid', on);
+  if (!on) { lgDefs.replaceChildren(); lgEls.clear(); }
   document.querySelectorAll(LG_SEL).forEach((el) => {
-    if (on) { lgEls.delete(el); lgWatch(el); } else { el.style.backdropFilter = ''; }
+    if (on) { lgWatch(el); } else { lgRO.unobserve(el); el.style.backdropFilter = ''; el.classList.remove('lg'); }
   });
 }
 lgRefresh();
@@ -1586,7 +1632,7 @@ function drawCatRabbit(x, cx, gy, t, run) {
   x.restore();
 }
 function drawWave() {
-  const cv = $('waveCv'), w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
+  const cv = $('waveCv'), w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
   if (!w) return;
   const now = performance.now(), dt = Math.min(0.05, (now - waveLast) / 1000);
   waveLast = now;
@@ -1596,7 +1642,7 @@ function drawWave() {
   waveMorph += (target - waveMorph) * Math.min(1, dt * 10);
   waveAmp += ((playing ? 1 : 0) - waveAmp) * Math.min(1, dt * 4); // на паузе волна плавно выпрямляется
   wavePhase += dt * 6 * waveAmp;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const x = cv.getContext('2d'), wave = cur && cur.wave, step = 5, n = Math.floor(w / step), m = waveMorph * waveMorph * (3 - 2 * waveMorph);
   const a1 = getComputedStyle(document.documentElement).getPropertyValue('--a1').trim() || '#fff';
   const line = 4, mid = h / 2 + 8, rest = `rgba(${fgRGB()},.22)`;
@@ -1625,8 +1671,8 @@ function drawWave() {
   }
   if (cur) drawCatRabbit(x, Math.max(10, Math.min(w - 16, px)), ground, now / 1000, playing);
 }
-$('seek').parentElement.addEventListener('pointerenter', () => { waveHover = true; });
-$('seek').parentElement.addEventListener('pointerleave', () => { waveHover = false; });
+$('seek').parentElement.addEventListener('pointerenter', () => { waveHover = true; waveDirty = true; });
+$('seek').parentElement.addEventListener('pointerleave', () => { waveHover = false; waveDirty = true; });
 addEventListener('resize', () => { waveDirty = true; });
 
 // скорость: обычная, sped up, slowed
@@ -1807,8 +1853,12 @@ function fxFrame(now) {
   const mode = settings.fx || 'snow';
   const dt = Math.min(0.05, (now - fxLast) / 1000);
   fxLast = now;
+  if (mode === 'off' || !fxParts.length) {
+    if (!fxFrame.cleared) { fxG.clearRect(0, 0, fxW, fxH); fxFrame.cleared = true; }
+    return;
+  }
+  fxFrame.cleared = false;
   fxG.clearRect(0, 0, fxW, fxH);
-  if (mode === 'off' || !fxParts.length) return;
   const boost = 1 + kick * 1.8; // на ударах баса частицы чуть ускоряются и ярче
   const col = mode === 'dust' ? getComputedStyle(document.documentElement).getPropertyValue('--a1').trim() || '#fff' : themeNow() === 'light' ? `rgb(${fgRGB()})` : '#fff';
   fxG.fillStyle = col;
@@ -1861,6 +1911,7 @@ function bgVideo() {
 function vSync(force) {
   const v = $('bgV');
   if (!v.classList.contains('show')) return;
+  if (document.hidden || !$('bgDlg').hidden) { v.pause(); return; }
   v.playbackRate = audio.playbackRate;
   if (force || Math.abs(v.currentTime - audio.currentTime) > 0.3) { try { v.currentTime = audio.currentTime; } catch { /* ещё не загрузилось */ } }
   if (audio.paused) v.pause(); else v.play().catch(() => {});
@@ -1942,7 +1993,7 @@ $('aboutBug').addEventListener('click', () => window.open(`${GH}/issues/new?body
 // видео-фон заменяет обложка. Меряем, только когда Linea в фокусе (игра рядом не в счёт), и не в первые секунды запуска.
 // Музыку это не трогает: звук играет отдельно от картинки
 const fpsW = { t: 0, n: 0, s: 0, bad: 0 };
-let frameLast = 0, kickS = '';
+let frameLast = 0, visualLast = 0, kickS = '', lastSeekValue = -1, lastSeekPos = '';
 function liteSet(v) {
   lite = v; store.set('ln.lite', v); document.body.dataset.lite = v;
   lgRefresh(); fxResize(); applyBg();
@@ -1952,13 +2003,18 @@ function frame(now) {
   now = now || performance.now();
   const dt = now - frameLast;
   frameLast = now;
+  if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; return; }
   if (lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
+  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 ? 33 : 1000 / 60);
+  if (now - visualLast < interval - 1) return;
+  visualLast = now;
   fxFrame(now);
   const t = audio.currentTime * 1000;
   if (!seeking && cur) {
     const v = audio.duration ? audio.currentTime / audio.duration : 0;
-    $('seek').value = Math.round(v * 1000);
-    $('seek').style.setProperty('--pos', (v * 100).toFixed(2) + '%');
+    const value = Math.round(v * 1000), pos = (v * 100).toFixed(2) + '%';
+    if (value !== lastSeekValue) { $('seek').value = value; lastSeekValue = value; }
+    if (pos !== lastSeekPos) { $('seek').style.setProperty('--pos', pos); lastSeekPos = pos; }
     const c = fmtDur(t);
     if (c !== lastCur) $('cur').textContent = lastCur = c;
   }
@@ -1973,7 +2029,7 @@ function frame(now) {
   const k = kick.toFixed(3);
   if (k !== kickS) { kickS = k; $('backdrop').style.setProperty('--kick', k); document.querySelector('.cover').style.setProperty('--kick', k); }
 
-  drawWave();
+  if (waveDirty || !audio.paused || seeking || waveHover || waveAmp > .01 || waveMorph > .01) { drawWave(); waveDirty = false; }
   const L = lyricsOf(cur), els = $('lines').children;
   const lt = t - ((cur && cur.lyrOff) || 0); // слова со сдвигом
   if (editing || !els.length || (!sync && !L)) return;
@@ -2007,12 +2063,12 @@ $('prev').addEventListener('click', () => step(-1));
 $('next').addEventListener('click', () => step(1));
 $('vol').addEventListener('input', () => setVolume(Number($('vol').value)));
 $('seek').addEventListener('input', () => {
-  seeking = true;
+  seeking = true; waveDirty = true;
   const v = $('seek').value / 1000;
   $('seek').style.setProperty('--pos', v * 100 + '%');
   if (audio.duration) $('cur').textContent = fmtDur(v * audio.duration * 1000);
 });
-$('seek').addEventListener('change', () => { if (audio.duration) audio.currentTime = $('seek').value / 1000 * audio.duration; seeking = false; });
+$('seek').addEventListener('change', () => { if (audio.duration) audio.currentTime = $('seek').value / 1000 * audio.duration; seeking = false; waveDirty = true; lastSeekValue = -1; lastSeekPos = ''; });
 // список песен выезжает слева поверх плеера
 const libOpen = (on) => document.body.classList.toggle('lib', on);
 const wide = () => matchMedia('(min-width:1200px)').matches;

@@ -15,3 +15,6 @@ The existing Electron/Capacitor release remains the reference implementation. Th
 - [ ] Verify playback, library preservation, offline operation, and update isolation before publishing.
 
 The current online player uses the official YouTube player and YouTube Data API where available. Metrolist is a design reference, not a bundled dependency.
+
+## Shared performance pass
+Settings no longer use full-window liquid glass. Background visual rendering pauses while settings are open, inactive playback redraws less frequently, visible rows defer layout and image decoding, and library filters preserve access to local files. Runtime FPS and memory still require measurement on the target device.

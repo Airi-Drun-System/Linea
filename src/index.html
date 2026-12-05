@@ -431,7 +431,16 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
 .settingsTab{padding:12px 14px;text-align:left;border-radius:10px;font-size:13px;font-weight:700;color:var(--dim)}
 .settingsTab:hover{background:var(--glass)}
 .settingsTab.on{color:var(--a1);background:color-mix(in srgb,var(--a1) 12%,transparent);box-shadow:inset 3px 0 var(--a1)}
-.settingsBody{min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px 26px 30px}
+.settingsBody{min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px 26px 30px;contain:layout paint}
+#bgDlg{background:rgb(var(--shade-rgb));backdrop-filter:none!important;animation:none}
+#bgDlg .settingsShell{backdrop-filter:none!important;animation:fade .12s both}
+body:has(#bgDlg:not([hidden])) :is(.backdrop,.app,.side){visibility:hidden}
+body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important}
+.libraryFilters{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+.libraryFilters select{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:rgb(var(--bg-rgb));color:inherit;padding:6px 5px;font:11px var(--ui)}
+.song{content-visibility:auto;contain-intrinsic-size:auto 70px}
+.thumb>img{width:100%;height:100%;object-fit:cover;display:block}
+@media(prefers-reduced-motion:reduce){.backdrop.grad-on.anim .grad{animation:none}.settingsShell{animation:none!important}}
 .settingsPanel{display:grid;gap:16px}
 .settingsTitle{display:grid;gap:4px;padding:2px 0 8px}
 .settingsTitle h3{font:25px var(--display)}
@@ -469,6 +478,7 @@ html.mobile button,html.mobile .song,html.mobile .pl{-webkit-tap-highlight-color
   </div>
   <div class="libraryListHead"><b id="libraryListTitle">Все песни</b><span id="libraryCount"></span></div>
   <input class="find" id="find" placeholder="Поиск по песням" spellcheck="false" aria-label="Поиск по песням">
+  <div class="libraryFilters" id="libraryFilters"><select id="librarySource" aria-label="Источник песен"><option value="all">Все источники</option><option value="local">С устройства</option><option value="online">Из интернета</option></select><select id="librarySort" aria-label="Порядок списка"><option value="added">Как добавлены</option><option value="name">По названию</option><option value="artist">По исполнителю</option></select></div>
   <div class="songs" id="songs"></div>
 </aside>
 <div class="scrim" id="scrim"></div>
