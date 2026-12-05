@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-// окну плеера доступно только это: поиск слов, минус, оверлей, клавиши и статус в Discord
+// окну плеера доступно только это: поиск слов, оверлей, клавиши и статус в Discord
 contextBridge.exposeInMainWorld('lnApp', {
   findLyrics: (q) => ipcRenderer.invoke('lyrics:find', q),
   log: (m) => ipcRenderer.send('log', m),
@@ -16,10 +16,6 @@ contextBridge.exposeInMainWorld('lnApp', {
   overlay: (q) => ipcRenderer.invoke('overlay:set', q),
   overlayState: (st) => ipcRenderer.send('overlay:state', st),
   discord: (id, act) => ipcRenderer.send('discord:set', id, act),
-  separate: (q) => ipcRenderer.invoke('sep:run', q),
-  sepCancel: () => ipcRenderer.invoke('sep:cancel'),
-  sepReady: () => ipcRenderer.invoke('sep:ready'),
-  onSep: (fn) => ipcRenderer.on('sep:progress', (_e, d) => fn(d)),
   bridgeUrl: () => ipcRenderer.invoke('net:port').then((p) => `http://127.0.0.1:${p}/player.html`),
   oembed: (kind, url) => ipcRenderer.invoke('net:oembed', kind, url),
   netImg: (url) => ipcRenderer.invoke('net:img', url),

@@ -30,11 +30,7 @@
       "preload-overlay.js",
       "preload-browse.js",
       "src/**",
-      "sep/**",
-      "package.json",
-      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
+      "package.json"
     ],
     "win": {
       "target": [
@@ -67,11 +63,6 @@
     "portable": {
       "artifactName": "Linea-${version}-portable.exe"
     },
-    "asarUnpack": [
-      "sep/**",
-      "node_modules/onnxruntime-node/**",
-      "node_modules/onnxruntime-common/**"
-    ],
     "npmRebuild": false,
     "publish": [
       {
@@ -83,7 +74,6 @@
     ]
   },
   "dependencies": {
-    "electron-updater": "6.3.9",
-    "onnxruntime-node": "1.22.0"
+    "electron-updater": "6.3.9"
   }
 }

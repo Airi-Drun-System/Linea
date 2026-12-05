@@ -10,7 +10,7 @@ const settings = Object.assign({ volume: 0.8, glass: 'plain', fx: 'off' }, store
 const saveSettings = () => store.set('ln.settings', settings);
 if (window.lnApp && window.lnApp.mobile && !settings.glass) settings.glass = 'plain'; // жидкое стекло слишком тяжёлое для телефона
 // слабые устройства: насколько упрощена картинка (0–2, см. «кадр»). Телефон сразу полегче; при запуске пробуем
-// на ступень богаче прошлого раза — случайные тормоза (игра, тяжёлый «Минус») не остаются навсегда
+// на ступень богаче прошлого раза — случайные тормоза (игра или другая нагрузка) не остаются навсегда
 const LITE_MIN = window.lnApp && window.lnApp.mobile ? 1 : 0;
 let lite = Math.max(LITE_MIN, store.get('ln.lite', 0) - 1);
 document.body.dataset.lite = lite;
@@ -257,8 +257,7 @@ function setSrc(el, blob) {
   deckUrl.set(el, u);
   el.src = u;
 }
-// минус (без голоса), если он уже сделан и включён
-const srcOf = (s) => (settings.karaoke && s.inst ? s.inst : s.blob);
+// Всегда воспроизводим исходный аудиофайл.
 
 const saveSong = (song) => { if (song.feed) return; const { img, imgUrl, imgPromise, bgUrl, vox, ...rec } = song; DB.put(rec); };
 const lyricsOf = (s) => (s && s.lyrics && s.lyrics.length ? s.lyrics : null);
@@ -1194,7 +1193,7 @@ async function load(song, autoplay) {
     }
     net.open(song, autoplay);
   } else {
-    setSrc(audio, srcOf(song));
+    setSrc(audio, song.blob);
     deckSong.set(audio, song); soundFx(0); // дека пока молчит — новую громкость ставим сразу
     audio.defaultPlaybackRate = audio.playbackRate = SPEEDS[settings.speed || 0][0];
     audio.preservesPitch = false; // sped up и slowed как в тиктоке: вместе с темпом меняется и тон
@@ -1500,8 +1499,6 @@ $('syncUndo').addEventListener('click', () => sync && syncUndo());
 $('syncStop').addEventListener('click', () => sync && syncDone(false));
 
 
-let cancelJob = null;
-$('loadCancel').addEventListener('click', () => cancelJob && cancelJob());
 
 
 // ==================== поиск: YouTube прямо в Linea ====================
@@ -1733,10 +1730,7 @@ function showModes() {
   $('spd').textContent = sp[1];
   $('spd').classList.toggle('on', sp[0] !== 1);
   $('shuf').ariaPressed = String(!!settings.shuffle);
-  $('kar').ariaPressed = String(!!(settings.karaoke && cur && cur.inst));
-  $('kar').hidden = !(window.lnApp && window.lnApp.separate) || !!(cur && cur.kind);
-  $('spd').hidden = !!(cur && cur.kind); // скорость и минус — только для своих файлов
-  $('kar').title = cur && cur.inst ? 'Минус: песня без голоса' : 'Убрать голос из песни (нейросеть)';
+  $('spd').hidden = !!(cur && cur.kind); // скорость — только для своих файлов
   $('rep').ariaPressed = String(!!settings.repeat);
 }
 $('spd').addEventListener('click', () => {
@@ -1816,72 +1810,6 @@ setInterval(() => {
   const key = JSON.stringify(st);
   if (key !== ovLast) { ovLast = key; window.lnApp.overlayState(st); }
 }, 80);
-
-// ==================== минус: нейросеть отделяет голос ====================
-function wav16(chans, sr) {
-  const n = chans[0].length, ch = chans.length, v = new DataView(new ArrayBuffer(44 + n * ch * 2));
-  const str = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
-  str(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
-  v.setUint16(22, ch, true); v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
-  str(36, 'data'); v.setUint32(40, n * ch * 2, true);
-  let o = 44;
-  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { v.setInt16(o, Math.max(-1, Math.min(1, chans[c][i])) * 32767, true); o += 2; }
-  return new Blob([v.buffer], { type: 'audio/wav' });
-}
-const SEP_STAGE = {
-  model: ['Скачиваю нейросеть', 'Один раз, около 170 МБ.'],
-  run: ['Убираю голос', 'Нейросеть разбирает песню на голос и музыку.'],
-  cpu: ['Убираю голос', 'Видеокарта не подошла, считаю на процессоре. Будет медленнее.'],
-};
-if (window.lnApp && window.lnApp.onSep) window.lnApp.onSep(({ stage, p }) => { const [a, b] = SEP_STAGE[stage] || SEP_STAGE.run; showLoading(a, b, p); });
-async function sepOpen() {
-  if (!cur || !window.lnApp || !window.lnApp.separate) return;
-  $('sepFirst').hidden = await window.lnApp.sepReady().catch(() => false);
-  $('sepDlg').hidden = false;
-}
-async function sepRun() {
-  const song = cur;
-  $('sepDlg').hidden = true;
-  showLoading('Готовлю звук', song.name, 0);
-  $('loadActs').hidden = false;
-  cancelJob = () => window.lnApp.sepCancel();
-  try {
-    const buf = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await song.blob.arrayBuffer());
-    const left = buf.getChannelData(0), right = buf.numberOfChannels > 1 ? buf.getChannelData(1) : left;
-    const out = await window.lnApp.separate({ left, right });
-    if (!out) return; // отменили
-    showLoading('Сохраняю', 'Минус готов.', 1);
-    song.inst = wav16([out.iL, out.iR], 44100);
-    saveSong(song);
-    settings.karaoke = true; saveSettings();
-    if (song === cur) reloadSrc();
-    renderSongs();
-    toast('Готово: играет без голоса. Кнопка «Минус» возвращает голос');
-  } catch (e) {
-    if (window.lnApp.log) window.lnApp.log(String((e && e.stack) || e));
-    toast(String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
-  } finally {
-    $('loading').hidden = true;
-    $('loadActs').hidden = true;
-    cancelJob = null;
-  }
-}
-// переключить оригинал/минус на ходу, с того же места
-function reloadSrc() {
-  const t = audio.currentTime, was = !audio.paused;
-  setSrc(audio, srcOf(cur));
-  audio.addEventListener('loadedmetadata', () => { audio.currentTime = t; if (was) play(); }, { once: true });
-  showModes();
-}
-$('kar').addEventListener('click', () => {
-  if (!cur) return;
-  if (!cur.inst) { sepOpen(); return; }
-  settings.karaoke = !settings.karaoke;
-  saveSettings();
-  reloadSrc();
-});
-$('sepGo').addEventListener('click', sepRun);
-$('sepCancel').addEventListener('click', () => { $('sepDlg').hidden = true; });
 
 // ==================== частицы на фоне: снег или пылинки ====================
 const fxCv = $('fx'), fxG = fxCv.getContext('2d');
@@ -2140,7 +2068,6 @@ addEventListener('keydown', (e) => {
   if (!$('menu').hidden && e.code === 'Escape') { hideMenu(); return; }
   if (document.body.classList.contains('lib') && e.code === 'Escape') { libOpen(false); return; }
   if (!$('nameDlg').hidden) return;
-  if (!$('sepDlg').hidden) { if (e.code === 'Escape') $('sepDlg').hidden = true; return; }
   if (!$('bgDlg').hidden) { if (e.code === 'Escape') $('bgDlg').hidden = true; return; }
   if (!$('queueDlg').hidden) { if (e.code === 'Escape') $('queueDlg').hidden = true; return; }
   if (!$('findDlg').hidden) { if (e.code === 'Escape') $('findDlg').hidden = true; return; }

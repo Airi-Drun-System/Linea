@@ -73,25 +73,6 @@ const { lrclibFind } = require('./src/lib.js');
 ipcMain.handle('lyrics:find', (_e, q) => lrclibFind(getJson, q));
 
 
-// ==================== скачивание больших файлов (модель для минуса) ====================
-async function download(url, dest, onProgress, signal) {
-  const r = await net.fetch(url, { headers: UA, signal });
-  if (!r.ok) throw new Error(`Сервер ответил ${r.status}. Проверь интернет или включи VPN.`);
-  const total = Number(r.headers.get('content-length')) || 0;
-  const part = dest + '.part';
-  const out = fs.createWriteStream(part);
-  let got = 0, last = 0;
-  try {
-    for await (const chunk of r.body) {
-      got += chunk.length;
-      if (!out.write(chunk)) await new Promise((res) => out.once('drain', res));
-      if (total && Date.now() - last > 200) { last = Date.now(); onProgress(got / total); }
-    }
-    await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
-  } catch (e) { out.destroy(); fs.rmSync(part, { force: true }); throw e; }
-  if (total && got !== total) { fs.rmSync(part, { force: true }); throw new Error('Файл скачался не целиком, попробуй ещё раз.'); }
-  fs.renameSync(part, dest);
-}
 ipcMain.on('log', (_e, m) => logLine('окно:', String(m).slice(0, 2000)));
 
 // ==================== стрелки везде, как в Soundpad ====================
@@ -163,49 +144,6 @@ ipcMain.handle('overlay:set', (_e, q) => {
   overlay.webContents.send('overlay:move', move);
 });
 ipcMain.on('overlay:state', (_e, st) => { if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:state', st); });
-
-// ==================== отделение голоса (модель HTDemucs, качается один раз) ====================
-const { Worker } = require('worker_threads');
-const SEP_URL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
-const SEP_FILE = () => path.join(app.getPath('userData'), 'demucs', 'htdemucs_embedded.onnx');
-let sepJob = null;
-ipcMain.handle('sep:run', async (e, q) => {
-  if (sepJob) throw new Error('Уже отделяю голос у другой песни.');
-  const { left, right } = q || {};
-  if (!(left instanceof Float32Array) || !(right instanceof Float32Array) || left.length !== right.length || left.length > 44100 * 60 * 20) throw new Error('Не тот звук.');
-  const send = (stage, p) => { if (!e.sender.isDestroyed()) e.sender.send('sep:progress', { stage, p }); };
-  sepJob = { worker: null, ctrl: new AbortController() };
-  try {
-    const f = SEP_FILE();
-    if (!fs.existsSync(f)) {
-      fs.mkdirSync(path.dirname(f), { recursive: true });
-      await download(SEP_URL, f, (p) => send('model', p), sepJob.ctrl.signal);
-    }
-    send('run', 0);
-    // поток лежит рядом с распакованным onnxruntime, а не внутри app.asar
-    const script = path.join(__dirname, 'sep', 'worker.js').replace('app.asar', 'app.asar.unpacked');
-    return await new Promise((res, rej) => {
-      const w = new Worker(script, { workerData: { model: f, left, right } });
-      sepJob.worker = w;
-      w.on('message', (m) => {
-        if (m.p != null) send('run', m.p);
-        else if (m.gpu != null) { logLine('минус: видеокарта', m.gpu); if (m.gpu === false && process.platform === 'win32') send('cpu', 0); }
-        else if (m.done) res(m.out);
-        else if (m.err) rej(new Error('Не получилось отделить голос: ' + m.err));
-      });
-      w.on('error', rej);
-      w.on('exit', () => res(null)); // если ответ уже пришёл, это ничего не меняет; иначе — отменили
-    });
-  } catch (err) {
-    logLine('минус: ошибка', String((err && err.stack) || err));
-    if (sepJob && sepJob.ctrl.signal.aborted) return null;
-    throw err;
-  } finally {
-    sepJob = null;
-  }
-});
-ipcMain.handle('sep:cancel', () => { if (!sepJob) return; sepJob.ctrl.abort(); if (sepJob.worker) sepJob.worker.terminate(); });
-ipcMain.handle('sep:ready', () => fs.existsSync(SEP_FILE()));
 
 // только одна Linea за раз: две копии делят одну базу песен, и вторая её не видит —
 // поэтому при втором запуске просто показываем уже открытое окно

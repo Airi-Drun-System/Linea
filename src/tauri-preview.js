@@ -27,6 +27,6 @@
   });
   const notice = document.createElement('p');
   notice.className = 'small';
-  notice.textContent = 'Rust Preview: локальная музыка и экспериментальное онлайн-воспроизведение. Оверлей и «Минус» ещё не перенесены.';
+  notice.textContent = 'Rust Preview: локальная музыка и экспериментальное онлайн-воспроизведение. Оверлей ещё не перенесён.';
   document.querySelector('.settingsTitle')?.append(notice);
 })();

@@ -9,7 +9,6 @@ struct PreviewInfo {
     runtime: &'static str,
     version: &'static str,
     online_bridge: bool,
-    separator: bool,
     native_overlay: bool,
 }
 
@@ -19,7 +18,6 @@ fn preview_info() -> PreviewInfo {
         runtime: "Tauri 2 / Rust",
         version: env!("CARGO_PKG_VERSION"),
         online_bridge: true,
-        separator: false,
         native_overlay: false,
     }
 }
