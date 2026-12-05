@@ -40,7 +40,7 @@
         }
       },
       open: data => L.nativeOpen(data),
-      control: (act,value=0) => L.nativeControl({act,value}),
+      control: (token,act,value=0) => L.nativeControl({token,act,value}),
       discard: token => L.nativeDiscard({token}).catch(()=>{}),
     },
     catalogJson: async url=>{

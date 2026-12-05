@@ -37,7 +37,8 @@ public class LineaWidget extends AppWidgetProvider {
         String act = i.getAction();
         if (!ACTS.contains(act)) { super.onReceive(c, i); return; }
         // Linea выгрузили, а виджет остался со старой песней: честно показываем «ничего не играет», следующее нажатие откроет Linea
-        if (!LineaPlugin.cmd(act)) show(c, null, null, false, null);
+        if (PlayService.instance != null) PlayService.instance.dispatch(act);
+        else if (!LineaPlugin.cmd(act)) show(c, null, null, false, null);
     }
 
     private static void draw(Context c, AppWidgetManager m) {

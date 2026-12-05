@@ -226,21 +226,21 @@ class NativeDeck extends EventTarget {
       this.t=m.pos/1000; if(m.dur>0)this.d=m.dur/1000;
       this.paused=!m.playing;
       this.fire(m.event);
-      if(m.event==='error'){this.opened=false;this.token='';}
+      if(m.event==='error'){this.opened=false;this.token='';this.paused=true;this.fire('pause');}
     });
   }
   fire(e){this.dispatchEvent(new Event(e));}
   get currentTime(){return this.t;}
-  set currentTime(v){this.t=Math.max(0,Number(v)||0); if(this.opened)this.api.control('seek',Math.round(this.t*1000)).catch(()=>{});else this.fire('seeked');}
+  set currentTime(v){this.t=Math.max(0,Number(v)||0); if(this.opened)this.api.control(this.token,'seek',Math.round(this.t*1000)).catch(()=>{});else this.fire('seeked');}
   get duration(){return this.d;}
   get volume(){return this.v;}
-  set volume(v){this.v=v;if(this.opened)this.api.control('volume',v).catch(()=>{});}
+  set volume(v){this.v=v;if(this.opened)this.api.control(this.token,'volume',v).catch(()=>{});}
   get playbackRate(){return this.rate;}
-  set playbackRate(v){this.rate=v;if(this.opened)this.api.control('rate',v).catch(()=>{});}
+  set playbackRate(v){this.rate=v;if(this.opened)this.api.control(this.token,'rate',v).catch(()=>{});}
   open(song){this.removeAttribute();this.song=song;this.d=(song.duration||0)/1000;}
   async play(){
     if(!this.song||this.pending)return;
-    if(this.opened){this.api.control('play').catch(()=>{});return;}
+    if(this.opened){this.api.control(this.token,'play').catch(()=>{});return;}
     const g=++this.generation,token='a'+Date.now().toString(36)+Math.random().toString(36).slice(2);
     this.token=token;this.pending=true;this.paused=false;
     try{
@@ -251,8 +251,8 @@ class NativeDeck extends EventTarget {
     }catch(e){await this.api.discard(token);if(g===this.generation){this.opened=false;this.token='';this.paused=true;this.fire('error');this.fire('pause');}}
     finally{if(g===this.generation)this.pending=false;}
   }
-  pause(){if(this.pending&&!this.opened){this.generation++;this.pending=false;this.token='';this.paused=true;this.fire('pause');}else if(this.opened)this.api.control('pause').catch(()=>{});}
-  removeAttribute(){this.generation++;this.pending=false;if(this.opened)this.api.control('stop').catch(()=>{});this.opened=false;this.token='';this.song=null;this.paused=true;this.t=0;this.d=0;}
+  pause(){if(this.pending&&!this.opened){this.generation++;this.pending=false;this.token='';this.paused=true;this.fire('pause');}else if(this.opened)this.api.control(this.token,'pause').catch(()=>{});}
+  removeAttribute(){this.generation++;this.pending=false;if(this.opened)this.api.control(this.token,'stop').catch(()=>{});this.opened=false;this.token='';this.song=null;this.paused=true;this.t=0;this.d=0;}
 }
 const native = window.lnApp?.nativeAudio ? new NativeDeck(window.lnApp.nativeAudio) : null;
 const net = new NetDeck();
@@ -428,7 +428,8 @@ async function addUrl(text) {
   try {
     if (p.short) p = parseNetUrl(await window.lnApp.netFinal(p.url)) || p;
     if (p.kind === 'file') {
-      showLoading('Скачиваю песню', p.url, 0);
+      if(songs.some(s=>s.sourceUrl===p.url)){toast('Эта песня уже сохранена офлайн');return;}
+      showLoading('Сохраняю для офлайна', p.url, 0);
       const f = await window.lnApp.netFile(p.url);
       $('loading').hidden = true;
       await addFiles([new File([f.buf], f.name, { type: f.type })], p.url);
@@ -816,7 +817,9 @@ const savePls = () => store.set('ln.playlists', playlists);
 const plById = (id) => playlists.find((p) => p.id === id);
 const listOf = (v) => { if (v === 'feed') return feed; if (v === 'search') return found; if(v==='radio')return radioSongs; const p = plById(v); return p ? p.ids.map((id) => songs.find((s) => s.id === id)).filter(Boolean) : songs; };
 const playableSongs = (list) => window.lnApp?.bridgeUrl ? list : list.filter((s) => !s.kind);
-const queue = () => playableSongs(listOf(ctx));
+const offlineOnly = () => navigator.onLine === false || (!['feed','search','radio'].includes(ctx) && ['offline','downloaded'].includes(settings.librarySource));
+const queueFilter = list => playableSongs(list).filter(s=>!offlineOnly() || (!!s.blob && !s.kind && (navigator.onLine===false || settings.librarySource!=='downloaded' || !!s.sourceUrl)));
+const queue = () => queueFilter(listOf(ctx));
 const manualQueue = [];
 function enqueue(song, next) {
   if (!playableSongs([song]).length) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
@@ -1176,7 +1179,7 @@ function soundFx(tc = 0.1) {
 }
 const PATH = { play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z' };
 function play(fadeIn) {
-  if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
+  if (!cur) { const first = manualQueue.shift() || queueFilter(songs)[0]; if (first) load(first, true); return; }
   if(cur.kind==='yt'&&!cur.vid){if(!settings.ytKey){toast('Для этой записи нужен ключ YouTube API');return;}load(cur,true);return;}
   if (native && audio === native) { native.play(); return; }
   // анализатор баса для обложки и громкость каждой деки: подключаем один раз, после первого нажатия
@@ -1316,13 +1319,13 @@ let slideDir = 0;
 function pushHist() { if (cur) { hist.push(cur); if (hist.length > 100) hist.shift(); } }
 function step(d) {
   const activeQueue = queue();
-  const q = activeQueue.length ? activeQueue : playableSongs(songs);
+  const q = activeQueue.length ? activeQueue : queueFilter(songs);
   if (sync) return;
   if (d > 0 && manualQueue.length) {
-    const next = manualQueue.shift();
-    pushHist(); slideDir = d; load(next, true); return;
+    const index = manualQueue.findIndex(s=>queueFilter([s]).length);
+    if(index>=0){const next=manualQueue.splice(index,1)[0];pushHist();slideDir=d;load(next,true);return;}
   }
-  if(ctx==='radio'){
+  if(ctx==='radio'&&!offlineOnly()){
     if(d<0&&audio.currentTime>3){audio.currentTime=0;return;}
     const index=radioIndex+d;
     if(index>=radioSongs.length){audio.pause();toast('Подборка закончилась. Выбери новое радио.');return;}
@@ -1332,7 +1335,7 @@ function step(d) {
   if (!q.length) return;
   if (d < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; } // как в любом плеере: сначала в начало песни
   let nx = null;
-  if (d < 0) while (hist.length && !nx) { const h = hist.pop(); if ((songs.includes(h) || feed.includes(h) || found.includes(h)) && h !== cur) nx = h; }
+  if (d < 0) while (hist.length && !nx) { const h = hist.pop(); if ((songs.includes(h) || feed.includes(h) || found.includes(h)) && h !== cur && queueFilter([h]).length) nx = h; }
   if (!nx && d > 0 && settings.shuffle && ctx !== 'feed' && q.length > 1) do nx = q[Math.floor(Math.random() * q.length)]; while (nx === cur);
   if (!nx) { const i = cur ? q.indexOf(cur) : -1; nx = q[(i + d + q.length) % q.length]; }
   if (d > 0) pushHist();

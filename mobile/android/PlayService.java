@@ -55,7 +55,7 @@ public class PlayService extends Service {
         if (focused) { ((AudioManager)getSystemService(AUDIO_SERVICE)).abandonAudioFocus(focus); focused = false; }
         ready = wanted = ended = false; token = ""; seek = 0;
     }
-    private void nativeFailure() { emit("error"); releasePlayer(); stopForeground(true); stopSelf(); }
+    private void nativeFailure() { wanted=false; if (player!=null) { try { if(active()) player.pause(); } catch(Exception ignored){} } emit("error"); releasePlayer(); stopForeground(true); stopSelf(); }
     private void applySpeed() {
         if (!ready || player == null) return;
         try { player.setPlaybackParams(new PlaybackParams().setSpeed(speed).setPitch(speed)); } catch (Exception ignored) {}
@@ -77,14 +77,17 @@ public class PlayService extends Service {
                 case "seek": seek = Math.max(0,(int)value); ended = false; if (ready) player.seekTo(Math.min(seek,duration())); break;
                 case "volume": volume = (float)Math.max(0,Math.min(1,value)); player.setVolume(volume,volume); break;
                 case "rate": speed = (float)Math.max(.5,Math.min(2,value)); if (active()) applySpeed(); break;
-                case "stop": releasePlayer(); stopForeground(true); stopSelf(); break;
+                case "stop": releasePlayer(); stopForeground(true); ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(1); LineaWidget.show(this,null,null,false,null); break;
                 default: LineaPlugin.cmd(act);
             }
         } catch(Exception e) { nativeFailure(); }
     }
-    private void dispatch(String act) { if (player != null && act.startsWith("seek:")) { try { control("seek",Long.parseLong(act.substring(5))); } catch(Exception ignored){} } else if (player != null) control(act,0); else LineaPlugin.cmd(act); }
+    boolean owns(String id) { return player != null && token.equals(id); }
+    void dispatch(String act) { if (player != null && act.startsWith("seek:")) { try { control("seek",Long.parseLong(act.substring(5))); } catch(Exception ignored){} } else if (player != null) control(act,0); else LineaPlugin.cmd(act); }
     private void openNative(Intent i) {
-        releasePlayer(); token=i.getStringExtra("token"); title=i.getStringExtra("title"); artist=i.getStringExtra("artist");
+        String requested=i.getStringExtra("token");
+        if (!requested.equals(LineaPlugin.requestedToken)) { new File(getCacheDir(),"linea-audio-"+requested).delete(); if(player==null) stopSelf(); return; }
+        releasePlayer(); token=requested; title=i.getStringExtra("title"); artist=i.getStringExtra("artist");
         volume=i.getFloatExtra("volume",.8f); speed=i.getFloatExtra("rate",1f); seek=i.getIntExtra("seek",0); wanted=true;
         nativeFile=new File(getCacheDir(),"linea-audio-"+token); art=null; artSrc="";
         display(true,title,artist,seek,0); // foreground before asynchronous preparation

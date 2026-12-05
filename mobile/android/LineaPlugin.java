@@ -24,6 +24,7 @@ import java.io.FileOutputStream;
 @CapacitorPlugin(name = "Linea")
 public class LineaPlugin extends Plugin {
     static LineaPlugin inst;
+    static volatile String requestedToken = "";
 
     @Override
     public void load() { inst = this; }
@@ -73,6 +74,7 @@ public class LineaPlugin extends Plugin {
             Intent i=new Intent(getContext(),PlayService.class).setAction("nativeOpen");
             i.putExtra("token",call.getString("token")); i.putExtra("title",call.getString("title","Linea")); i.putExtra("artist",call.getString("artist",""));
             i.putExtra("volume",call.getDouble("volume",.8).floatValue()); i.putExtra("rate",call.getDouble("rate",1.0).floatValue()); i.putExtra("seek",call.getDouble("seek",0.0).intValue());
+            requestedToken=call.getString("token","");
             ContextCompat.startForegroundService(getContext(),i); call.resolve();
         } catch(Exception e) { call.reject("Не удалось запустить фоновый плеер"); }
     }
@@ -80,7 +82,9 @@ public class LineaPlugin extends Plugin {
         if(getActivity()==null) { call.resolve(); return; }
         getActivity().runOnUiThread(() -> {
             PlayService s=PlayService.instance;
-            if(s!=null) s.control(call.getString("act",""),call.getDouble("value",0.0));
+            String token=call.getString("token",""), act=call.getString("act","");
+            if ("stop".equals(act) && token.equals(requestedToken)) requestedToken="";
+            if(s!=null && s.owns(token)) s.control(act,call.getDouble("value",0.0));
             call.resolve();
         });
     }
