@@ -1027,7 +1027,8 @@ function renderBgDlg() {
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
   document.querySelectorAll('.pcOnly').forEach((el) => {
     const nativeSupported = (el.contains($('keysG')) && !!window.lnApp?.globalKeys) ||
-      (el.contains($('ovOn')) && !!window.lnApp?.overlay);
+      (el.contains($('ovOn')) && !!window.lnApp?.overlay) ||
+      (el.contains($('trayOn')) && !!window.lnApp?.prefs);
     el.hidden = !window.lnApp || !!window.lnApp.mobile || (!!window.lnApp.tauriPreview && !nativeSupported);
   });
   if (section === 'data') {
