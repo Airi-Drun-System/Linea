@@ -581,6 +581,12 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 :root{--lyric-font:"Onest","Segoe UI",system-ui,sans-serif;--lyric-weight:700;--lyric-spacing:-.028em;--lyric-leading:1.28}
 :root[data-ui-font="system"]{--ui:"Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif;--display:var(--ui)}
 :root[data-ui-font="onest"]{--ui:"Onest","Segoe UI",system-ui,sans-serif;--display:var(--ui)}
+:root[data-ui-font="custom"]{--ui:"Linea Local UI","Segoe UI",Roboto,system-ui,sans-serif;--display:var(--ui)}
+:root[data-lyric-font="custom"]{--lyric-font:"Linea Local Lyrics","Onest","Segoe UI",system-ui,sans-serif;--lyric-weight:700;--lyric-spacing:-.02em}
+.localFonts{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.localFonts .chipB{max-width:100%;white-space:normal;text-align:center}
+.localFonts .small{grid-column:1/-1;overflow-wrap:anywhere}
+:root[data-ui-font="custom"] :is(.brandBtn,.brand,.sideTop,.settingsTitle h3,.settingsHeader h3,.meta h1){font-weight:700;letter-spacing:-.025em}
 :root[data-ui-font="classic"]{--ui:"Onest","Segoe UI",system-ui,sans-serif;--display:"Dela Gothic One","Arial Black",system-ui,sans-serif}
 :root[data-lyric-font="system"]{--lyric-font:"Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif;--lyric-weight:650}
 :root[data-lyric-font="serif"]{--lyric-font:Georgia,"Times New Roman",serif;--lyric-weight:700;--lyric-spacing:-.015em;--lyric-leading:1.34}
@@ -753,9 +759,14 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
 <div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
-<label class="field">Шрифт интерфейса<select id="uiFont"><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option></select></label>
-<label class="field">Шрифт текста песен<select id="lyricFont"><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option></select></label>
-<label class="field">Движение слов<select id="lyricMotion"><option value="flow">Мягкое движение</option><option value="quiet">Без движения слов</option></select></label>
+<label class="field">Шрифт интерфейса<select id="uiFont"><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
+<label class="field">Шрифт текста песен<select id="lyricFont"><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option><option value="custom">Свой шрифт</option></select></label>
+<div class="localFonts">
+<button class="chipB" id="pickUiFont" type="button">Загрузить шрифт интерфейса</button><button class="chipB" id="pickLyricFont" type="button">Загрузить шрифт песен</button>
+<input hidden id="localUiFile" type="file" accept=".ttf,.otf,.woff,.woff2"><input hidden id="localLyricFile" type="file" accept=".ttf,.otf,.woff,.woff2">
+<button class="chipB" id="clearUiFont" type="button">Убрать свой шрифт</button><button class="chipB" id="clearLyricFont" type="button">Убрать свой шрифт</button>
+<p class="small" id="localFontStatus" role="status">Шрифты хранятся только на этом устройстве.</p>
+</div><label class="field">Движение слов<select id="lyricMotion"><option value="flow">Мягкое движение</option><option value="quiet">Без движения слов</option></select></label>
 <label class="field">Выравнивание текста<select id="lyricAlign"><option value="auto">Автоматически</option><option value="left">По левому краю</option><option value="center">По центру</option></select></label>
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
