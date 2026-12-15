@@ -576,6 +576,33 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 .catalogRow .catActions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .catalogRow .catActions button{background:var(--glass);padding:7px 9px;border-radius:10px;font-size:11px}
 @media(max-width:550px){.catalogRow{grid-template-columns:28px minmax(0,1fr) auto;gap:6px}.catalogRow .catIcon{width:26px;height:26px}.catalogRow .catActions{max-width:100px}}
+
+/* Typography: local fonts only, no network requests or added font payload. */
+:root{--lyric-font:"Onest","Segoe UI",system-ui,sans-serif;--lyric-weight:700;--lyric-spacing:-.028em;--lyric-leading:1.28}
+:root[data-ui-font="system"]{--ui:"Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif;--display:var(--ui)}
+:root[data-ui-font="onest"]{--ui:"Onest","Segoe UI",system-ui,sans-serif;--display:var(--ui)}
+:root[data-ui-font="classic"]{--ui:"Onest","Segoe UI",system-ui,sans-serif;--display:"Dela Gothic One","Arial Black",system-ui,sans-serif}
+:root[data-lyric-font="system"]{--lyric-font:"Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif;--lyric-weight:650}
+:root[data-lyric-font="serif"]{--lyric-font:Georgia,"Times New Roman",serif;--lyric-weight:700;--lyric-spacing:-.015em;--lyric-leading:1.34}
+:root[data-lyric-font="bold"]{--lyric-font:"Onest","Segoe UI",system-ui,sans-serif;--lyric-weight:800;--lyric-spacing:-.035em}
+:root[data-ui-font="system"] :is(.brandBtn,.brand,.sideTop,.settingsTitle h3,.settingsHeader h3,.meta h1),
+:root[data-ui-font="onest"] :is(.brandBtn,.brand,.sideTop,.settingsTitle h3,.settingsHeader h3,.meta h1){font-weight:700;letter-spacing:-.035em}
+:root[data-ui-font="system"] .meta h1,:root[data-ui-font="onest"] .meta h1{line-height:1.23}
+.lines{gap:clamp(16px,2.4vh,30px)}
+.ln{font-family:var(--lyric-font);font-weight:var(--lyric-weight);line-height:var(--lyric-leading);letter-spacing:var(--lyric-spacing);overflow-wrap:anywhere}
+.ln.on{transform:scale(1.015)}
+:root[data-lyric-motion="flow"] .ln .w{transition:color .18s ease,text-shadow .22s ease,transform .28s var(--spring)}
+:root[data-lyric-motion="flow"] .ln.on .w.current{transform:translateY(-.045em)}
+:root[data-lyric-motion="flow"] .ln.on .w.sung{text-shadow:0 0 12px color-mix(in srgb,var(--a1) 30%,transparent)}
+:root[data-lyric-motion="quiet"] .ln .w{transition:none;text-shadow:none}
+:root[data-lyric-motion="quiet"] .ln.on{transform:none}
+:root[data-motion="reduced"] .ln .w,body[data-lite="2"] .ln .w{transition:none!important;transform:none!important;text-shadow:none!important}
+:root[data-motion="reduced"] .ln.on{transform:none}
+.typePreview{display:grid;gap:8px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--glass);overflow:hidden}
+.typePreview small{font:500 11px var(--ui);color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.typePreview strong{font-family:var(--lyric-font);font-weight:var(--lyric-weight);line-height:var(--lyric-leading);letter-spacing:var(--lyric-spacing);font-size:clamp(20px,3vw,30px);overflow-wrap:anywhere}
+.typePreview span{font-family:var(--lyric-font);font-weight:var(--lyric-weight);font-size:16px;opacity:.48;line-height:var(--lyric-leading)}
+
 </style>
 <link rel="stylesheet" href="design.css">
 </head>
@@ -725,6 +752,10 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>
 <label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
+<div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
+<label class="field">Шрифт интерфейса<select id="uiFont"><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option></select></label>
+<label class="field">Шрифт текста песен<select id="lyricFont"><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option></select></label>
+<label class="field">Движение слов<select id="lyricMotion"><option value="flow">Мягкое движение</option><option value="quiet">Без движения слов</option></select></label>
 <label class="field">Выравнивание текста<select id="lyricAlign"><option value="auto">Автоматически</option><option value="left">По левому краю</option><option value="center">По центру</option></select></label>
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
