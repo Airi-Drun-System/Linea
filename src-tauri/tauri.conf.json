@@ -15,7 +15,8 @@
         "width": 1200,
         "height": 800,
         "minWidth": 750,
-        "minHeight": 500
+        "minHeight": 500,
+        "dragDropEnabled": false
       },
       {
         "label": "lyrics-overlay",
@@ -30,7 +31,9 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "focus": false,
-        "shadow": false
+        "shadow": false,
+        "focusable": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
