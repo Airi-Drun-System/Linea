@@ -16,6 +16,21 @@
         "height": 800,
         "minWidth": 750,
         "minHeight": 500
+      },
+      {
+        "label": "lyrics-overlay",
+        "title": "Linea — слова",
+        "url": "overlay.html",
+        "width": 760,
+        "height": 96,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "shadow": false
       }
     ],
     "security": {
@@ -23,9 +38,17 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "icon": [
       "../build/icon.ico"
-    ]
+    ],
+    "targets": [
+      "nsis"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }
