@@ -6,10 +6,16 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', uiFont: 'system', lyricFont: 'onest', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
+if(!settings.fontCollectionV1){
+  if(settings.uiFont==='system')settings.uiFont='neo';
+  if(settings.lyricFont==='onest')settings.lyricFont='code';
+  settings.fontCollectionV1=true;
+  saveSettings();
+}
 // Retire the experimental glass theme without affecting library or playback preferences.
 if (settings.uiStyle === 'glass') settings.uiStyle = 'linea';
 delete settings.glass; delete settings.glassOpacity; delete settings.glassShine;
@@ -2282,8 +2288,8 @@ function applyAppearance() {
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
-  root.dataset.uiFont = ['system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'system';
-  root.dataset.lyricFont = ['onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'onest';
+  root.dataset.uiFont = ['neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'neo';
+  root.dataset.lyricFont = ['code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'code';
   root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
@@ -2366,6 +2372,82 @@ for (const [slot,spec] of Object.entries(localFontSlots)) {
   }
 }
 localFontStatus();
+
+
+const fontPack = {
+  neo:{file:'14541.ttf',name:'Neo Sans Pro Medium',family:'Linea Neo',imported:'Linea Imported Neo',weight:'400 800',test:500},
+  code:{file:'9583.otf',name:'Code Pro Bold',family:'Linea Code',imported:'Linea Imported Code',weight:'400 800',test:700},
+  rotonda:{file:'9756.ttf',name:'Rotonda Bold',family:'Linea Rotonda',imported:'Linea Imported Rotonda',weight:'400 800',test:700},
+  codeblack:{file:'9584.otf',name:'Code Pro Black',family:'Linea Code Black',imported:'Linea Imported Code Black',weight:'400 900',test:800},
+  vag:{file:'9887.otf',name:'VAG World Bold',family:'Linea VAG',imported:'Linea Imported VAG',weight:'400 800',test:700}
+};
+const packFaces = new Map(), packReady = new Set(), packGenerations = new Map();
+let packCheckVersion=0;
+const packStorage = key=>'ln.fontpack.v1.'+key;
+function matchPackFile(name){
+  const n=String(name).toLowerCase(), bare=n.replace(/\.[^.]+$/,'').replace(/[^a-z0-9]/g,'');
+  return Object.keys(fontPack).find(k=>fontPack[k].file===n||fontPack[k].name.toLowerCase().replace(/[^a-z0-9]/g,'')===bare);
+}
+function nextPackGeneration(key){const n=(packGenerations.get(key)||0)+1;packGenerations.set(key,n);return n;}
+async function installPackFace(key,buffer,generation){
+  const spec=fontPack[key], face=new FontFace(spec.imported,buffer,{weight:spec.weight});
+  await face.load();
+  if(packGenerations.get(key)!==generation)return false;
+  if(packFaces.has(key))document.fonts.delete(packFaces.get(key));
+  document.fonts.add(face);packFaces.set(key,face);packReady.add(key);
+  return true;
+}
+async function refreshPackStatus(extra=''){
+  const version=++packCheckVersion;
+  await Promise.all(Object.entries(fontPack).map(async ([key,spec])=>{
+    if(packFaces.has(key)){packReady.add(key);return;}
+    try{
+      const faces=await document.fonts.load(spec.test+' 20px "'+spec.family+'"','Музыка Music');
+      if(faces.some(face=>face.status==='loaded'))packReady.add(key);
+      else if(!packFaces.has(key))packReady.delete(key);
+    }catch{if(!packFaces.has(key))packReady.delete(key);}
+  }));
+  if(version!==packCheckVersion)return;
+  const missing=Object.entries(fontPack).filter(([k])=>!packReady.has(k)).map(([,v])=>v.name);
+  $('fontPackStatus').textContent=(missing.length?'Доступно '+packReady.size+' из 5. Не найдено: '+missing.join(', ')+'. Выбери исходные файлы кнопкой выше.':'Все пять шрифтов доступны.')+(extra?' '+extra:'');
+}
+function encodePackBytes(bytes){
+  const u=new Uint8Array(bytes);let raw='';
+  for(let i=0;i<u.length;i+=16384)raw+=String.fromCharCode(...u.subarray(i,i+16384));
+  return btoa(raw);
+}
+$('importFontPack').addEventListener('click',()=>$('fontPackFiles').click());
+$('fontPackFiles').addEventListener('change',async e=>{
+  const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
+  const loaded=[], rejected=[];let volatile=false;
+  for(const file of files){
+    const key=matchPackFile(file.name);
+    if(!key||file.size>1024*1024){rejected.push(file.name);continue;}
+    const generation=nextPackGeneration(key);
+    try{
+      const bytes=await file.arrayBuffer();
+      if(!await installPackFace(key,bytes,generation))continue;
+      loaded.push(key);
+      try{localStorage.setItem(packStorage(key),encodePackBytes(bytes));}
+      catch{volatile=true;}
+    }catch{rejected.push(file.name);}
+  }
+  if(loaded.includes('neo'))settings.uiFont='neo';
+  const lyric=['code','rotonda','codeblack','vag','neo'].find(key=>loaded.includes(key));
+  if(lyric)settings.lyricFont=lyric;
+  if(loaded.length){saveSettings();applyAppearance();renderAppearanceControls();}
+  const extra=(volatile?'Часть файлов не сохранилась и действует до перезапуска. ':'')+
+    (rejected.length?'Пропущены: '+rejected.join(', ')+'.':'');
+  refreshPackStatus(extra);
+});
+Promise.all(Object.keys(fontPack).map(async key=>{
+  let saved;try{saved=localStorage.getItem(packStorage(key));}catch{return;}
+  if(!saved||saved.length>1500000)return;
+  const generation=nextPackGeneration(key);
+  try{
+    await installPackFace(key,Uint8Array.from(atob(saved),c=>c.charCodeAt(0)).buffer,generation);
+  }catch{try{localStorage.removeItem(packStorage(key));}catch{}}
+})).then(()=>{applyAppearance();refreshPackStatus();});
 
 systemMotion.addEventListener('change', applyAppearance);
 const fgRGB = () => getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb').trim() || '246,245,250';

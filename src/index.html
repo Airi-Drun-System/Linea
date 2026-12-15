@@ -609,6 +609,23 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 .typePreview strong{font-family:var(--lyric-font);font-weight:var(--lyric-weight);line-height:var(--lyric-leading);letter-spacing:var(--lyric-spacing);font-size:clamp(20px,3vw,30px);overflow-wrap:anywhere}
 .typePreview span{font-family:var(--lyric-font);font-weight:var(--lyric-weight);font-size:16px;opacity:.48;line-height:var(--lyric-leading)}
 
+
+/* User font collection: bundled file if supplied by the owner, or installed local font. */
+@font-face{font-family:"Linea Neo";src:local("Neo Sans Pro Medium"),local("NeoSansPro-Medium"),url("fonts/14541.ttf") format("truetype");font-weight:400 800;font-display:swap}
+@font-face{font-family:"Linea Code";src:local("Code Pro Bold"),local("Code-Pro-Bold"),url("fonts/9583.otf") format("opentype");font-weight:400 800;font-display:swap}
+@font-face{font-family:"Linea Rotonda";src:local("Rotonda Bold"),local("Rotonda-Bold"),url("fonts/9756.ttf") format("truetype");font-weight:400 800;font-display:swap}
+@font-face{font-family:"Linea Code Black";src:local("Code Pro Black"),local("Code-Pro-Black"),url("fonts/9584.otf") format("opentype");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Linea VAG";src:local("VAG World Bold"),local("VAGWorld-Bold"),url("fonts/9887.otf") format("opentype");font-weight:400 800;font-display:swap}
+:root[data-ui-font="neo"]{--ui:"Linea Imported Neo","Linea Neo","Onest","Segoe UI",sans-serif;--display:var(--ui)}
+:root[data-ui-font="neo"] :is(.brandBtn,.brand,.sideTop,.settingsTitle h3,.settingsHeader h3,.meta h1){font-weight:500;letter-spacing:-.02em}
+:root[data-lyric-font="code"]{--lyric-font:"Linea Imported Code","Linea Code","Onest","Segoe UI",sans-serif;--lyric-weight:700;--lyric-spacing:-.025em}
+:root[data-lyric-font="rotonda"]{--lyric-font:"Linea Imported Rotonda","Linea Rotonda","Onest","Segoe UI",sans-serif;--lyric-weight:700;--lyric-spacing:-.02em}
+:root[data-lyric-font="codeblack"]{--lyric-font:"Linea Imported Code Black","Linea Code Black","Onest","Segoe UI",sans-serif;--lyric-weight:800;--lyric-spacing:-.03em}
+:root[data-lyric-font="vag"]{--lyric-font:"Linea Imported VAG","Linea VAG","Onest","Segoe UI",sans-serif;--lyric-weight:700;--lyric-spacing:-.015em}
+:root[data-lyric-font="neo"]{--lyric-font:"Linea Imported Neo","Linea Neo","Onest","Segoe UI",sans-serif;--lyric-weight:500}
+:root:is([data-lyric-font="code"],[data-lyric-font="rotonda"],[data-lyric-font="codeblack"],[data-lyric-font="vag"],[data-lyric-font="neo"]) .ln{font-size:calc(clamp(25px,3vw,46px) * var(--lyr-scale,1));line-height:1.24}
+:root:not(.mobile)[data-density="compact"]:is([data-lyric-font="code"],[data-lyric-font="rotonda"],[data-lyric-font="codeblack"],[data-lyric-font="vag"],[data-lyric-font="neo"]) .ln{font-size:calc(clamp(23px,2.4vw,36px) * var(--lyr-scale,1))}
+
 </style>
 <link rel="stylesheet" href="design.css">
 </head>
@@ -759,9 +776,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
 <div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
-<label class="field">Шрифт интерфейса<select id="uiFont"><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
-<label class="field">Шрифт текста песен<select id="lyricFont"><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option><option value="custom">Свой шрифт</option></select></label>
-<div class="localFonts">
+<label class="field">Шрифт интерфейса<select id="uiFont"><option value="neo">Neo Sans Pro Medium</option><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
+<label class="field">Шрифт текста песен<select id="lyricFont"><option value="code">Code Pro Bold</option><option value="rotonda">Rotonda Bold</option><option value="codeblack">Code Pro Black</option><option value="vag">VAG World Bold</option><option value="neo">Neo Sans Pro Medium</option><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option><option value="custom">Свой шрифт</option></select></label>
+<div class="localFonts"><button class="chipB" id="importFontPack" type="button" style="grid-column:1/-1">Загрузить набор шрифтов</button><input id="fontPackFiles" type="file" accept=".ttf,.otf" multiple hidden><p id="fontPackStatus" class="small" role="status">Проверка наличия шрифтов…</p>
 <button class="chipB" id="pickUiFont" type="button">Загрузить шрифт интерфейса</button><button class="chipB" id="pickLyricFont" type="button">Загрузить шрифт песен</button>
 <input hidden id="localUiFile" type="file" accept=".ttf,.otf,.woff,.woff2"><input hidden id="localLyricFile" type="file" accept=".ttf,.otf,.woff,.woff2">
 <button class="chipB" id="clearUiFont" type="button">Убрать свой шрифт</button><button class="chipB" id="clearLyricFont" type="button">Убрать свой шрифт</button>
