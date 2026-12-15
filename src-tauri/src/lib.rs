@@ -1,4 +1,5 @@
 use std::time::Duration;
+use tauri::{Emitter, Manager};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Mutex;
@@ -18,7 +19,7 @@ fn preview_info() -> PreviewInfo {
         runtime: "Tauri 2 / Rust",
         version: env!("CARGO_PKG_VERSION"),
         online_bridge: true,
-        native_overlay: false,
+        native_overlay: true,
     }
 }
 
@@ -255,6 +256,111 @@ async fn catalog_json(client:tauri::State<'_,reqwest::Client>,url:String)->Resul
     serde_json::from_slice(&bytes).map_err(|e|e.to_string())
 }
 
+
+#[derive(Default)]
+struct OverlayState(Mutex<OverlayData>);
+
+#[derive(Default, Clone, serde::Serialize)]
+struct OverlayData {
+    on: bool,
+    move_mode: bool,
+    positioned: bool,
+    lyrics: serde_json::Value,
+}
+
+#[derive(serde::Deserialize)]
+struct OverlayOptions {
+    on: bool,
+    #[serde(rename = "move")]
+    move_mode: bool,
+}
+
+#[tauri::command]
+async fn overlay_set(window: tauri::WebviewWindow, app: tauri::AppHandle, state: tauri::State<'_, OverlayState>, q: OverlayOptions) -> Result<(), String> {
+    if window.label() != "main" { return Err("Not the main window".into()); }
+    let overlay = app.get_webview_window("lyrics-overlay").ok_or("Overlay window unavailable")?;
+    let data = {
+        let mut data = state.0.lock().map_err(|_| "Overlay lock failed")?;
+        data.on = q.on;
+        data.move_mode = q.on && q.move_mode;
+        if !q.on { data.lyrics = serde_json::Value::Null; }
+        data.clone()
+    };
+    if !data.on {
+        overlay.hide().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    if !data.positioned {
+        if let Ok(Some(m)) = window.current_monitor() {
+            if let Ok(size) = overlay.outer_size() {
+                let x = m.position().x + (m.size().width as i32 - size.width as i32).max(0) / 2;
+                let y = m.position().y + (m.size().height as i32 - size.height as i32 - 80).max(0);
+                if overlay.set_position(tauri::PhysicalPosition::new(x, y)).is_ok() {
+                    state.0.lock().map_err(|_| "Overlay lock failed")?.positioned = true;
+                }
+            }
+        }
+    }
+    overlay.set_ignore_cursor_events(!data.move_mode).map_err(|e| e.to_string())?;
+    overlay.set_focusable(data.move_mode).map_err(|e| e.to_string())?;
+    overlay.show().map_err(|e| e.to_string())?;
+    app.emit_to("lyrics-overlay", "linea-overlay-move", data.move_mode).map_err(|e| e.to_string())?;
+    if !data.lyrics.is_null() {
+        app.emit_to("lyrics-overlay", "linea-overlay-state", data.lyrics).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn overlay_state(window: tauri::WebviewWindow, app: tauri::AppHandle, state: tauri::State<'_, OverlayState>, st: serde_json::Value) -> Result<(), String> {
+    if window.label() != "main" { return Err("Not the main window".into()); }
+    if !st.is_object() || st.to_string().len() > 32768 { return Err("Invalid overlay state".into()); }
+    {
+        let mut data = state.0.lock().map_err(|_| "Overlay lock failed")?;
+        if !data.on { return Ok(()); }
+        data.lyrics = st.clone();
+    }
+    app.emit_to("lyrics-overlay", "linea-overlay-state", st).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn overlay_snapshot(window: tauri::WebviewWindow, state: tauri::State<'_, OverlayState>) -> Result<OverlayData, String> {
+    if window.label() != "lyrics-overlay" { return Err("Not the overlay window".into()); }
+    Ok(state.0.lock().map_err(|_| "Overlay lock failed")?.clone())
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn global_keys(window: tauri::WebviewWindow, app: tauri::AppHandle, on: bool) -> Result<bool, String> {
+    use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
+    if window.label() != "main" { return Err("Not the main window".into()); }
+    let keys = app.global_shortcut();
+    if !on {
+        keys.unregister_all().map_err(|e| e.to_string())?;
+        return Ok(true);
+    }
+    let mut ok = true;
+    for (code, payload) in [
+        (Code::ArrowLeft, serde_json::json!(-1)),
+        (Code::ArrowRight, serde_json::json!(1)),
+        (Code::PageDown, serde_json::json!("play")),
+        (Code::PageUp, serde_json::json!("pause")),
+    ] {
+        let shortcut = Shortcut::new(None, code);
+        if keys.is_registered(shortcut) { continue; }
+        if keys.on_shortcut(shortcut, move |app, _, event| {
+            if event.state() == ShortcutState::Pressed {
+                let _ = app.emit_to("main", "linea-global-key", payload.clone());
+            }
+        }).is_err() { ok = false; }
+    }
+    Ok(ok)
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn global_keys(_on: bool) -> bool { false }
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -262,11 +368,20 @@ pub fn run() {
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("Linea-Rust-Preview/0.1")
         .build().expect("failed to initialize network client");
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    builder
         .plugin(tauri_plugin_opener::init())
         .manage(client)
         .manage(BridgeServer::default())
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json])
+        .manage(OverlayState::default())
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, overlay_set, overlay_state, overlay_snapshot, global_keys])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
 }
