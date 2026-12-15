@@ -2,7 +2,7 @@ use std::time::Duration;
 use tauri::{Emitter, Manager};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::Mutex;
+use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(serde::Serialize)]
@@ -361,6 +361,60 @@ async fn global_keys(window: tauri::WebviewWindow, app: tauri::AppHandle, on: bo
 #[tauri::command]
 async fn global_keys(_on: bool) -> bool { false }
 
+
+#[derive(Default)]
+struct TrayPrefs(AtomicBool);
+
+#[tauri::command]
+fn tray_prefs(window: tauri::WebviewWindow, state: tauri::State<'_, TrayPrefs>, tray: bool) -> Result<(), String> {
+    if window.label() != "main" { return Err("Not the main window".into()); }
+    state.0.store(tray, Ordering::Relaxed);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+#[cfg(windows)]
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "open", "Открыть Linea", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Играть / пауза", true, None::<&str>)?;
+    let previous = MenuItem::with_id(app, "previous", "Предыдущая песня", true, None::<&str>)?;
+    let next = MenuItem::with_id(app, "next", "Следующая песня", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Выйти из Linea", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &toggle, &previous, &next, &quit])?;
+    let mut builder = TrayIconBuilder::with_id("linea")
+        .tooltip("Linea")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| {
+            match event.id().as_ref() {
+                "open" => show_main(app),
+                "toggle" => { let _ = app.emit_to("main", "linea-global-key", "toggle"); }
+                "previous" => { let _ = app.emit_to("main", "linea-global-key", -1); }
+                "next" => { let _ = app.emit_to("main", "linea-global-key", 1); }
+                "quit" => app.exit(0),
+                _ => {}
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() { builder = builder.icon(icon.clone()); }
+    builder.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -370,18 +424,33 @@ pub fn run() {
         .build().expect("failed to initialize network client");
     let builder = tauri::Builder::default();
     #[cfg(windows)]
-    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            show_main(app);
+            let _ = app.emit_to("main", "linea-global-key", "already");
+        }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .setup(|app| {
+            setup_tray(app)?;
+            Ok(())
+        });
     builder
         .plugin(tauri_plugin_opener::init())
         .manage(client)
         .manage(BridgeServer::default())
         .manage(OverlayState::default())
+        .manage(TrayPrefs::default())
         .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+            if window.label() != "main" { return; }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<TrayPrefs>().0.load(Ordering::Relaxed) {
+                    if window.hide().is_ok() { api.prevent_close(); }
+                }
+            } else if matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
             }
         })
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, overlay_set, overlay_state, overlay_snapshot, global_keys])
+        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, overlay_set, overlay_state, overlay_snapshot, global_keys, tray_prefs])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
 }
