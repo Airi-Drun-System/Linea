@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', uiFont: 'system', lyricFont: 'onest', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -2267,7 +2267,7 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' : 'dark') : settings.theme || 'dark');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
-const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity'];
+const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse'];
 function renderAppearanceControls() {
@@ -2282,6 +2282,9 @@ function applyAppearance() {
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
+  root.dataset.uiFont = ['system','onest','classic'].includes(settings.uiFont) ? settings.uiFont : 'system';
+  root.dataset.lyricFont = ['onest','system','serif','bold'].includes(settings.lyricFont) ? settings.lyricFont : 'onest';
+  root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
@@ -2398,7 +2401,7 @@ function frame(now) {
       els[k].classList.toggle('on',active);
       els[k].classList.toggle('next',!!sync&&k===i);
       if(!active&&els[k].classList.contains('wl')){
-        for(const sp of els[k].children){sp.classList.remove('sung');sp.style.removeProperty('--word-fill');}
+        for(const sp of els[k].children){sp.classList.remove('sung','current');sp.style.removeProperty('--word-fill');}
       }
     }
     const el = els[Math.max(0, Math.min(els.length - 1, i))];
@@ -2409,7 +2412,7 @@ function frame(now) {
     const W = L[i].words;
     let n = 0;
     while (n < W.length && W[n].t <= lt) n++;
-    if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => sp.classList.toggle('sung', k < n)); }
+    if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => { sp.classList.toggle('sung', k < n); sp.classList.toggle('current', k === n - 1); }); }
   } else if (!sync && i >= 0 && els[i].lyricWeights) {
     // Fill each word in reading order, including across wrapped visual rows.
     const end=i+1<L.length?L[i+1].t:L[i].t+4000;
