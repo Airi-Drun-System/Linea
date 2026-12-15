@@ -1,0 +1,54 @@
+name: Build Linea Rust Windows
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'test/**'
+      - 'package*.json'
+      - '.github/workflows/build-rust-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linea-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-rust:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node --check src/overlay.js
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles nsis
+      - name: Collect installer and portable binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($installers.Count -eq 0) { throw 'Tauri installer missing' }
+          $installers | Copy-Item -Destination artifacts
+          Copy-Item src-tauri/target/release/linea-tauri-preview.exe artifacts/Linea-Rust-Preview-portable.exe
+          Get-ChildItem artifacts | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linea-Rust-Windows-x64
+          path: artifacts/*.exe
+          if-no-files-found: error
+          retention-days: 14
