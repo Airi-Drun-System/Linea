@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', uiFont: 'system', lyricFont: 'onest', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -2267,7 +2267,7 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' : 'dark') : settings.theme || 'dark');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
-const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity'];
+const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse'];
 function renderAppearanceControls() {
@@ -2282,6 +2282,9 @@ function applyAppearance() {
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
+  root.dataset.uiFont = ['system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'system';
+  root.dataset.lyricFont = ['onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'onest';
+  root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
@@ -2303,6 +2306,67 @@ for (const [id,suffix] of Object.entries(APPEARANCE_RANGES)) {
 }
 for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
 $('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); });
+
+const localFontSlots = {
+  ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'system',weight:'400'},
+  lyric:{family:'Linea Local Lyrics',setting:'lyricFont',input:'localLyricFile',pick:'pickLyricFont',clear:'clearLyricFont',fallback:'onest',weight:'700'}
+};
+const localFontFaces = {};
+const localFontNames = {};
+const fontOps = {ui:0,lyric:0};
+function localFontStatus(extra='') {
+  $('localFontStatus').textContent = 'Интерфейс: '+(localFontNames.ui||'стандартный')+' · Слова: '+(localFontNames.lyric||'стандартный')+(extra?' · '+extra:'')+'. Только на этом устройстве.';
+}
+async function installLocalFont(slot, bytes, name, generation) {
+  const spec = localFontSlots[slot];
+  const face = new FontFace(spec.family, bytes, {weight:spec.weight});
+  await face.load();
+  if (generation !== fontOps[slot]) return false;
+  if (localFontFaces[slot]) document.fonts.delete(localFontFaces[slot]);
+  document.fonts.add(face);
+  localFontFaces[slot] = face;
+  localFontNames[slot] = String(name).slice(0,120);
+  return true;
+}
+for (const [slot,spec] of Object.entries(localFontSlots)) {
+  const key = 'ln.localfont.'+slot;
+  $(spec.pick).addEventListener('click',()=>$(spec.input).click());
+  $(spec.input).addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return;
+    const generation=++fontOps[slot];
+    if(file.size>1024*1024 || !/\.(ttf|otf|woff2?)$/i.test(file.name)){localFontStatus('Файл должен быть шрифтом до 1 МБ');return;}
+    try {
+      const bytes=await file.arrayBuffer();
+      if(!await installLocalFont(slot,bytes,file.name,generation))return;
+      settings[spec.setting]='custom';saveSettings();applyAppearance();renderAppearanceControls();
+      try {
+        const u=new Uint8Array(bytes);let raw='';
+        for(let i=0;i<u.length;i+=16384)raw+=String.fromCharCode(...u.subarray(i,i+16384));
+        localStorage.setItem(key,JSON.stringify({name:file.name,data:btoa(raw)}));
+        localFontStatus();
+      } catch {
+        try{localStorage.removeItem(key);}catch{}
+        localFontStatus('Не удалось сохранить файл, шрифт действует до перезапуска');
+      }
+    } catch { if(generation===fontOps[slot])localFontStatus('Не удалось открыть шрифт'); }
+  });
+  $(spec.clear).addEventListener('click',()=>{
+    ++fontOps[slot];
+    if(localFontFaces[slot])document.fonts.delete(localFontFaces[slot]);
+    delete localFontFaces[slot];delete localFontNames[slot];
+    try{localStorage.removeItem(key);}catch{}
+    settings[spec.setting]=spec.fallback;saveSettings();applyAppearance();renderAppearanceControls();localFontStatus();
+  });
+  const saved=store.get(key,null);
+  if(saved&&typeof saved.data==='string'&&saved.data.length<1500000){
+    const generation=++fontOps[slot];
+    Promise.resolve().then(()=>Uint8Array.from(atob(saved.data),c=>c.charCodeAt(0)).buffer)
+      .then(bytes=>installLocalFont(slot,bytes,saved.name,generation))
+      .then(ok=>{if(ok){applyAppearance();localFontStatus();}}).catch(()=>{if(generation===fontOps[slot])localFontStatus('Сохранённый шрифт не загрузился');});
+  }
+}
+localFontStatus();
+
 systemMotion.addEventListener('change', applyAppearance);
 const fgRGB = () => getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb').trim() || '246,245,250';
 function applyTheme() {
@@ -2398,7 +2462,7 @@ function frame(now) {
       els[k].classList.toggle('on',active);
       els[k].classList.toggle('next',!!sync&&k===i);
       if(!active&&els[k].classList.contains('wl')){
-        for(const sp of els[k].children){sp.classList.remove('sung');sp.style.removeProperty('--word-fill');}
+        for(const sp of els[k].children){sp.classList.remove('sung','current');sp.style.removeProperty('--word-fill');}
       }
     }
     const el = els[Math.max(0, Math.min(els.length - 1, i))];
@@ -2409,7 +2473,7 @@ function frame(now) {
     const W = L[i].words;
     let n = 0;
     while (n < W.length && W[n].t <= lt) n++;
-    if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => sp.classList.toggle('sung', k < n)); }
+    if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => { sp.classList.toggle('sung', k < n); sp.classList.toggle('current', k === n - 1); }); }
   } else if (!sync && i >= 0 && els[i].lyricWeights) {
     // Fill each word in reading order, including across wrapped visual rows.
     const end=i+1<L.length?L[i+1].t:L[i].t+4000;
