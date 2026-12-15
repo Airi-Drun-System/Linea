@@ -9,6 +9,7 @@
   window.lnApp = Object.freeze({
     globalKeys: on => keyReady.then(() => native.invoke('global_keys', { on: !!on })).catch(e => { report(e); return false; }),
     onStep: fn => { keyReady = window.__TAURI__.event.listen('linea-global-key', e => fn(e.payload)); },
+    prefs: q => native.invoke('tray_prefs', { tray: !!q.tray }).catch(report),
     overlay: q => native.invoke('overlay_set', { q }).catch(report),
     overlayState: st => native.invoke('overlay_state', { st }).catch(report),
     tauriPreview: true,
@@ -35,6 +36,6 @@
   });
   const notice = document.createElement('p');
   notice.className = 'small';
-  notice.textContent = 'Rust Preview: локальная музыка, экспериментальное онлайн-воспроизведение, глобальные клавиши и оверлей. Автообновления, трей и Discord пока не перенесены.';
+  notice.textContent = 'Rust Preview: локальная музыка, экспериментальное онлайн-воспроизведение, глобальные клавиши, трей и оверлей. Автообновления и Discord пока не перенесены.';
   document.querySelector('.settingsTitle')?.append(notice);
 })();
