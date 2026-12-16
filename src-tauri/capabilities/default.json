@@ -1,6 +1,6 @@
 {
   "identifier": "main-preview",
-  "description": "Minimal permissions for the local Linea Tauri prototype",
+  "description": "Local Linea main window",
   "windows": [
     "main"
   ],

@@ -1031,7 +1031,12 @@ function renderBgDlg() {
   $('ovOn').checked = !!settings.overlay;
   $('ovMove').hidden = !settings.overlay;
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
-  document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile || !!window.lnApp.tauriPreview; });
+  document.querySelectorAll('.pcOnly').forEach((el) => {
+    const nativeSupported = (el.contains($('keysG')) && !!window.lnApp?.globalKeys) ||
+      (el.contains($('ovOn')) && !!window.lnApp?.overlay) ||
+      (el.contains($('trayOn')) && !!window.lnApp?.prefs);
+    el.hidden = !window.lnApp || !!window.lnApp.mobile || (!!window.lnApp.tauriPreview && !nativeSupported);
+  });
   if (section === 'data') {
     const own = ownBytes();
     $('expRow').hidden = !own;
@@ -2068,7 +2073,7 @@ async function setGlobalKeys(on, quiet) {
 if (window.lnApp && window.lnApp.onStep) window.lnApp.onStep((d) => (d === 'trayTold' ? (settings.trayTold = true, saveSettings()) : d === 'already' ? toast('Linea уже открыта — вот она') : d === 'play' ? play() : d === 'pause' ? audio.pause() : d === 'toggle' ? toggle() : String(d).startsWith('seek:') ? (audio.currentTime = Number(String(d).slice(5)) / 1000) : step(d)));
 
 let ovMove = false, ovLast = '';
-function ovApply() { if (window.lnApp && window.lnApp.overlay) window.lnApp.overlay({ on: !!settings.overlay, move: ovMove }); }
+function ovApply() { ovLast = ''; if (window.lnApp && window.lnApp.overlay) window.lnApp.overlay({ on: !!settings.overlay, move: ovMove }); }
 // раз в 80 мс шлём оверлею строку: таймер работает, даже когда окно плеера свёрнуто
 setInterval(() => {
   if (!settings.overlay || !window.lnApp || !window.lnApp.overlayState) return;
