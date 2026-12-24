@@ -1,0 +1,8 @@
+#lnVoiceDlg .lnVoiceCard{width:min(455px,calc(100vw - 24px));gap:12px;padding:22px}
+.lnVoiceHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.lnVoiceHead h3{margin:0}
+#lnVoiceStatus{min-height:34px;font-size:13px;font-weight:600;color:var(--fg)}
+#lnVoiceRecord[data-recording="true"]{background:#b84343!important;color:#fff!important}
+#lnVoiceRecord:disabled{opacity:.45}
+#lnVoiceTextForm{display:grid;gap:7px;padding-top:12px;border-top:1px solid var(--line)}
+#lnVoiceTextForm>label{font-size:12px;color:var(--dim)}
+.lnVoiceTextRow{display:flex;gap:7px;align-items:center}.lnVoiceTextRow .find{min-width:0;flex:1}.lnVoiceTextRow button{flex:none}

@@ -26,6 +26,7 @@
     "icon": "build/icon.png",
     "files": [
       "main.js",
+      "whisper-bridge.js",
       "preload.js",
       "preload-overlay.js",
       "preload-browse.js",

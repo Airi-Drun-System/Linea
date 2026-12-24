@@ -1,0 +1,20 @@
+/* Optional cat overlay and reversible meme mode. */
+#fx.ln-cat-overlay{position:fixed!important;inset:0!important;z-index:12;pointer-events:none!important}
+:root.mobile[data-ui-style="soundcloud"] #fx.ln-cat-overlay{display:block!important}
+#lnColonizedPanel{position:fixed;left:50%;bottom:calc(18px + var(--ln-native-bottom,0px));translate:-50% 0;z-index:55;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid #b3b5be66;border-radius:22px;background:#20252f;color:white;box-shadow:0 15px 50px #0009;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;flex-wrap:wrap}
+#lnColonizedPanel[hidden]{display:none!important}
+#lnColonizedPanel>img{width:44px;height:44px;object-fit:contain}
+#lnColonizedPanel>div{display:flex;flex-direction:column;min-width:0;flex:1}
+#lnColonizedPanel small{color:#cfd5df;font-size:12px}
+#lnColonizedPanel button{background:#3a465c;color:white;border-radius:22px;padding:10px 16px;font-weight:700}
+#lnColonizedExit{background:#eceff4!important;color:#151d2f!important}
+body.ln-colonized .app,body.ln-colonized .side{filter:saturate(.42)}
+body.ln-colonized :is(.app,.side,#scFooter) :is(.brandBtn img,.song img,.pl .mos img,#coverImg){content:url(cat-pack/folk.png)!important;object-fit:contain!important}
+body.ln-colonized :is(.app,.side,#scFooter) button:has(>svg):not(.brandBtn){background-image:url(cat-pack/folk.png)!important;background-position:center;background-repeat:no-repeat;background-size:contain}
+body.ln-colonized :is(.app,.side,#scFooter) button:has(>svg):not(.brandBtn)>svg{opacity:0!important}
+body.ln-colonized .song b,body.ln-colonized .meta h1{font-size:0!important;line-height:1.2!important;text-shadow:none!important}
+body.ln-colonized .song b::after{content:"God Save the King";font-size:13px;font-weight:650}
+body.ln-colonized .meta h1::after{content:"God Save the King";font-size:clamp(24px,3vw,40px);letter-spacing:-.025em;color:#e2e7f1}
+body.ln-colonized .song small,body.ln-colonized .meta #artist{visibility:hidden}
+body.ln-colonized .lyricsEmpty::after{content:"The cats have arrived.";color:#aab6cd;font-size:15px}
+@media(max-width:600px){#lnColonizedPanel{width:calc(100vw - 20px);gap:8px;padding:10px;bottom:calc(10px + var(--ln-native-bottom,0px))}#lnColonizedPanel button{flex:1;padding:9px 12px;font-size:12px}}

@@ -3,8 +3,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // окну плеера доступно только это: поиск слов, оверлей, клавиши и статус в Discord
 contextBridge.exposeInMainWorld('lnApp', {
+  voiceStatus:()=>ipcRenderer.invoke('voice:status'),
+  voiceArm:()=>navigator.userActivation?.isActive===true?ipcRenderer.invoke('voice:arm'):Promise.resolve({ok:false,code:'gesture'}),
+  voiceSeal:t=>typeof t==='string'&&t.length===36?ipcRenderer.invoke('voice:seal',t):Promise.resolve({ok:false,code:'lease'}),
+  voiceCancel:t=>ipcRenderer.invoke('voice:cancel',typeof t==='string'&&t.length===36?t:null),
+  voiceTranscribe:(t,b)=>typeof t==='string'&&t.length===36&&ArrayBuffer.isView(b)&&b.byteLength<=192044?ipcRenderer.invoke('voice:transcribe',t,b):Promise.resolve({ok:false,code:'size'}),
+
   catalogJson: (url) => ipcRenderer.invoke('catalog:json', url),
   findLyrics: (q) => ipcRenderer.invoke('lyrics:find', q),
+  colonizationTrack: () => ipcRenderer.invoke('colonization:track'),
   openLyricsSearch: (site,q) => ipcRenderer.invoke('lyrics:open',site,q),
   log: (m) => ipcRenderer.send('log', m),
   win: (a) => ipcRenderer.send('win:act', a),

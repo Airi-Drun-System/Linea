@@ -12,6 +12,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|linea)\/\S+/gi, '');
 
 let win = null;
+// Optional local-only Whisper engine; runtime is installed separately in userData.
+const voice=require("./whisper-bridge").createWhisperBridge({ipcMain,app,getWindow:()=>win,appPath:__dirname,runtimeRoot:path.join(app.getPath("userData"),"voice-runtime")});
 // журнал для разбора проблем: рядом с портативным .exe (или в папке данных программы)
 function logLine(...a) {
   try {
@@ -44,6 +46,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('blur',voice.cancel);win.webContents.on('did-start-navigation',(_e,_url,_inPlace,main)=>{if(main)voice.cancel();});
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   // портативная Linea запускается из временной папки, которая удаляется после выхода; чтобы значок,
   // закреплённый на панели задач, не ломался, говорим Windows запускать сам портативный .exe
@@ -80,6 +83,12 @@ ipcMain.handle('catalog:json',async (_e,url)=>{
     while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>2*1024*1024){await reader.cancel();throw new Error('Catalog response too large');}chunks.push(Buffer.from(value));}
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   }finally{clearTimeout(timer);}
+});
+// Private user-selected soundtrack, never bundled or uploaded.
+ipcMain.handle('colonization:track',async(e)=>{
+  if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)return null;
+  const file=path.join(app.getPath('userData'),'colonization-anthem.mp4');
+  try{const st=await fs.promises.lstat(file);if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>32*1024*1024)return null;return{bytes:new Uint8Array(await fs.promises.readFile(file)),type:'video/mp4'};}catch{return null;}
 });
 ipcMain.handle('lyrics:find', (_e, q) => lrclibFind(getJson, q));
 ipcMain.handle('lyrics:open', (_e, site, q) => { const url=lyricsSearchUrl(site,q); if(url) return shell.openExternal(url); });
@@ -311,8 +320,8 @@ let browse = null;
 // камеру, геолокацию и запуск программ по ссылкам вида ms-…: или steam://. Плееру и сайтам нужны только полный экран и копирование ссылки
 const PERMS = new Set(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem']); // mediaKeySystem — защищённое видео в плеере YouTube
 function lockPerms() {
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(PERMS.has(perm)));
-  session.defaultSession.setPermissionCheckHandler((_wc, perm) => PERMS.has(perm));
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(perm==='media'?voice.allowRequest(wc,details):PERMS.has(perm)));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, _origin, details) => perm==='media'?voice.allowCheck(wc,details):PERMS.has(perm));
 }
 ipcMain.on('browse:open', (e, site, query) => {
   if (!win || e.sender !== win.webContents || !Object.hasOwn(SITES, site)) return;

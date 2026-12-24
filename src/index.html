@@ -638,6 +638,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="material3-expressive.css">
 <link rel="stylesheet" href="mobile-edge.css">
 <link rel="stylesheet" href="lyrics-polish.css">
+<link rel="stylesheet" href="colonization.css">
+<link rel="stylesheet" href="voice-command.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -803,9 +805,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
 <label class="field">Полоса перемотки<select id="waveStyle"><option value="wave">Живая волна</option><option value="bars">Столбики</option><option value="line">Прямая линия</option></select></label>
-<label class="chk"><input type="checkbox" id="mascot"><span></span>Котокролик на полосе перемотки</label>
+<label class="chk"><input type="checkbox" id="mascot"><span></span>Кот на полосе перемотки</label><label class="field">Персонаж<select id="mascotChoice"><option value="mix">Все коты (случайно)</option><option value="cabbit">Котокролик</option><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Folk Cat</option></select></label>
 <label class="field">Анимации<select id="motion"><option value="system">Как в системе</option><option value="reduced">Минимум анимаций</option></select></label>
-<div class="acts"><button id="appearanceReset">Сбросить параметры вида</button></div>
+<div class="acts"><button id="appearanceReset">Сбросить параметры вида</button></div><div class="settingsGroup"><h4>Пасхалка: колонизация</h4><p class="small">Обратимый режим с Folk Cat. Песни и плейлисты не меняются.</p><label class="field">Секретная команда<input class="find" id="lnColonizeCommand" type="text" placeholder="Линеа колонизировать"></label><div class="acts"><button id="lnColonizeNow" type="button">Колонизировать</button><button id="lnColonizePick" type="button">Выбрать гимн</button></div><input id="lnColonizeFile" type="file" accept="audio/*,video/mp4,.mp4,.m4a" hidden><p id="lnColonizeInfo" class="small" role="status">Звук остаётся только на этом устройстве.</p></div>
 </div><div class="settingsGroup"><h4>Вид</h4><div class="field">Тема<div class="seg" id="themeSeg"><button data-th="dark">Тёмная</button><button data-th="light">Светлая</button><button data-th="auto">Как в Windows</button></div></div>
     <label class="rng"><span>Прозрачность списка песен <b id="sideAV"></b></span><input type="range" id="sideA" min="0.2" max="1" step="0.05"></label>
     <div class="field pcOnly">Иконка Linea<div class="icos" id="icos"><button class="icoB" data-ico="grey" title="Серый"><img src="icons/grey.png" alt="Серый"></button><button class="icoB" data-ico="white" title="Белый"><img src="icons/white.png" alt="Белый"></button><button class="icoB" data-ico="ice" title="Лёд"><img src="icons/ice.png" alt="Лёд"></button><button class="icoB" data-ico="lime" title="Лайм"><img src="icons/lime.png" alt="Лайм"></button><button class="icoB" data-ico="sunset" title="Закат"><img src="icons/sunset.png" alt="Закат"></button><button class="icoB" data-ico="red" title="Красный"><img src="icons/red.png" alt="Красный"></button><button class="icoB" data-ico="gold" title="Золото"><img src="icons/gold.png" alt="Золото"></button></div></div>
@@ -826,7 +828,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     </div>
     <label class="chk"><input type="checkbox" id="vidBg"><span></span>Видео песни на фоне (для mp4)</label>
     <div class="settingsGroup"><h4>Атмосфера и частицы</h4>
-<label class="field">Эффект<select id="fxSel"><option value="off">Без частиц</option><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="rain">Дождь</option><option value="stars">Звёзды</option><option value="embers">Искры</option><option value="bubbles">Пузырьки</option><option value="petals">Лепестки</option><option value="confetti">Конфетти</option><option value="cabbitfall">Падающие котокролики</option></select></label>
+<label class="field">Эффект<select id="fxSel"><option value="off">Без частиц</option><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="rain">Дождь</option><option value="stars">Звёзды</option><option value="embers">Искры</option><option value="bubbles">Пузырьки</option><option value="petals">Лепестки</option><option value="confetti">Конфетти</option><option value="cabbitfall">Падающие коты</option></select></label>
 <label class="rng"><span>Количество<b id="fxDensityV"></b></span><input type="range" id="fxDensity" min="20" max="250" step="10"></label>
 <label class="rng"><span>Скорость<b id="fxSpeedV"></b></span><input type="range" id="fxSpeed" min="20" max="250" step="10"></label>
 <label class="rng"><span>Размер<b id="fxSizeV"></b></span><input type="range" id="fxSize" min="50" max="250" step="10"></label>
@@ -846,7 +848,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <header class="settingsTitle"><h3>Приветствие</h3><p>Что показывать при запуске Linea</p></header>
 <div class="settingsGroup lnGreetingSettings"><h4>Экран запуска</h4>
 <label class="field">Показывать<select id="lnGreetingMode"><option value="image">Только изображение</option><option value="both">Изображение и фразу</option><option value="text">Только фразу</option><option value="off">Не показывать</option></select></label>
-<div id="lnGreetingImageFields" class="lnGreetingImageFields"><label class="field lnGreetingSource">Изображение<select id="lnGreetingFace"><option value="random">Случайный троллфейс из набора</option><option value="brand">Оригинальный логотип Linea</option><option value="custom">Своя картинка</option></select></label><img id="lnGreetingThumb" src="sc-brand.png" alt="Изображение приветствия"><div class="acts"><button type="button" id="lnGreetingPick">Выбрать изображение</button><button type="button" id="lnGreetingResetImage">Вернуть случайный</button></div><input id="lnGreetingFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+<div id="lnGreetingImageFields" class="lnGreetingImageFields"><label class="field lnGreetingSource">Изображение<select id="lnGreetingFace"><option value="random">Случайный троллфейс из набора</option><option value="cats">Случайный кот</option><option value="brand">Оригинальный логотип Linea</option><option value="custom">Своя картинка</option></select></label><img id="lnGreetingThumb" src="sc-brand.png" alt="Изображение приветствия"><div class="acts"><button type="button" id="lnGreetingPick">Выбрать изображение</button><button type="button" id="lnGreetingResetImage">Вернуть случайный</button></div><input id="lnGreetingFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
 <label class="field" id="lnGreetingPhraseField">Фраза<input class="find" type="text" id="lnGreetingPhrase" maxlength="120" placeholder="Здравствуйте, что будем слушать?"></label>
 <div class="acts"><button type="button" id="lnGreetingPreview">Посмотреть приветствие</button><button type="button" id="lnGreetingReset">Сбросить</button></div>
 <p class="small" id="lnGreetingStatus" role="status">Настройки сохраняются на этом устройстве.</p></div></section><section class="settingsPanel" data-settings-panel="audio" hidden><header class="settingsTitle"><h3>Звук</h3><p>Воспроизведение и управление</p></header><div class="settingsGroup"><h4>Звук и клавиши</h4><label class="field">Плавный переход между песнями<select id="xfSel"><option value="0">Выключен</option><option value="3">3 секунды</option><option value="6">6 секунд</option><option value="10">10 секунд</option></select></label>
@@ -885,6 +887,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="lib.js"></script>
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
+<script src="cat-pack.js"></script>
 <script src="ui-icons.js"></script>
 <script src="material-color-utilities.js"></script>
 <script src="material3-theme.js"></script>
@@ -894,5 +897,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="winter-snow.js"></script>
 <script src="settings-preview.js"></script>
 <script src="vinyl3d.js"></script>
+<script src="colonization.js"></script>
+<script src="voice-command.js"></script>
+<script src="voice-command-ui.js"></script>
 </body>
 </html>

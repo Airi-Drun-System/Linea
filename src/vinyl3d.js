@@ -91,7 +91,7 @@
     }catch{textureReady=false;return false;}
   }
   function enabled(){
-    return root.dataset.vinylCovers==='true'&&root.dataset.vinyl3d!=='false'&&root.dataset.uiStyle!=='soundcloud'&&!stage.classList.contains('yt')&&!stage.classList.contains('local-video')&&document.body.dataset.lite!=='2';
+    return root.dataset.vinylCovers==='true'&&root.dataset.vinyl3d!=='false'&&root.dataset.uiStyle!=='soundcloud'&&!stage.classList.contains('yt')&&!stage.classList.contains('local-video')&&document.body.dataset.lite!=='2'&&!document.body.classList.contains('ln-colonized');
   }
   function spinning(){return root.dataset.vinylPlaying==='true'&&root.dataset.motion!=='reduced'&&!reducedQuery.matches;}
   function schedule(){if(!raf&&!document.hidden)raf=requestAnimationFrame(draw);}
@@ -132,7 +132,7 @@
   new MutationObserver(refresh).observe(art,{attributes:true,attributeFilter:['src']});
   new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['data-vinyl-covers','data-vinyl3d','data-ui-style','data-vinyl-playing','data-motion','data-player-layout','style']});
   new MutationObserver(refresh).observe(stage,{attributes:true,attributeFilter:['class']});
-  new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-lite']});
+  new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-lite','class']});
   new ResizeObserver(refresh).observe(host);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;last=0;}else refresh();});
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();res=null;textureReady=false;failed=true;host.classList.remove('ln-vinyl3d-active');if(raf)cancelAnimationFrame(raf);raf=0;last=0;});
