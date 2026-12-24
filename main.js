@@ -25,7 +25,7 @@ function createWindow() {
     backgroundColor: '#09090D',
     title: 'Linea',
     frame: false, // своя шапка вместо системной полоски с заголовком
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'src', 'sc-brand.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -170,7 +170,7 @@ app.whenReady().then(() => { logLine('Linea запущен', app.getVersion(), p
 // ==================== значок в трее ====================
 let tray = null, quitting = false;
 const prefs = { icon: 'grey', tray: true, trayTold: false };
-const iconPath = (n) => path.join(__dirname, 'src', 'icons', `${/^[a-z]+$/.test(n) ? n : 'grey'}.png`);
+const iconPath = () => path.join(__dirname, 'src', 'sc-brand.png');
 function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function quitAll() { quitting = true; app.quit(); }
 function makeTray() {
