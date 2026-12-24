@@ -164,6 +164,104 @@ function loudness(L, R, rate) {
 // сколько дБ добавить песне: тянем к −14 дБ; тише чем на 12 дБ не делаем, а громче — только пока пики не упрутся
 // в потолок (пик меряем на 8 кГц, он чуть занижен — отсюда запас 2 дБ)
 const normDb = (rms, peak) => Math.max(-12, Math.min(-14 - rms, 6, Math.max(0, -2 - peak)));
+
+// Per-track K-weighted integrated loudness, using BS.1770's two biquads,
+// 400 ms blocks / 100 ms hops and -70 LUFS / relative -10 LU gating.
+// Decoded/resampled PCM sample peak only (not a certified true-peak meter).
+const LOUDNESS_VERSION = 2;
+function createLoudnessMeter(rate, channelCount) {
+  if (!Number.isFinite(rate) || rate < 16000 || rate > 192000 ||
+      !Number.isInteger(channelCount) || channelCount < 1 || channelCount > 2) return null;
+  // De Man coefficients reproduce the published 48 kHz K-weighting response
+  // and adapt its shelf/high-pass for a different analysis sample rate.
+  const shelfK = Math.tan(Math.PI * 1681.974450955533 / rate), shelfQ = 0.7071752369554196;
+  const vh = 10 ** (3.999843853973347 / 20), vb = vh ** 0.4996667741545416;
+  const sa = 1 + shelfK / shelfQ + shelfK * shelfK;
+  const shelf = [(vh + vb * shelfK / shelfQ + shelfK*shelfK) / sa,
+    2 * (shelfK*shelfK - vh) / sa,
+    (vh - vb * shelfK / shelfQ + shelfK*shelfK) / sa,
+    2 * (shelfK*shelfK - 1) / sa, (1 - shelfK / shelfQ + shelfK*shelfK) / sa];
+  const hpK = Math.tan(Math.PI * 38.13547087602444 / rate), hpQ = 0.5003270373238773;
+  const ha = 1 + hpK / hpQ + hpK*hpK;
+  const hp = [1, -2, 1, 2 * (hpK*hpK - 1) / ha, (1 - hpK / hpQ + hpK*hpK) / ha];
+  // Transposed direct form II: persistent filter state across yielded chunks.
+  const filter = ([b0,b1,b2,a1,a2]) => {
+    let z1 = 0, z2 = 0;
+    return (x) => { const y = b0*x + z1; z1 = b1*x - a1*y + z2; z2 = b2*x - a2*y; return y; };
+  };
+  const stages = Array.from({length: channelCount}, () => [filter(shelf), filter(hp)]);
+  const hop = Math.round(rate * .1), ring = new Float64Array(4), blocks = [];
+  let peak = 0, hopE = 0, hopN = 0, ringAt = 0, hops = 0, totalE = 0, frames = 0, invalid = false;
+  const db = e => e > 0 ? -0.691 + 10*Math.log10(e) : -Infinity;
+  return {
+    push(channels, start = 0, end = channels?.[0]?.length) {
+      if (invalid || !Array.isArray(channels) || channels.length !== channelCount ||
+          !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start ||
+          channels.some(c => !c || end > c.length)) { invalid = true; return false; }
+      for (let i=start; i<end; i++) {
+        let energy = 0;
+        for (let c=0; c<channelCount; c++) {
+          const x = channels[c][i];
+          if (!Number.isFinite(x)) { invalid = true; return false; }
+          peak = Math.max(peak, Math.abs(x));
+          const y = stages[c][1](stages[c][0](x));
+          energy += y*y;
+        }
+        if (!Number.isFinite(energy)) { invalid = true; return false; }
+        totalE += energy; frames++; hopE += energy;
+        if (++hopN === hop) {
+          ring[ringAt] = hopE; ringAt = (ringAt + 1) % 4; hops++;
+          if (hops >= 4) blocks.push((ring[0]+ring[1]+ring[2]+ring[3])/(4*hop));
+          hopE = 0; hopN = 0;
+        }
+      }
+      return true;
+    },
+    finish() {
+      if (invalid || !frames || !Number.isFinite(totalE)) return null;
+      const all = blocks.length ? blocks : [totalE/frames]; // sub-400 ms clip approximation
+      const absolute = all.filter(e => db(e) >= -70);
+      const mean = a => a.reduce((sum,e) => sum+e,0)/a.length;
+      const relative = absolute.length ? db(mean(absolute)) - 10 : -Infinity;
+      const gated = absolute.filter(e => db(e) >= relative);
+      return {v:LOUDNESS_VERSION, rate,
+        lufs:gated.length ? Math.round(db(mean(gated))*100)/100 : null,
+        // Round UP, not nearest, because this is a safety ceiling estimate.
+        peakDb:peak > 0 ? Math.max(-240,Math.ceil(20*Math.log10(peak)*100)/100) : null};
+    },
+  };
+}
+function loudV2Valid(song) {
+  const m=song?.loudV2;
+  return !!(m && m.v===LOUDNESS_VERSION && Number.isFinite(m.rate) && m.rate>=16000 && m.rate<=192000 &&
+    (m.lufs===null || Number.isFinite(m.lufs) && m.lufs>=-70.01 && m.lufs<=24) &&
+    (m.peakDb===null || Number.isFinite(m.peakDb) && m.peakDb>=-240 && m.peakDb<=24) &&
+    (m.lufs===null || m.peakDb!==null) &&
+    Number.isFinite(m.bytes) && m.bytes>0 && m.bytes===song.blob?.size);
+}
+function songPeakDb(song) {
+  if (!song || song.kind) return null;
+  if (loudV2Valid(song)) return song.loudV2.peakDb;
+  const peak=song.loud?.[1];
+  return Number.isFinite(peak) && peak>-179 && peak<=24 ? peak : null;
+}
+function songNormDb(song, enabled=true) {
+  if (!enabled || !song || song.kind) return 0;
+  if (loudV2Valid(song)) {
+    const {lufs,peakDb}=song.loudV2;
+    if (lufs===null) return peakDb===null ? 0 : Math.min(0,-2-peakDb);
+    // Preserve dynamics; never boost silence, and allow at most 6 dB gain.
+    // The 2 dB sample-peak margin is conservative but not true-peak limiting.
+    return Math.min(Math.max(-24,Math.min(6,-14-lufs)), -2-peakDb);
+  }
+  // Older cache is an unweighted low-rate RMS estimate only. Keep previous
+  // playback until the selected song has been remeasured, without reimporting.
+  const old=song.loud;
+  if (!Array.isArray(old) || !Number.isFinite(old[0]) || !Number.isFinite(old[1]) ||
+      old[0]<=-70 || old[0]>24 || old[1]<=-179 || old[1]>24) return 0;
+  return Math.min(normDb(...old),-2-old[1]);
+}
+
 // ссылка → что это: видео/плейлист YouTube, трек/плейлист SoundCloud или прямая ссылка на файл
 function parseNetUrl(raw) {
   let u;
@@ -359,4 +457,4 @@ function artworkPalette(data){
   const accent=mix(primary,[220,220,224],.34);
   return [hex(accent),hex(mix(other,primary,.4)),hex(mix(primary,[18,20,27],.58)),hex(mix(avg,[30,33,40],.45))];
 }
-if (typeof module !== 'undefined') module.exports = { artworkPalette, lyricWordProgress, catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };
+if (typeof module !== 'undefined') module.exports = { artworkPalette, lyricWordProgress, catalogUrl, catalogRadioUrl, catalogAllowed, catalogParse, catalogRadioIds, lyricsSearchUrl, lyricsTitle, lrclibFind, hashStr, rng, fmtDur, cleanName, parseLRC, lineAt, retextLine, peaks, voiceEnv, autoLyrics, loudness, normDb, createLoudnessMeter, loudV2Valid, songNormDb, songPeakDb, fpsSlow, md5, fmSig, fmNeed, sameSong, netOk, parseNetUrl, splitTitle };

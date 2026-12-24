@@ -8,7 +8,7 @@ const store = {
 };
 const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
-const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
+const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if(!settings.fontCollectionV1){
   if(settings.uiFont==='system')settings.uiFont='neo';
@@ -748,6 +748,7 @@ function renderSongs() {
       e.stopPropagation();
       if (s.feed) { like(s); return; }
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Убрать?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 2500); return; }
+      retiredAnalysis.add(s); // cancel in-flight waveform/loudness writes
       await DB.del(s.id);
       songs.splice(songs.indexOf(s), 1);
       for (let i = manualQueue.length - 1; i >= 0; i--) if (manualQueue[i].id === s.id) manualQueue.splice(i, 1);
@@ -1015,6 +1016,7 @@ function renderBgDlg() {
   $('xfSel').value = String(settings.xfade || 0);
   document.querySelectorAll('#eqSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.eq) === (settings.eq || 0)));
   $('normOn').checked = settings.norm !== false;
+  syncBassControl();
   renderFxControls();
   document.querySelectorAll('.icoB').forEach((b) => b.classList.toggle('on', b.dataset.ico === (settings.icon || 'grey')));
   $('accAuto').classList.toggle('on', !settings.accent);
@@ -1127,24 +1129,38 @@ $('bgSongFile').addEventListener('change', (e) => {
 $('liteOff').addEventListener('click', () => { liteSet(LITE_MIN); renderBgDlg(); });
 $('xfSel').addEventListener('change', () => { settings.xfade = Number($('xfSel').value); saveSettings(); });
 document.querySelectorAll('#eqSeg button').forEach((b) => b.addEventListener('click', () => { settings.eq = Number(b.dataset.eq); saveSettings(); soundFx(); renderBgDlg(); }));
-$('normOn').addEventListener('change', () => { settings.norm = $('normOn').checked; saveSettings(); soundFx(); });
+$('normOn').addEventListener('change', () => { settings.norm = $('normOn').checked; saveSettings(); soundFx(); if (settings.norm && cur?.blob) waveOf(cur); });
+function syncBassControl() {
+  const db = LNBassFx.clampDb(settings.bassBoost);
+  $('bassBoost').value = String(db);
+  $('bassBoostV').textContent = LNBassFx.label(db);
+  $('bassBoost').setAttribute('aria-valuetext', LNBassFx.label(db));
+}
+$('bassBoost').addEventListener('input', () => {
+  settings.bassBoost = LNBassFx.clampDb($('bassBoost').value);
+  saveSettings(); syncBassControl(); soundFx();
+});
 $('keysG').addEventListener('change', () => setGlobalKeys($('keysG').checked));
 $('ovOn').addEventListener('change', () => { settings.overlay = $('ovOn').checked; saveSettings(); ovMove = false; ovApply(); renderBgDlg(); });
 $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); renderBgDlg(); });
 
 // ==================== воспроизведение ====================
-let actx = null, analyser = null, freq = null;
+let actx = null, analyser = null, freq = null, bassGuard = null;
 // эквалайзер и выравнивание громкости — только на своих деках: SoundCloud и YouTube играют в своём плеере в мостике,
 // до их звука WebAudio не дотягивается
 const EQ = [[0, 0, 0, 0], [6, 0, 1, -4], [-3, 4, 1, -2], [-6, 1, -4, 0]]; // низ, середина, верх, запас против перегруза
 const deckSong = new Map(), deckFx = new Map();
 function soundFx(tc = 0.1) {
   if (!actx) return;
-  const p = EQ[settings.eq || 0], now = actx.currentTime;
-  for (const [d, { f, n }] of deckFx) {
-    const s = deckSong.get(d), db = p[3] + (settings.norm !== false && s && s.loud ? normDb(...s.loud) : 0);
-    f.forEach((x, i) => x.gain.setTargetAtTime(p[i], now, tc));
-    n.gain.setTargetAtTime(10 ** (db / 20), now, tc);
+  const p = EQ[settings.eq || 0] || EQ[0], now = actx.currentTime;
+  const boost = LNBassFx.clampDb(settings.bassBoost);
+  bassGuard.setEnabled(boost > 0, now, tc);
+  for (const [d, { f, bass, n }] of deckFx) {
+    const s = deckSong.get(d), db = p[3] + songNormDb(s, settings.norm !== false);
+    f.forEach((x, i) => LNBassFx.ramp(x.gain, p[i], now, tc));
+    LNBassFx.ramp(bass.gain, boost, now, tc);
+    const safeDb = (Number.isFinite(db) ? db : 0) + LNBassFx.headroomDb(boost, p, db, LNBassFx.peakOf(s));
+    LNBassFx.ramp(n.gain, 10 ** (safeDb / 20), now, tc);
   }
 }
 const PATH = LN_ICON_PATHS;
@@ -1159,11 +1175,13 @@ function play(fadeIn) {
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.7;
     freq = new Uint8Array(analyser.frequencyBinCount);
+    bassGuard = LNBassFx.createGuard(actx, analyser);
     decks.forEach((d) => {
       const f = [['lowshelf', 120], ['peaking', 2500], ['highshelf', 8000]].map(([type, frequency]) => new BiquadFilterNode(actx, { type, frequency, Q: 0.9 }));
+      const bass = new BiquadFilterNode(actx, { type: "lowshelf", frequency: LNBassFx.SHELF_HZ, gain: 0 });
       const n = actx.createGain(), g = actx.createGain();
-      [actx.createMediaElementSource(d), ...f, n, g, analyser].reduce((a, b) => a.connect(b));
-      deckFx.set(d, { f, n }); deckGain.set(d, g);
+      [actx.createMediaElementSource(d), ...f, bass, n, g, bassGuard.input].reduce((a, b) => a.connect(b));
+      deckFx.set(d, { f, bass, n }); deckGain.set(d, g);
     });
     analyser.connect(actx.destination);
     soundFx(0);
@@ -1957,28 +1975,74 @@ setInterval(() => { if (sleepAt) { if (Date.now() >= sleepAt) sleepStop(); else 
 // ==================== волна, скорость, режимы, сдвиг слов ====================
 let waveDirty = true, wavePx = -1, waveQ = Promise.resolve();
 // песни разбираем по одной и только текущую: быстрое листание не должно запускать десяток декодеров сразу
-function waveOf(song) { waveQ = waveQ.then(() => song === cur && analyze(song)).catch(() => {}); }
-async function analyze(song) {
-  const auto = autoNeed(song);
-  if (!decodable(song) || (song.wave && song.loud && !auto)) return;
-  // 8 кГц хватает и волне, и полосе голоса (до 3400 Гц), и считается быстро
-  const buf = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await song.blob.arrayBuffer()).catch(() => null);
-  if (!buf) return; // не декодируется — останется ровная полоска
-  const ch = buf.getChannelData(0), ch2 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
-  if (!song.wave) song.wave = peaks(ch, 200);
-  window.scDesktopRender?.();
-  if (!song.loud) song.loud = loudness(ch, ch2, 8000);
-  let made = false;
-  if (auto && autoNeed(song)) { // пока декодировали, слова могли найтись или их разметили вручную
-    const lines = autoLyrics(voiceEnv(ch, ch2, 8000), song.plain);
-    if (lines.length) { Object.assign(song, { lyrics: lines, lyrOff: 0, lyrAuto: true }); made = true; }
-  }
-  saveSong(song);
-  if (song !== cur) return;
-  waveDirty = true;
-  soundFx();
-  if (made) { renderLines(); renderSongs(); }
+const loudAttempted = new WeakMap(), retiredAnalysis = new WeakSet();
+function waveOf(song) {
+  const generation = loadGeneration, blob = song.blob;
+  const active = () => song===cur && generation===loadGeneration && song.blob===blob && songs.includes(song) && !retiredAnalysis.has(song);
+  waveQ = waveQ.then(() => active() && analyze(song, blob, active)).catch(() => {});
 }
+// Use a known duration and compressed-size ceiling before decoding full PCM;
+// on larger/unknown-duration or multichannel sources retain legacy RMS gain.
+function loudV2Rate(song) {
+  const ms=Number(song.duration);
+  if (!decodable(song) || !Number.isFinite(ms) || ms<=0 || ms>480000 ||
+      song.blob.size>32*1024*1024) return 0;
+  return ms<=240000 ? 48000 : 24000;
+}
+async function measureSongLoudness(song, blob, rate, active) {
+  if (!active()) return null;
+  const encoded=await blob.arrayBuffer().catch(()=>null);
+  if (!encoded || !active()) return null;
+  const buf=await new OfflineAudioContext(1,1,rate).decodeAudioData(encoded).catch(()=>null);
+  if (!buf || !active() || buf.numberOfChannels<1 || buf.numberOfChannels>2 ||
+      !Number.isFinite(buf.length) || buf.length*buf.numberOfChannels*4>100*1024*1024) return null;
+  const meter=createLoudnessMeter(buf.sampleRate,buf.numberOfChannels);
+  if (!meter) return null;
+  const channels=Array.from({length:buf.numberOfChannels},(_,i)=>buf.getChannelData(i));
+  const chunk=Math.round(buf.sampleRate*2);
+  for (let i=0;i<buf.length;i+=chunk) {
+    if (!active() || !meter.push(channels,i,Math.min(i+chunk,buf.length))) return null;
+    // Yield between small PCM chunks so the playback UI remains responsive.
+    if (i+chunk<buf.length) await new Promise(r=>setTimeout(r,0));
+  }
+  const measured=meter.finish();
+  return measured && active() ? {...measured,bytes:blob.size} : null;
+}
+async function analyze(song, blob, active) {
+  if (!decodable(song) || !active()) return;
+  const auto=autoNeed(song);
+  const oldNeeded=!song.wave || !song.loud || auto;
+  let changed=false, made=false;
+  if (oldNeeded) {
+    // Preserve the existing waveform and lyric alignment analysis at 8 kHz.
+    const buf=await new OfflineAudioContext(1,1,8000).decodeAudioData(await blob.arrayBuffer()).catch(()=>null);
+    if (!active()) return;
+    if (buf) {
+      const ch=buf.getChannelData(0), ch2=buf.numberOfChannels>1 ? buf.getChannelData(1) : null;
+      if (!song.wave) { song.wave=peaks(ch,200); changed=true; }
+      if (!song.loud) { song.loud=loudness(ch,ch2,8000); changed=true; }
+      if (auto && autoNeed(song)) {
+        const lines=autoLyrics(voiceEnv(ch,ch2,8000),song.plain);
+        if (lines.length) { Object.assign(song,{lyrics:lines,lyrOff:0,lyrAuto:true}); changed=true; made=true; }
+      }
+    }
+    if (changed && active()) {
+      saveSong(song); waveDirty=true; soundFx(); window.scDesktopRender?.();
+      if (made) { renderLines(); renderSongs(); }
+    }
+  }
+  const rate=loudV2Rate(song);
+  if (settings.norm===false || !rate || loudV2Valid(song) || loudAttempted.get(song)===blob || !active()) return;
+  // Recheck selection after each await, so a deleted/replaced/retired track
+  // cannot overwrite cached data or adjust the gains of another deck.
+  const measured=await measureSongLoudness(song,blob,rate,active).catch(()=>null);
+  if (!active()) return;
+  loudAttempted.set(song,blob); // avoid repeatedly decoding an unsupported file in this session
+  if (!measured) return;
+  song.loudV2=measured;
+  saveSong(song); soundFx(.35);
+}
+
 // полоса перемотки: сыгранная часть — живая волна (как загрузка в Google Play), по ней бежит котокролик;
 // под мышкой полоса плавно «вырастает» в столбики битов
 let waveMorph = 0, waveHover = false, waveAmp = 0, waveLast = performance.now(), wavePhase = 0;
