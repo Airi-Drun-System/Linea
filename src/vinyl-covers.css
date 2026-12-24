@@ -37,3 +37,27 @@
 :root:not([data-ui-style="soundcloud"]):not([data-motion="reduced"])[data-vinyl-covers="true"][data-vinyl-playing="true"] body:not([data-lite="2"]) .stage:not(.yt):not(.local-video) #coverImg {
  animation-play-state:running;
 }
+/* Drive both axes from one diameter: max-width/max-height must never squash a record. */
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+ --ln-disc-size:min(94cqw,94cqh,calc(100cqh * var(--cover-scale,1)),calc(420px * var(--cover-scale,1)));
+ width:var(--ln-disc-size)!important;height:var(--ln-disc-size)!important;
+ max-width:none!important;max-height:none!important;min-width:0;min-height:0;aspect-ratio:1;box-sizing:border-box;
+}
+:root.mobile:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+ --ln-disc-size:min(94cqw,94cqh,calc(100cqw * var(--cover-scale,1)),calc(100cqh * var(--cover-scale,1)),560px);
+}
+@container (min-width:680px) and (min-height:240px){
+ :root[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video):is(.lyrOn,.noLyrics) .cover{
+  --ln-disc-size:min(calc(34cqw * var(--cover-scale,1)),calc(75cqh * var(--cover-scale,1)),45cqw,94cqh,430px);
+ }
+}
+@media(min-width:920px) and (min-height:760px){
+ :root:not(.mobile):not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+  --ln-disc-size:min(calc(89cqh * var(--cover-scale,1)),calc(89cqw * var(--cover-scale,1)),94cqw,94cqh,820px);
+ }
+ @container (min-width:680px) and (min-height:240px){
+  :root:not(.mobile)[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video):is(.lyrOn,.noLyrics) .cover{
+   --ln-disc-size:min(calc(53cqw * var(--cover-scale,1)),calc(89cqh * var(--cover-scale,1)),46cqw,94cqh,780px);
+  }
+ }
+}
