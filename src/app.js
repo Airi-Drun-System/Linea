@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -1433,6 +1433,7 @@ if ('mediaSession' in navigator) {
 
 // ==================== слова ====================
 let lineIdx = -2, sungN = -1, lyricFillCache = [], editing = false, sync = null, seeking = false, lastCur = '', kick = 0, bassAvg = 0;
+let lyricLayoutDirty=true;
 const searching = new Map();
 let lyricDialogSong=null, lyricDialogGeneration=0;
 const lyricsVisible=s=>!!s&&!s.lyrHidden;
@@ -1467,9 +1468,11 @@ function renderLines() {
   $('offV').textContent = offText();
   lines.forEach((l) => {
     const el = document.createElement('div');
-    const timed=Array.isArray(l.words)&&l.words.length>0;
-    const tokens=!sync&&l.text?(timed?l.words.map(w=>w.text):l.text.trim().split(/\s+/)):null;
-    el.className='ln'+(l.text?'':' gap')+(tokens?' wl':'')+(tokens&&!timed?' estimated':'');
+    const mode=settings.lyricTiming||'auto';
+    const timed=mode!=='line'&&!cur?.lyrAuto&&!l.estimatedWords&&Array.isArray(l.words)&&l.words.length>0;
+    const estimate=mode==='estimate'&&!timed;
+    const tokens=!sync&&l.text&&(timed||estimate)?(timed?l.words.map(w=>w.text):l.text.trim().split(/\s+/)):null;
+    el.className='ln'+(l.text?'':' gap')+(tokens?' wl':'')+(tokens?(timed?' timed':' estimated'):'');
     if(tokens){
       el.lyricWeights=tokens.map(w=>Array.from(w).length||1);
       tokens.forEach((word,k)=>{
@@ -1484,10 +1487,14 @@ function renderLines() {
     box.appendChild(el);
   });
   box.style.transform = '';
+  lyricLayoutDirty=true;
   lineIdx = -2;
   sungN = -1;lyricFillCache=[];
 }
 // опечатка в словах — двойной клик по строке, правишь текст, Enter; время слов сохраняется
+const lyricResizeObserver=new ResizeObserver(()=>{lyricLayoutDirty=true;});
+lyricResizeObserver.observe($('lyr'));lyricResizeObserver.observe($('lines'));
+document.fonts?.addEventListener?.('loadingdone',()=>{lyricLayoutDirty=true;});
 function editLine(el, l) {
   if (editing) return;
   editing = true;
@@ -2120,8 +2127,8 @@ setInterval(() => {
     if (i >= 0) {
       const l = L[i], nx = L.slice(i + 1).find((x) => x.text);
       st = { i, text: l.text, next: nx ? nx.text : '', color: (cur.pal || [])[0] };
-      if (l.words) { st.words = l.words.map((w) => w.text); st.sung = l.words.filter((w) => w.t <= lt).length; }
-      else { const end = i + 1 < L.length ? L[i + 1].t : l.t + 4000; st.p = Math.min(1, (lt - l.t) / Math.max(400, Math.min(end - l.t, 7000) * 0.85)); }
+      if (settings.lyricTiming!=='line'&&!cur.lyrAuto&&!l.estimatedWords&&l.words?.length) { st.words = l.words.map((w) => w.text); st.sung = l.words.filter((w) => w.t <= lt).length; }
+      else if(settings.lyricTiming==='estimate') { const end = i + 1 < L.length ? L[i + 1].t : l.t + 4000; st.p = Math.min(1, (lt - l.t) / Math.max(400, Math.min(end - l.t, 7000) * 0.85)); } else st.p=1;
     }
   }
   const key = JSON.stringify(st);
@@ -2314,7 +2321,7 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' : 'dark') : settings.theme || 'dark');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
-const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion'];
+const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion','lyricColor','lyricTiming'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers'];
 function renderAppearanceControls() {
@@ -2334,6 +2341,8 @@ function applyAppearance() {
   root.dataset.uiFont = ['neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'neo';
   root.dataset.lyricFont = ['code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'code';
   root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
+  root.dataset.lyricColor = ['accent','gradient','plain'].includes(settings.lyricColor)?settings.lyricColor:'accent';
+  root.dataset.lyricTiming = ['auto','line','estimate'].includes(settings.lyricTiming)?settings.lyricTiming:'auto';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
@@ -2344,7 +2353,7 @@ function applyAppearance() {
   waveDirty = true; lineIdx = -2;
   window.scDesktopApply?.();
 }
-for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); });
+for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines(); });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
   settings.uiStyle = b.dataset.styleChoice;
   $('uiStyle').value = settings.uiStyle;
@@ -2355,7 +2364,7 @@ for (const [id,suffix] of Object.entries(APPEARANCE_RANGES)) {
   $(id).addEventListener('change', () => { settings[id] = Number($(id).value); saveSettings(); applyAppearance(); });
 }
 for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
-$('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); });
+$('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); renderLines(); });
 
 const localFontSlots = {
   ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'system',weight:'400'},
@@ -2578,10 +2587,12 @@ function frame(now) {
 
   if (waveDirty || !audio.paused || seeking || waveHover || (!scStatic && (waveAmp > .01 || Math.abs(waveMorph - (settings.waveStyle === 'bars' ? 1 : 0)) > .01))) { drawWave(); waveDirty = false; }
   const L = lyricsOf(cur), els = $('lines').children;
-  const lt = t - ((cur && cur.lyrOff) || 0); // слова со сдвигом
+  const lyricTime=seeking&&Number.isFinite(audio.duration)&&audio.duration>0?Number($('seek').value)/1000*audio.duration*1000:t;
+  const lt = lyricTime - ((cur && cur.lyrOff) || 0); // слова со сдвигом
   if (editing || !els.length || (!sync && (!L || !lyricsVisible(cur)))) return;
   const i = sync ? sync.i : lineAt(L, lt);
-  if (i !== lineIdx) {
+  const previousLine=lineIdx,changed=i!==lineIdx;
+  if (changed) {
     lineIdx = i;
     sungN = -1;lyricFillCache=[];
     for (let k=0;k<els.length;k++){
@@ -2593,16 +2604,22 @@ function frame(now) {
         for(const sp of els[k].children){sp.classList.remove('sung','current');sp.style.removeProperty('--word-fill');}
       }
     }
-    const el = els[Math.max(0, Math.min(els.length - 1, i))];
-    $('lines').style.transform = `translateY(${-(el.offsetTop + el.offsetHeight / 2)}px)`;
   }
-  if (!sync && i >= 0 && L[i].words?.length) {
+  if(changed||lyricLayoutDirty){
+    const box=$('lines'),el=els[Math.max(0,Math.min(els.length-1,i))];
+    const jump=lyricLayoutDirty||seeking||previousLine<0||Math.abs(i-previousLine)>1||i<previousLine;
+    if(jump)box.classList.add('ln-lyric-jump');
+    box.style.transform = `translateY(${-(el.offsetTop + el.offsetHeight / 2)}px)`;
+    if(jump)requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.remove('ln-lyric-jump')));
+    lyricLayoutDirty=false;
+  }
+  if (!sync && i >= 0 && els[i]?.classList.contains('timed') && L[i].words?.length) {
     // слово загорается в момент, когда его поют
     const W = L[i].words;
     let n = 0;
     while (n < W.length && W[n].t <= lt) n++;
     if (n !== sungN) { sungN = n; [...els[i].children].forEach((sp, k) => { sp.classList.toggle('sung', k < n); sp.classList.toggle('current', k === n - 1); }); }
-  } else if (!sync && i >= 0 && els[i].lyricWeights) {
+  } else if (!sync && i >= 0 && els[i]?.classList.contains('estimated') && els[i].lyricWeights) {
     // Fill each word in reading order, including across wrapped visual rows.
     const end=i+1<L.length?L[i+1].t:L[i].t+4000;
     const progress=(lt-L[i].t)/Math.max(1,end-L[i].t);

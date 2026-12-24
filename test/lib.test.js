@@ -26,6 +26,10 @@ const { parseLRC, lineAt, fmtDur, cleanName, retextLine, peaks, voiceEnv, autoLy
 const L = parseLRC('[ar:x]\n[00:01.50]раз\n[00:00.20][00:03.00]два\nбез метки\n[01:02.5]три');
 assert.deepStrictEqual(L.map((l) => [Math.round(l.t), l.text]), [[200, 'два'], [1500, 'раз'], [3000, 'два'], [62500, 'три']]);
 assert.strictEqual(parseLRC('[offset:+500]\n[00:02.00]x')[0].t, 1500);
+assert.deepStrictEqual(parseLRC('[00:01.00]<00:01.20>One <00:01.60>two <00:02.00>')[0],{t:1000,text:'One two',words:[{text:'One',t:1200},{text:'two',t:1600}]});
+assert.strictEqual(parseLRC('[00:02.00]x\n[offset:+500]')[0].t,1500);
+assert.deepStrictEqual(parseLRC('[00:01.00][00:05.00]<00:01.20>One <00:01.60>two').map(l=>l.words.map(w=>w.t)),[[1200,1600],[5200,5600]]);
+assert.strictEqual(parseLRC('[00:01.00]<00:02.00>One <00:01.00>two')[0].words,undefined);
 assert.strictEqual(lineAt(L, 0), -1);
 assert.strictEqual(lineAt(L, 1500), 1);
 assert.strictEqual(lineAt(L, 99999), 3);

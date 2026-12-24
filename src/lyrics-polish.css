@@ -1,0 +1,15 @@
+/* Precise line/word highlighting; interpolation is opt-in. */
+:root{--ln-lyric-active:color-mix(in srgb,var(--a1) 65%,var(--fg));--ln-lyric-second:color-mix(in srgb,var(--a3) 62%,var(--fg));--ln-lyric-unsung:rgba(var(--fg-rgb),.58)}
+:root[data-ui-style="md3"]{--ln-lyric-active:var(--m3-primary);--ln-lyric-second:var(--m3-tertiary)}
+:root[data-lyric-color="plain"]{--ln-lyric-active:var(--fg);--ln-lyric-second:var(--fg)}
+#stage .lyr .lines{transition-duration:.36s}
+#stage .lyr .lines.ln-lyric-jump{transition:none!important}
+#stage .lyr .ln.on:not(.wl):not([contenteditable=true]){color:var(--ln-lyric-active);filter:none;text-shadow:none}
+#stage .lyr .ln.on.wl{color:var(--ln-lyric-unsung)}
+#stage .lyr .ln.on.timed .w.sung{color:var(--ln-lyric-active);text-shadow:none}
+#stage .lyr .ln.on.timed .w.current{color:var(--ln-lyric-active);text-shadow:0 0 13px color-mix(in srgb,var(--ln-lyric-active) 25%,transparent)}
+#stage .lyr .ln.on.estimated .w{color:transparent;background:linear-gradient(90deg,var(--ln-lyric-active) var(--word-fill,0%),var(--ln-lyric-unsung) var(--word-fill,0%));-webkit-background-clip:text;background-clip:text}
+:root[data-lyric-color="gradient"] #stage .lyr .ln.on:not(.wl):not([contenteditable=true]),
+:root[data-lyric-color="gradient"] #stage .lyr .ln.on.timed .w.sung{color:transparent;background:linear-gradient(100deg,var(--ln-lyric-active),var(--ln-lyric-second));-webkit-background-clip:text;background-clip:text}
+:root[data-motion="reduced"] #stage .lyr .lines,:root[data-lyric-motion="quiet"] #stage .lyr .lines{transition:none}
+:root[data-motion="reduced"] #stage .lyr .ln.on .w.current,:root[data-lyric-motion="quiet"] #stage .lyr .ln.on .w.current,body[data-lite="2"] #stage .lyr .ln.on .w.current{text-shadow:none}

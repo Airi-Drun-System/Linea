@@ -636,6 +636,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="settings-preview.css">
 <link rel="stylesheet" href="material3-expressive.css">
 <link rel="stylesheet" href="mobile-edge.css">
+<link rel="stylesheet" href="lyrics-polish.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -795,6 +796,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <button class="chipB" id="clearUiFont" type="button">Убрать свой шрифт</button><button class="chipB" id="clearLyricFont" type="button">Убрать свой шрифт</button>
 <p class="small" id="localFontStatus" role="status">Шрифты хранятся только на этом устройстве.</p>
 </div><label class="field">Движение слов<select id="lyricMotion"><option value="flow">Мягкое движение</option><option value="quiet">Без движения слов</option></select></label>
+<label class="field">Цвет слов<select id="lyricColor"><option value="accent">Акцент обложки</option><option value="gradient">Два цвета</option><option value="plain">Нейтральный</option></select></label>
+<label class="field">Синхронизация слов<select id="lyricTiming"><option value="auto">Точно по файлу LRC</option><option value="line">Целыми строками</option><option value="estimate">Примерное караоке</option></select></label>
 <label class="field">Выравнивание текста<select id="lyricAlign"><option value="auto">Автоматически</option><option value="left">По левому краю</option><option value="center">По центру</option></select></label>
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>

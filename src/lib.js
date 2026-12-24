@@ -10,26 +10,35 @@ const cleanName = (n) => n.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').tr
 
 // слова в формате .lrc: [мм:сс.сс] строка; несколько меток на строке и [offset:] тоже понимаем
 function parseLRC(textIn) {
-  const lines = [];
-  let offset = 0;
-  for (const raw of textIn.split(/\r?\n/)) {
-    const off = raw.match(/^\[offset:\s*([+-]?\d+)\]/i);
-    if (off) { offset = Number(off[1]); continue; }
-    const tags = [...raw.matchAll(/\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
-    if (!tags.length) continue;
-    const words = raw.replace(/\[[^\]]*\]/g, '').replace(/<[^>]*>/g, '').trim();
-    for (const m of tags) {
-      const frac = m[3] ? Number(m[3]) / Math.pow(10, m[3].length) : 0;
-      lines.push({ t: (Number(m[1]) * 60 + Number(m[2]) + frac) * 1000 - offset, text: words });
+  const source=String(textIn||''), lines=[];
+  const offsets=[...source.matchAll(/^\s*\[offset:\s*([+-]?\d+)\]/gim)];
+  const offset=offsets.length?Number(offsets.at(-1)[1]):0;
+  const ms=m=>(Number(m[1])*60+Number(m[2]))*1000+(m[3]?Number(m[3])*1000/Math.pow(10,m[3].length):0);
+  for(const raw of source.split(/\r?\n/)){
+    const tags=[...raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    if(!tags.length)continue;
+    const body=raw.replace(/\[[^\]]*\]/g,'');
+    const text=body.replace(/<[^>]*>/g,'').trim();
+    const inline=[...body.matchAll(/<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g)];
+    let words=[];
+    if(inline.length){
+      const prefix=body.slice(0,inline[0].index).replace(/<[^>]*>/g,'').trim();
+      if(prefix)words.push({t:ms(tags[0]),text:prefix});
+      inline.forEach((m,i)=>{const chunk=body.slice(m.index+m[0].length,i+1<inline.length?inline[i+1].index:body.length).replace(/<[^>]*>/g,'').trim();if(chunk)words.push({t:ms(m),text:chunk});});
+      if(!words.length||words.some((w,i)=>w.t<ms(tags[0])||(i>0&&w.t<words[i-1].t)))words=[];
+    }
+    for(const m of tags){
+      const t=ms(m)-offset, line={t,text};
+      if(words.length)line.words=words.map(w=>({text:w.text,t:w.t+ms(m)-ms(tags[0])-offset}));
+      lines.push(line);
     }
   }
-  return lines.sort((a, b) => a.t - b.t);
+  return lines.sort((a,b)=>a.t-b.t);
 }
-// какая строка поётся в момент t (мс); -1 — ещё до первой
-function lineAt(lines, t) {
-  let i = -1;
-  while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
-  return i;
+function lineAt(lines,t){
+  let lo=0,hi=lines.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(lines[mid].t<=t)lo=mid+1;else hi=mid;}
+  return lo-1;
 }
 // Estimated karaoke progress for line-only LRC: consume text in reading order,
  // independently of visual wrapping. Real word timings remain separate.
@@ -48,7 +57,7 @@ function retextLine(line, text, endT) {
     const x = (k * old.length) / parts.length, i = Math.floor(x);
     return { t: Math.round(ends[i] + (ends[i + 1] - ends[i]) * (x - i)), text: p };
   });
-  return { t: line.t, text: parts.join(' '), words };
+  return { t: line.t, text: parts.join(' '), words, ...(line.estimatedWords || !line.words?.length || line.words.length!==parts.length ? {estimatedWords:true} : {}) };
 }
 // волна для полосы перемотки: n столбиков по громкости, 0..1
 function peaks(data, n) {
