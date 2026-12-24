@@ -9,6 +9,9 @@ pub struct TrayState { enabled:AtomicBool, quitting:AtomicBool }
 fn available(app:&AppHandle)->bool { app.tray_by_id("linea").is_some() }
 fn should_hide(app:&AppHandle)->bool { available(app)&&app.state::<TrayState>().enabled.load(Ordering::SeqCst) }
 fn show(app:&AppHandle) { if let Some(w)=app.get_webview_window("main"){ let _=w.show();let _=w.unminimize();let _=w.set_focus(); } }
+pub(crate) fn show_instance(app:&AppHandle){
+    if !app.state::<TrayState>().quitting.load(Ordering::SeqCst){show(app);}
+}
 fn quit(app:&AppHandle){
     let state=app.state::<TrayState>();
     if state.quitting.swap(true,Ordering::SeqCst){return}

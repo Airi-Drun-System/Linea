@@ -2,6 +2,7 @@ mod rust_update;
 mod portable_apply;
 mod migration;
 mod tray;
+mod single_instance;
 mod global_keys;
 use std::time::Duration;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -262,7 +263,16 @@ async fn catalog_json(client:tauri::State<'_,reqwest::Client>,url:String)->Resul
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Verified update helpers and startup recovery have their own transaction
+    // protocol; they must run first. Only an ordinary accepted launch may
+    // configure the profile or enter Tauri's event loop.
     if portable_apply::maybe_helper(){return;}
+    let instance=match single_instance::acquire(){
+        Ok(Some(owner))=>owner,
+        Ok(None)=>return,
+        Err(e)=>{eprintln!("Linea instance: {e}");return;}
+    };
+    let activation=instance.activation();
     if let Err(e)=migration::configure_profile(){
         #[cfg(windows)] {
             #[link(name="user32")] extern "system"{fn MessageBoxW(hwnd:isize,text:*const u16,caption:*const u16,flags:u32)->i32;}
@@ -286,11 +296,20 @@ pub fn run() {
         .manage(tray::TrayState::default())
         .manage(global_keys::GlobalKeysState::default())
         .manage(rust_update::UpdateState::default())
-        .setup(|app|{if let Err(e)=tray::install(app.handle()){eprintln!("Linea tray unavailable: {e}");}Ok(())})
+        .setup(move |app|{
+            if let Err(e)=tray::install(app.handle()){eprintln!("Linea tray unavailable: {e}");}
+            let handle=app.handle().clone();
+            activation.listen(move||{
+                let target=handle.clone();
+                let _=handle.run_on_main_thread(move||tray::show_instance(&target));
+            });
+            Ok(())
+        })
         .on_window_event(tray::window_event)
         .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, migration::migration_probe, migration::migration_open, migration::migration_read, migration::migration_close, migration::migration_receipt, migration::migration_confirm, migration::pin_identity, migration::colonization_track, tray::tray_prefs, tray::tray_action, tray::tray_exit_ready, tray::tray_state, global_keys::global_keys_set, rust_update::rust_update_state, rust_update::rust_update_check, rust_update::rust_update_install, portable_apply::update_startup_ready])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
+    drop(instance);
 }
 
 #[cfg(test)]
