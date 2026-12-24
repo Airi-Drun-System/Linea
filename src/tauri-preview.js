@@ -30,7 +30,22 @@
     });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',chromeReady,{once:true});else chromeReady();
+  let stepReady=null,keysQueue=Promise.resolve(),keysEnabled=false;
   window.lnApp = Object.freeze({
+    onStep:cb=>{
+      stepReady=window.__TAURI__.event.listen('ln-global-step',e=>{if(keysEnabled&&[-1,1,'play','pause'].includes(e.payload))cb(e.payload);});
+      return stepReady;
+    },
+    globalKeys:enabled=>{
+      keysEnabled=!!enabled;
+      const requested=keysEnabled;
+      // Keep rapid toggle changes ordered and suppress any queued events after off.
+      keysQueue=keysQueue.then(async()=>{
+        try{if(!stepReady)return false;await stepReady;return await native.invoke('global_keys_set',{enabled:requested});}
+        catch(e){console.warn('Linea hotkeys:',e);return false;}
+      });
+      return keysQueue;
+    },
     colonizationTrack:async()=>{
       const raw=await native.invoke('colonization_track').catch(()=>null);
       const data=raw instanceof ArrayBuffer?new Uint8Array(raw):ArrayBuffer.isView(raw)?new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength):Array.isArray(raw)&&raw.length<=32*1024*1024+1?Uint8Array.from(raw):null;

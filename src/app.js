@@ -1041,7 +1041,8 @@ function renderBgDlg() {
   document.querySelectorAll('.pcOnly').forEach((el) => {
     const api=window.lnApp;
     const supportedRustTray=!!api?.tauriPreview&&typeof api.trayState==='function'&&!!el.querySelector('#trayOn');
-    el.hidden = !api || !!api.mobile || (!!api.tauriPreview&&!supportedRustTray);
+    const supportedRustKeys=!!api?.tauriPreview&&typeof api.globalKeys==='function'&&!!el.querySelector('#keysG');
+    el.hidden = !api || !!api.mobile || (!!api.tauriPreview&&!supportedRustTray&&!supportedRustKeys);
   });
   if (section === 'data') {
     const own = ownBytes();
@@ -2597,27 +2598,131 @@ $('sideA').addEventListener('input', () => { settings.sideA = Number($('sideA').
 applyTheme();
 
 // ==================== обновления по воздуху ====================
-async function updRefresh() {
-  if (!window.lnApp || !window.lnApp.updState) { $('verTxt').textContent = 'Версия: браузерная'; $('updChk').hidden = true; return; }
-  const st = await window.lnApp.updState();
-  $('verTxt').textContent = `Версия ${st.version}` + (st.ready ? ` · скачана ${st.ready}` : '');
-  if(window.lnApp.tauriPreview)$('verTxt').textContent='\u0412\u0435\u0440\u0441\u0438\u044f '+st.version+(st.ready?' - \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 '+st.ready:'');
+let updOperation = '', updRefreshSeq = 0, updShownVersion = null, updRustVersionLabel = '';
+const updCheckLabel = $('updChk').textContent, updGoLabel = $('updGo').textContent;
+function updSetMessage(message, kind = '') {
+  const el = $('updStatus');
+  el.textContent = message; el.dataset.kind = kind; el.hidden = !message;
+}
+function updSetPhase(phase) {
+  updOperation = phase;
+  const busy = !!phase, checking = phase === 'checking';
+  const chk = $('updChk'), go = $('updGo');
+  chk.disabled = busy; go.disabled = busy; $('updLater').disabled = busy;
+  chk.textContent = checking ? 'Проверяем…' : busy ? 'Обновление…' : updCheckLabel;
+  go.textContent = phase === 'verifying' ? 'Проверяем…' : phase === 'downloading' ? 'Загрузка…' : phase === 'restarting' ? 'Перезапуск…' : updGoLabel;
+  chk.setAttribute('aria-busy', String(checking));
+  go.setAttribute('aria-busy', String(busy && !checking));
+}
+function updClearRustReady() {
+  updShownVersion = null; $('updBar').hidden = true;
+  if (updRustVersionLabel) $('verTxt').textContent = updRustVersionLabel;
+}
+function updRenderState(st) {
+  if (!st || typeof st !== 'object') throw new Error('Update state unavailable');
+  if (window.lnApp.tauriPreview) {
+    const version = String(st.version || '');
+    const displayVersion = version.includes(' - Rust') ? version : version + ' - Rust' + (st.can ? '' : ' (подпись ещё не настроена)');
+    updRustVersionLabel = 'Версия ' + displayVersion;
+    $('verTxt').textContent = updRustVersionLabel + (st.ready ? ' - доступна ' + st.ready : '');
+    if (!st.ready) updClearRustReady();
+  } else {
+    $('verTxt').textContent = 'Версия ' + st.version + (st.ready ? ' · скачана ' + st.ready : '');
+  }
   $('updChk').hidden = !st.can;
   if (st.ready) updShow(st.ready);
 }
-function updShow(v) { $('updTxt').textContent = `Вышло обновление Linea ${v}`; $('updBar').hidden = false; }
+function updReportFailure(e, stage) {
+  updClearRustReady();
+  const raw = String(e?.message || e);
+  if (raw === 'No newer signed Rust version available') {
+    const message = 'У вас уже последняя версия Linea.';
+    updSetMessage(message, 'success'); toast(message); return;
+  }
+  let message;
+  if (raw === 'Check and approve a signed version first') message = 'Проверка версии устарела. Проверьте обновления и повторите действие.';
+  else if (/^Update HTTP \d{3}$/.test(raw)) message = 'Сервер обновлений недоступен (' + raw.replace('Update ', '') + '). Повторите позже.';
+  else if (/network error|response interrupted|timed out|timeout|failed to fetch/i.test(raw)) message = 'Не удалось связаться с сервером обновлений. Проверьте соединение и повторите.';
+  else if (/signature|digest|signed release|portable artifact|trust|oversized|redirect/i.test(raw)) message = 'Проверка безопасности обновления не пройдена. Установка отменена, повторите проверку позже.';
+  else message = stage === 'install' ? 'Не удалось установить обновление. Проверьте обновления и попробуйте снова.' : 'Не удалось проверить обновления. Попробуйте снова.';
+  updSetMessage(message, 'error'); toast(message);
+}
+async function updRefresh() {
+  if (!window.lnApp || !window.lnApp.updState) { $('verTxt').textContent = 'Версия: браузерная'; $('updChk').hidden = true; return; }
+  const isRust = !!window.lnApp.tauriPreview;
+  // Opening About while a request is pending must not erase a visible phase
+  // or repaint an older result after a new check/install has started.
+  if (isRust && updOperation) return;
+  const seq = ++updRefreshSeq;
+  try {
+    const st = await window.lnApp.updState();
+    if (isRust && (updOperation || seq !== updRefreshSeq)) return;
+    updRenderState(st);
+  } catch (e) {
+    if (isRust && !updOperation && seq === updRefreshSeq && !$('updStatus').textContent) {
+      updSetMessage('Не удалось получить статус обновления. Проверьте ещё раз.', 'error');
+    }
+  }
+}
+function updShow(v) {
+  if (window.lnApp?.tauriPreview) updShownVersion = String(v);
+  $('updTxt').textContent = 'Вышло обновление Linea ' + v; $('updBar').hidden = false;
+}
 if (window.lnApp && window.lnApp.onUpd) window.lnApp.onUpd(updShow);
-$('updGo').addEventListener('click',async()=>{
-  if(!window.lnApp?.updInstall)return;
-  if(window.lnApp.tauriPreview){
-    $('updGo').disabled=true;
-    try{trayPosition();saveSettings();await window.lnApp.updInstall();}catch(e){toast(String(e?.message||e));$('updGo').disabled=false;await updRefresh();}
-  }else window.lnApp.updInstall();
+$('updGo').addEventListener('click', async () => {
+  if (!window.lnApp?.updInstall) return;
+  if (!window.lnApp.tauriPreview) { window.lnApp.updInstall(); return; }
+  if (updOperation || !updShownVersion || $('updBar').hidden) return;
+  // User approved exactly the version shown on the banner. Native install
+  // consumes its checked token, so a stale banner cannot authorize a later
+  // installation. Refresh the signed approval before installing. Never
+  // install a changed version without another explicit click.
+  const approvedVersion = updShownVersion;
+  ++updRefreshSeq; updSetPhase('verifying');
+  const verifying = 'Проверяем подпись Linea ' + approvedVersion + '…';
+  $('updTxt').textContent = verifying; updSetMessage(verifying, 'busy');
+  let restart = false;
+  try {
+    const st = await window.lnApp.updCheck();
+    updRenderState(st);
+    if (!st.ready) {
+      const message = st.can ? 'У вас уже последняя версия Linea.' : 'Подписанные обновления не настроены.';
+      updSetMessage(message, st.can ? 'success' : 'error'); toast(message); return;
+    }
+    if (String(st.ready) !== approvedVersion) {
+      const message = 'Доступна новая версия ' + st.ready + '. Нажмите «Обновить» ещё раз, чтобы подтвердить.';
+      updSetMessage(message, 'success'); toast(message); return;
+    }
+    updSetPhase('downloading');
+    const downloading = 'Загружаем и проверяем Linea ' + approvedVersion + '…';
+    $('updTxt').textContent = downloading; updSetMessage(downloading, 'busy');
+    trayPosition(); saveSettings();
+    await window.lnApp.updInstall();
+    // Native success spawns the verified installer then exits the app.
+    // Keep controls locked until this process closes.
+    restart = true; updSetPhase('restarting');
+    const message = 'Обновление проверено. Перезапускаем Linea…';
+    $('updTxt').textContent = message; updSetMessage(message, 'busy');
+  } catch (e) { updReportFailure(e, 'install'); }
+  finally { if (!restart) updSetPhase(''); }
 });
-$('updLater').addEventListener('click',()=>{$('updBar').hidden=true;toast(window.lnApp?.tauriPreview?'\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u043e\u0442\u043b\u043e\u0436\u0435\u043d\u043e':'\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u0431\u0443\u0434\u0435\u0442 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u043f\u0440\u0438 \u0432\u044b\u0445\u043e\u0434\u0435');});
-$('updChk').addEventListener('click',async()=>{
-  if(window.lnApp?.tauriPreview){$('updChk').disabled=true;try{await window.lnApp.updCheck();await updRefresh();}catch(e){toast(String(e?.message||e));}finally{$('updChk').disabled=false;}}
-  else {await window.lnApp?.updCheck?.().catch(()=>{});setTimeout(updRefresh,4000);}
+$('updLater').addEventListener('click', () => {
+  if (window.lnApp?.tauriPreview && updOperation) return;
+  $('updBar').hidden = true;
+  toast(window.lnApp?.tauriPreview ? 'Обновление отложено' : 'Обновление будет установлено при выходе');
+});
+$('updChk').addEventListener('click', async () => {
+  if (window.lnApp?.tauriPreview) {
+    if (updOperation) return;
+    ++updRefreshSeq; updClearRustReady(); updSetPhase('checking');
+    updSetMessage('Проверяем наличие подписанных обновлений…', 'busy');
+    try {
+      const st = await window.lnApp.updCheck(); updRenderState(st);
+      updSetMessage(st.ready ? 'Найдена подписанная версия ' + st.ready + '. Готова к загрузке.' :
+        st.can ? 'У вас уже последняя версия Linea.' : 'Подписанные обновления не настроены.', st.can ? 'success' : 'error');
+    } catch (e) { updReportFailure(e, 'check'); }
+    finally { updSetPhase(''); }
+  } else { await window.lnApp?.updCheck?.().catch(() => {}); setTimeout(updRefresh, 4000); }
 });
 updRefresh();
 
