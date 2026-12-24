@@ -17,6 +17,7 @@ fn qa_root()->Option<PathBuf>{
 const MAX:usize=128*1024*1024;const META:usize=65536;
 const APPID:&str="com.vegasdev.linea";
 const REDIRECT_SHA:&str="38826c6760988cd4eae2b994b8b64b8d4e9e3c7a0a2623df5b5f5ec8dc657230";
+const REPAIRED_REDIRECT_SHA:&str="e05e2f08c9bf697b6d552c7ce3fa19275e98df75a444ffae31a2469958d7b001";
 const ARG:&str="--linea-rust-update-helper";const RECOVER:&str="--linea-rust-update-recover";
 const ACK:&str="startup-ack.json";
 type R<T>=Result<T,String>;
@@ -69,7 +70,7 @@ impl Layout{
     #[cfg(feature="update-e2e-qa")]{if qa_root().is_none(){return Err("QA build cannot use owner profile".into())}let base=PathBuf::from("D:/GPT/Linea-Rust-Signed-Updater-Staging/qa-live").canonicalize().map_err(err)?;if !old_install.canonicalize().map_err(err)?.starts_with(&base)||!appdata.canonicalize().map_err(err)?.starts_with(&base){return Err("QA profile escaped isolation".into())}}
   let root=requested;let owner=val(&root.join("linea-storage.json"))?;if owner["schema"]!=1||owner["owner"]!="Linea Rust storage"{return Err("Unapproved update storage owner".into())}
   parents(&root)?;parents(&old_install)?;for sub in ["app","profile","handoff"]{parents(&root.join(sub))?;}
-  if bytes_hash(&old_install.join("Linea.exe"),MAX)?!=REDIRECT_SHA{return Err("Unrecognized legacy redirect executable (no update)".into())}
+  if ![REDIRECT_SHA,REPAIRED_REDIRECT_SHA].contains(&bytes_hash(&old_install.join("Linea.exe"),MAX)?.as_str()){return Err("Unrecognized legacy redirect executable (no update)".into())}
   let pending=root.join("app/updates/pending");Ok(Self{root,old_install,pending})
  }
 }
