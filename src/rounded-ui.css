@@ -36,7 +36,14 @@ button.x svg{width:17px;height:17px}
 #lnGreeting{position:fixed;inset:0;z-index:49;opacity:0;display:grid;grid-auto-flow:row;place-content:center;justify-items:center;gap:clamp(16px,3vh,34px);box-sizing:border-box;padding:24px;background:rgba(var(--bg-rgb),.32);backdrop-filter:blur(22px) saturate(.85);color:var(--fg);font:650 clamp(25px,3.4vw,54px)/1.18 var(--ui);letter-spacing:-.03em;text-align:center;transition:opacity .32s ease;pointer-events:none;white-space:normal}
 #lnGreeting.show{opacity:1}
 #lnGreeting img{width:clamp(150px,15vw,260px);height:clamp(150px,15vw,260px);object-fit:contain;image-rendering:pixelated}
-#lnGreeting span{max-width:calc(100vw - 48px);text-wrap:balance}
+#lnGreeting span{max-width:min(880px,calc(100vw - 48px));text-wrap:balance;overflow-wrap:anywhere}
+#lnGreeting img.lnGreetingCustom{image-rendering:auto}
+.lnGreetingImageFields{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lnGreetingImageFields img{width:76px;height:76px;object-fit:contain;background:var(--glass-2);border-radius:16px;padding:8px;box-sizing:border-box}
+.lnGreetingImageFields .acts{margin:0;flex:1;min-width:140px;justify-content:flex-start}
+.lnGreetingSettings [hidden]{display:none!important}
+.lnGreetingSettings #lnGreetingPhrase{width:100%;box-sizing:border-box}
+.lnGreetingSettings button:disabled{opacity:.45;cursor:default}
 @media(prefers-reduced-motion:reduce){#lnGreeting{transition:none}}
 :root[data-motion="reduced"] #lnGreeting{transition:none}
 /* The About page is unmistakably Linea, not a stock installer dialog. */
