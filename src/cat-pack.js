@@ -7,7 +7,7 @@
     {id:'cocoa',name:'Кокоа',src:'cat-pack/cocoa.png'},
     {id:'komugi',name:'Комуги',src:'cat-pack/komugi.png'},
     {id:'winky',name:'Винки',src:'cat-pack/winky.png'},
-    {id:'folk',name:'Folk Cat',src:'cat-pack/folk.png'}
+    {id:'folk',name:'Серость',src:'cat-pack/folk.png'}
   ]);
   const cache=new Map();
   function choose(mode='mix',seed=null){
