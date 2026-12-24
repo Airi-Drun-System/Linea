@@ -1175,6 +1175,7 @@ function applyPalette(song) {
   const c = (song.pal || paletteOfId(song.id)).slice(), r = document.documentElement.style;
   if (settings.accent) c[0] = settings.accent;
   r.setProperty('--md-seed', /^#[0-9a-f]{6}$/i.test(c[0]) ? c[0] : '#b3a5e8');
+  if (settings.uiStyle === 'md3' && window.lnM3Apply?.(c[0],themeNow() !== 'light')) return;
   if (settings.uiStyle === 'md3') {
     // Lightweight tonal palette, not a full Material Color Utilities implementation.
     const light = themeNow() === 'light', base = /^#[0-9a-f]{6}$/i.test(c[0]) ? c[0] : '#b3a5e8';
@@ -2275,7 +2276,7 @@ setInterval(() => vSync(false), 1000);
 function applyLook() {
   const ic = `icons/${settings.icon || 'grey'}.png`;
   document.querySelector('.brandBtn img').src = 'sc-brand.png';
-  $('aboutIco').src = ic;
+  $('aboutIco').src = 'sc-brand.png';
   if (!cur) $('coverImg').src = ic;
   document.documentElement.style.setProperty('--lyr-scale', settings.lyrScale || 1);
   if (window.lnApp && window.lnApp.prefs) window.lnApp.prefs({ icon: settings.icon || 'grey', tray: settings.tray !== false, trayTold: !!settings.trayTold });

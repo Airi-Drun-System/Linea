@@ -634,6 +634,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="winter-snow.css">
 <link rel="stylesheet" href="rounded-ui.css">
 <link rel="stylesheet" href="settings-preview.css">
+<link rel="stylesheet" href="material3-expressive.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -771,10 +772,10 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Стиль интерфейса и компоновка</h4>
 <div class="styleChoices" role="group" aria-label="Дизайн приложения">
 <button type="button" class="styleChoice" data-style-choice="linea" aria-pressed="true"><span class="styleSample sampleLinea"><i></i><i></i><i></i></span><b>Linea</b><small>Обложка и атмосфера</small></button>
-<button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3</b><small>Тональные поверхности</small></button>
+<button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3 Expressive</b><small>Тональные поверхности</small></button>
 <button type="button" class="styleChoice" data-style-choice="soundcloud" aria-pressed="false"><span class="styleSample sampleSoundcloud"><i></i><i></i><i></i></span><b>SoundCloud</b><small>Волна и медиатека</small></button>
 </div>
-<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option><option value="soundcloud">SoundCloud</option></select></label>
+<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3 Expressive</option><option value="soundcloud">SoundCloud</option></select></label>
 <label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
 <p class="small">На узком экране плеер автоматически возвращается к компактному виду. Видео YouTube остаётся плоским.</p>
 <label class="field">Плотность интерфейса<select id="uiDensity"><option value="compact">Компактный</option><option value="comfortable">Обычный</option></select></label>
@@ -850,8 +851,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <label class="field pcOnly">Application ID<input class="find" id="dcId" spellcheck="false" placeholder="Только цифры" autocomplete="off" inputmode="numeric"></label></div></section><section class="settingsPanel" data-settings-panel="data" hidden><header class="settingsTitle"><h3>Библиотека</h3><p>Перенос музыки и настроек</p></header><div class="settingsGroup"><h4>Перенос</h4><p class="small">Песни SoundCloud и YouTube, плейлисты, слова с правками и свои источники ленты — одним файлом .linea. Открой его в Linea на другом компьютере или телефоне: добавится то, чего там ещё нет.</p>
     <label class="chk" id="expRow"><input type="checkbox" id="expFiles"><span></span>Вместе со своими файлами<b id="expSize"></b></label>
     <div class="ovRow libRow"><button class="chipB" id="expBtn">Сохранить в файл</button><button class="chipB" id="impBtn">Открыть файл</button></div>
-    <input type="file" id="impFile" accept=".linea" hidden></div></section><section class="settingsPanel" data-settings-panel="about" hidden><header class="settingsTitle"><h3>О программе</h3><p>Версия и поддержка</p></header><div class="settingsGroup"><h4>О Linea</h4><div class="ovRow aboutRow"><div class="about"><img id="aboutIco" src="icons/grey.png" alt=""><div><b>Linea</b><div class="small" id="verTxt">Версия</div><div class="small">Сделал Vegas · VegasDev</div></div></div><button class="chipB" id="updChk">Проверить обновления</button></div>
-    <div class="ovRow libRow aboutRow"><button class="chipB" id="aboutTg">Telegram</button><button class="chipB" id="aboutGh">GitHub</button><button class="chipB" id="aboutDon" hidden>Поддержать</button><button class="chipB" id="aboutBug">Сообщить о баге</button></div>
+    <input type="file" id="impFile" accept=".linea" hidden></div></section><section class="settingsPanel" data-settings-panel="about" hidden><header class="settingsTitle"><h3>О программе</h3><p>Версия и поддержка</p></header><div class="settingsGroup lnAboutCard"><h4>О Linea</h4><div class="ovRow aboutRow lnAboutHero"><div class="about"><img id="aboutIco" src="sc-brand.png" alt=""><div class="lnAboutIdentity"><b>Linea</b><div class="small" id="verTxt">Версия</div><div class="small">Сделал Vegas · VegasDev</div></div></div><button class="chipB" id="updChk">Проверить обновления</button></div>
+    <div class="lnAboutMotto"><span>Режим: быть счастливым</span><strong>Я выбрал быть счастливым.</strong><small>Музыка без лишней серьёзности.</small></div><div class="ovRow libRow aboutRow lnAboutLinks"><button class="chipB" id="aboutTg">Telegram</button><button class="chipB" id="aboutGh">GitHub</button><button class="chipB" id="aboutDon" hidden>Поддержать</button><button class="chipB" id="aboutBug">Сообщить о баге</button></div>
     <p class="keys"><kbd>←</kbd> <kbd>→</kbd> песни · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> громкость · <kbd>PgDn</kbd> играть · <kbd>PgUp</kbd> стоп · <kbd>Esc</kbd> закрыть</p></div></section></div></div></div></div>
 <input type="file" id="bgFile" accept="image/*" multiple hidden>
 <input type="file" id="bgSongFile" accept="image/*" hidden>
@@ -873,6 +874,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
 <script src="ui-icons.js"></script>
+<script src="material-color-utilities.js"></script>
+<script src="material3-theme.js"></script>
 <script src="app.js"></script>
 <script src="soundcloud-desktop.js"></script>
 <script src="soundcloud-mobile.js"></script>

@@ -33,11 +33,27 @@ button.x svg{width:17px;height:17px}
 :root.sc-desktop #scHeroPlay svg.lucide{stroke-width:2.4}
 :root.mobile .libraryImport .netBtn{font-size:11px}
 @media(max-width:680px){.settingsTab{gap:6px}.settingsTab svg{width:15px;height:15px}}
-#lnGreeting{position:fixed;z-index:49;top:max(72px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px);opacity:0;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 20px;border-radius:22px;background:color-mix(in srgb, rgb(var(--bg-rgb)) 83%, #555);border:1px solid var(--line);color:var(--fg);box-shadow:0 12px 36px #0004;backdrop-filter:blur(16px);font:600 15px var(--ui);text-align:left;transition:opacity .25s ease,transform .25s ease;pointer-events:none;white-space:normal}
-#lnGreeting.show{opacity:1;transform:translate(-50%,0)}
-#lnGreeting img{width:34px;height:34px;object-fit:contain;flex:none}
-@media(prefers-reduced-motion:reduce){#lnGreeting{transition:none;transform:translate(-50%,0)}}
-:root[data-motion="reduced"] #lnGreeting{transition:none;transform:translate(-50%,0)}
-
-/* Playback is a solid primary symbol; surrounding controls stay outlined. */
-:is(#play,#scHeroPlay,.scm-toggle) svg.lucide{fill:currentColor!important;stroke:currentColor!important;stroke-width:.65!important;stroke-linejoin:round;stroke-linecap:round}
+#lnGreeting{position:fixed;inset:0;z-index:49;opacity:0;display:grid;grid-auto-flow:row;place-content:center;justify-items:center;gap:clamp(16px,3vh,34px);box-sizing:border-box;padding:24px;background:rgba(var(--bg-rgb),.32);backdrop-filter:blur(22px) saturate(.85);color:var(--fg);font:650 clamp(25px,3.4vw,54px)/1.18 var(--ui);letter-spacing:-.03em;text-align:center;transition:opacity .32s ease;pointer-events:none;white-space:normal}
+#lnGreeting.show{opacity:1}
+#lnGreeting img{width:clamp(150px,15vw,260px);height:clamp(150px,15vw,260px);object-fit:contain;image-rendering:pixelated}
+#lnGreeting span{max-width:calc(100vw - 48px);text-wrap:balance}
+@media(prefers-reduced-motion:reduce){#lnGreeting{transition:none}}
+:root[data-motion="reduced"] #lnGreeting{transition:none}
+/* The About page is unmistakably Linea, not a stock installer dialog. */
+.lnAboutCard{overflow:hidden;gap:16px!important}
+.lnAboutCard>h4{display:none}
+.lnAboutHero{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lnAboutHero .about{gap:16px;min-width:0;flex:1}
+.lnAboutHero .about img{width:76px!important;height:76px!important;border-radius:0!important;object-fit:contain;background:none!important;flex:none}
+.lnAboutIdentity{min-width:0;display:flex;flex-direction:column;gap:4px}
+.lnAboutIdentity>b{font-size:30px!important;font-weight:750;letter-spacing:-.045em;line-height:1.1}
+.lnAboutIdentity #verTxt{color:var(--a1);font-weight:700;font-variant-numeric:tabular-nums}
+.lnAboutHero #updChk{background:var(--a1);color:var(--on-a1);padding:12px 17px;border-radius:18px;font-weight:650}
+.lnAboutMotto{display:grid;gap:7px;background:var(--glass-2);padding:20px 22px;border-radius:24px;line-height:1.3;overflow:hidden}
+.lnAboutMotto span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--a1);font-weight:700}
+.lnAboutMotto strong{font-size:clamp(23px,3vw,39px);font-weight:650;letter-spacing:-.04em;text-wrap:balance}
+.lnAboutMotto small{font-size:13px;color:var(--dim)}
+.lnAboutLinks{flex-wrap:wrap;gap:8px!important}
+.lnAboutLinks .chipB{padding:11px 16px;border-radius:18px!important}
+.lnAboutCard .keys{line-height:1.9;margin-top:2px;color:var(--dim)}
+@media(max-width:680px){.lnAboutHero .about img{width:64px!important;height:64px!important}.lnAboutHero #updChk{width:100%}.lnAboutMotto{padding:16px}.lnAboutMotto strong{font-size:25px}.lnAboutLinks .chipB{font-size:11px;padding:10px 12px}}
