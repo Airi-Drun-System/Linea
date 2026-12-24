@@ -38,3 +38,6 @@ button.x svg{width:17px;height:17px}
 #lnGreeting img{width:34px;height:34px;object-fit:contain;flex:none}
 @media(prefers-reduced-motion:reduce){#lnGreeting{transition:none;transform:translate(-50%,0)}}
 :root[data-motion="reduced"] #lnGreeting{transition:none;transform:translate(-50%,0)}
+
+/* Playback is a solid primary symbol; surrounding controls stay outlined. */
+:is(#play,#scHeroPlay,.scm-toggle) svg.lucide{fill:currentColor!important;stroke:currentColor!important;stroke-width:.65!important;stroke-linejoin:round;stroke-linecap:round}

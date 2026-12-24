@@ -137,6 +137,7 @@
     if(window.requestIdleCallback)requestIdleCallback(run,{timeout:2500});else setTimeout(run,50);
   }
   setInterval(tryVisibleWave,1600);
+  for(const ev of ['play','pause','ended','loadedmetadata'])onDeck(ev,()=>{waveDirty=true;uiSync(true);});
   window.scDesktopActive=desktop;window.scDesktopApply=apply;window.scDesktopRender=renderRows;window.scDesktopWave=heroWave;
   let resizeFrame=0;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(apply);},{passive:true});
   apply();
