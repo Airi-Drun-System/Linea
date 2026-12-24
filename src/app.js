@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -48,6 +48,7 @@ const DB = (() => {
   };
   const api = (store) => ({
     all: () => tx(store, 'readonly', (s) => s.getAll()).catch((e) => { if (window.lnApp && window.lnApp.log) window.lnApp.log('база: не открылась ' + e); return []; }),
+    get: (id) => tx(store, 'readonly', (s) => s.get(id)).catch((e) => { if(window.lnApp?.log)window.lnApp.log('база: чтение не удалось '+e); return null; }),
     put: (v) => tx(store, 'readwrite', (s) => s.put(v)).then(() => true, (e) => { if (window.lnApp && window.lnApp.log) window.lnApp.log('база: не сохранилось ' + e); dbFail(e); return false; }),
     del: (id) => tx(store, 'readwrite', (s) => s.delete(id)).catch(() => {}),
   });
@@ -120,36 +121,18 @@ const paletteOfId=id=>{
   const h=hashStr(id)>>>0,a=h%360,b=(a+18+(h>>>9)%30)%360;
   return [hslToHex(a,48,69),hslToHex(b,45,43),hslToHex(a,32,20),hslToHex((a+340)%360,30,30)];
 };
-// Generative fallback: layered satin-like flowing forms, no lettering or rings.
+// Cached record-sleeve fallback for files without embedded artwork.
+const fallbackArtCache = new Map();
 function makeArt(song){
-  const c=document.createElement('canvas');c.width=c.height=512;
-  const x=c.getContext('2d'),pal=song.pal,R=rng(hashStr(song.id));
-  const bg=x.createLinearGradient(0,0,512,512);
-  bg.addColorStop(0,pal[3]);bg.addColorStop(.55,pal[2]);bg.addColorStop(1,'#101218');
-  x.fillStyle=bg;x.fillRect(0,0,512,512);
-  const angle=R()*Math.PI*2;
-  x.save();x.translate(256,256);x.rotate(angle);
-  for(let i=0;i<5;i++){
-    const y=-220+i*104,bend=60+R()*125;
-    const gr=x.createLinearGradient(-320,y-150,330,y+160);
-    gr.addColorStop(0,pal[2]);gr.addColorStop(.38,pal[1]);gr.addColorStop(.64,pal[0]);gr.addColorStop(1,pal[3]);
-    x.globalAlpha=.54+i*.07;x.fillStyle=gr;
-    x.beginPath();x.moveTo(-410,y+65);
-    x.bezierCurveTo(-210,y-190,-20,y+bend,155,y-55);
-    x.bezierCurveTo(240,y-120,360,y-130,420,y-50);
-    x.lineTo(420,y+125);
-    x.bezierCurveTo(230,y+220,100,y-15,-80,y+155);
-    x.bezierCurveTo(-240,y+250,-340,y+165,-410,y+180);
-    x.closePath();x.fill();
-  }
-  x.restore();x.globalAlpha=1;
-  const shade=x.createLinearGradient(0,0,0,512);shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#00000044');
-  x.fillStyle=shade;x.fillRect(0,0,512,512);
-  // Very subtle deterministic grain, baked into the image only once.
-  const pixels=x.getImageData(0,0,512,512),d=pixels.data;
-  for(let i=0;i<d.length;i+=4){const n=(R()-.5)*5;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
-  x.putImageData(pixels,0,0);
-  return c.toDataURL('image/jpeg',.9);
+  const raw=song.pal?.[0] || '#d4d4da';
+  const accent=/^#[0-9a-f]{6}$/i.test(raw)?raw:'#d4d4da';
+  if(fallbackArtCache.has(accent))return fallbackArtCache.get(accent);
+  let grooves='';
+  for(let r=96;r<223;r+=7)grooves+='<circle cx="256" cy="256" r="'+r+'" fill="none" stroke="#ffffff" stroke-opacity="'+(r%3===0?.055:.026)+'" stroke-width="1.5"/>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#202123"/><circle cx="256" cy="256" r="224" fill="#101114" stroke="#2d2e32" stroke-width="2"/>'+grooves+'<circle cx="256" cy="256" r="84" fill="#25272a"/><circle cx="256" cy="256" r="74" fill="'+accent+'" opacity=".28"/><circle cx="256" cy="256" r="69" fill="none" stroke="#e5e5e5" stroke-opacity=".16"/><path d="M256 215l35 20v41l-35 20-35-20v-41z M221 235l35 20 35-20 M256 255v41" fill="none" stroke="#e0e0e0" stroke-width="5" stroke-linejoin="round"/><circle cx="256" cy="256" r="4" fill="#101114"/></svg>';
+  const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  if(fallbackArtCache.size>=32)fallbackArtCache.delete(fallbackArtCache.keys().next().value);
+  fallbackArtCache.set(accent,url);return url;
 }
 
 // картинка песни: из тегов, своя или сгенерированная; цвета берутся из неё
@@ -261,10 +244,11 @@ const netList = (kind, src, signal) => new Promise((res) => {
 });
 function setSrc(el, blob) {
   const old = deckUrl.get(el);
-  if (old) URL.revokeObjectURL(old);
   const u = URL.createObjectURL(blob);
   deckUrl.set(el, u);
   el.src = u;
+  el.load();
+  if (old) URL.revokeObjectURL(old);
 }
 // Всегда воспроизводим исходный аудиофайл.
 
@@ -295,10 +279,14 @@ function showLoading(title, text, p, cancel = null) {
 function fileDuration(file) {
   return new Promise((res) => {
     const a = new Audio(), url = URL.createObjectURL(file);
-    const done = (v) => { URL.revokeObjectURL(url); res(v); };
+    let finished=false;
+    const timer=setTimeout(()=>done(-1),15000);
+    const done = (v) => { if(finished)return;finished=true;clearTimeout(timer);a.onloadedmetadata=a.onerror=null;a.removeAttribute('src');a.load();URL.revokeObjectURL(url);res(v); };
+    a.preload='metadata';
     a.onloadedmetadata = () => done(isFinite(a.duration) ? a.duration * 1000 : 0);
     a.onerror = () => done(-1);
     a.src = url;
+    a.load();
   });
 }
 async function addFiles(list) {
@@ -312,7 +300,12 @@ async function addFiles(list) {
     const vid = isVideoFile(file);
     const tags = vid ? { cover: await videoFrame(file) } : await readTags(file);
     const song = { id, name: tags.title || cleanName(file.name), artist: tags.artist || '', cover: tags.cover || null, blob: file, duration, added: Date.now() };
-    if (!(await DB.put(song))) continue; // не легла в базу — не показываем, иначе после перезапуска пропадёт молча
+    if (!(await DB.put(song))) continue; // не легла в базу — не показываем
+    // File from a drop/input may still point at the original disk path. Use the
+    // copy committed by IndexedDB, so moving the download never breaks playback.
+    const stored = await DB.get(id);
+    if (!stored?.blob || stored.blob.size !== file.size) { toast('Песня сохранена, но не открылась из библиотеки. Перезапусти Linea.'); continue; }
+    song.blob = stored.blob;
     songs.unshift(song);
     if (plById(view)) plById(view).ids.push(song.id);
     added++;
@@ -458,6 +451,7 @@ addEventListener('paste', (e) => {
 function netLook(s) {
   const yt = !!s && s.kind === 'yt';
   $('stage').classList.toggle('yt', yt);
+  $('stage').classList.toggle('local-video',!!s && isVideoFile(s.blob));
   $('srcLink').hidden = !(s && s.kind && (!yt || s.vid));
   if (s && s.kind) $('srcLink').textContent = yt ? 'Открыть на YouTube' : 'Слушать на SoundCloud';
 }
@@ -712,6 +706,7 @@ function renderSongs() {
       if (index >= 0) box.children[index]?.classList.add('on');
       songRowsActive = cur;
     }
+    window.scDesktopRender?.();
     return;
   }
   songRows = shown; songRowsMeta = meta; songRowsView = view; songRowsActive = cur;
@@ -742,6 +737,7 @@ function renderSongs() {
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
     const img = el.querySelector('img');
     img.loading = 'lazy'; img.decoding = 'async';
+    if(s.kind !== 'yt' && !isVideoFile(s.blob)) { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
     if (s.imgUrl) img.src = s.imgUrl; else observeSongImage(img, s);
     el.querySelector('b').textContent = s.name;
     el.querySelector('small').textContent = [s.artist, s.duration ? fmtDur(s.duration) : '', s.kind && (s.kind === 'yt' ? 'YouTube' : 'SoundCloud'), lyricsOf(s) && (s.lyrAuto ? 'слова примерно' : 'слова')].filter(Boolean).join(' · ');
@@ -770,6 +766,7 @@ function renderSongs() {
   else if (!list.length) box.innerHTML = '<p class="none">Плейлист пустой. Перетащи сюда песни из «Все песни» или нажми на песню правой кнопкой.</p>';
   else if (!shown.length) box.innerHTML = '<p class="none">Ничего не нашлось.</p>';
   box.scrollTop = keep;
+  window.scDesktopRender?.();
 }
 
 
@@ -1163,6 +1160,7 @@ function play(fadeIn) {
   const g = deckGain.get(audio).gain, now = actx.currentTime;
   g.cancelScheduledValues(now);
   if (fadeIn) { g.setValueAtTime(0, now); g.linearRampToValueAtTime(1, now + settings.xfade); } else g.setValueAtTime(1, now);
+  localPlayRequested=true;
   audio.play().catch(() => {});
 }
 function fadeOut(d) {
@@ -1212,9 +1210,10 @@ function upText() {
   const b = document.createElement('b'); b.textContent = nx.name;
   $('up').append('Дальше: ', b);
 }
-let loadGeneration=0;
+let loadGeneration=0, localRecoveryGeneration=-1, localPlayRequested=false;
 async function load(song, autoplay) {
   const generation=++loadGeneration;
+  localPlayRequested=!!autoplay;
   if(ctx==='radio'&&radioSongs.includes(song))radioIndex=radioSongs.indexOf(song);
   if (song.kind && !window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
   recFinish();
@@ -1250,6 +1249,12 @@ async function load(song, autoplay) {
     }
     net.open(song, autoplay);
   } else {
+    if(!(song.blob instanceof Blob) || song.blob.size===0) {
+      const stored=await DB.get(song.id);
+      if(generation!==loadGeneration || cur!==song)return;
+      if(!(stored?.blob instanceof Blob) || !stored.blob.size){audio.pause();showSong();toast('Локальный файл недоступен. Добавь песню заново.');return;}
+      song.blob=stored.blob;
+    }
     setSrc(audio, song.blob);
     deckSong.set(audio, song); soundFx(0); // дека пока молчит — новую громкость ставим сразу
     audio.defaultPlaybackRate = audio.playbackRate = SPEEDS[settings.speed || 0][0];
@@ -1372,7 +1377,7 @@ let xfading = false;
 onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; });
 onDeck('seeked', () => { vSync(true); mediaPush(); });
 onDeck('ratechange', () => { vSync(false); msPush(); });
-onDeck('pause', () => { vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; });
+onDeck('pause', () => { if(audio!==net && !audio.error && audio.readyState>0) localPlayRequested=false; vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; });
 // за несколько секунд до конца начинаем следующую — получается переход без тишины
 onDeck('timeupdate', () => {
   if (!settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net) return;
@@ -1385,7 +1390,28 @@ onDeck('ended', () => {
   // песня кончилась посреди разметки: сохраняем то, что успели
   if (sync.i) { sync.lines.length = sync.i; syncDone(true); } else syncDone(false);
 });
-onDeck('error', () => { if (cur) toast(audio === net ? net.err || 'Трек не играет' : 'Этот файл не играет. Попробуй mp3.'); });
+onDeck('error', async () => {
+  if (!cur) return;
+  if (audio===net) { toast(net.err || 'Трек не играет'); return; }
+  const song=cur, deck=audio, generation=loadGeneration, wanted=localPlayRequested, code=deck.error?.code;
+  if(code===1)return; // media load intentionally aborted by changing the source
+  if (localRecoveryGeneration!==generation) {
+    localRecoveryGeneration=generation;
+    const saved=await DB.get(song.id);
+    if(generation!==loadGeneration || cur!==song || audio!==deck)return;
+    if(saved?.blob?.size) {
+      // One retry from the persisted copy, not the original path.
+      song.blob=saved.blob;
+      setSrc(deck,song.blob);
+      deckSong.set(deck,song);
+      if(wanted)play(false);
+      return;
+    }
+  }
+  const info=code===2?'Файл недоступен. Добавь его заново.':code===3?'Не удалось декодировать аудио.':code===4?'Формат или содержимое файла не удалось открыть.':'Не удалось открыть локальный файл.';
+  if(window.lnApp?.log)window.lnApp.log('локальное воспроизведение: код '+(code||0));
+  toast(info);
+});
 onDeck('ended', () => msPush()); // после следующей, повтора или таймера сна система должна знать, играет ли что-то
 // медиа-клавиши клавиатуры и наушников, кнопки плашки Windows: работают и в свёрнутом окне.
 // play без аргументов: иначе объект действия попадёт в fadeIn
@@ -1912,6 +1938,7 @@ async function analyze(song) {
   if (!buf) return; // не декодируется — останется ровная полоска
   const ch = buf.getChannelData(0), ch2 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
   if (!song.wave) song.wave = peaks(ch, 200);
+  window.scDesktopRender?.();
   if (!song.loud) song.loud = loudness(ch, ch2, 8000);
   let made = false;
   if (auto && autoNeed(song)) { // пока декодировали, слова могли найтись или их разметили вручную
@@ -1943,6 +1970,7 @@ function drawCatRabbit(x, cx, gy, t, run) {
   x.restore();
 }
 function drawWave() {
+  if(window.scDesktopWave?.())return;
   const cv = $('waveCv'), w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
   if (!w) return;
   const now = performance.now(), dt = Math.min(0.05, (now - waveLast) / 1000);
@@ -2275,16 +2303,18 @@ const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
 const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
-const APPEARANCE_CHECKS = ['mascot','coverPulse'];
+const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers'];
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
   Object.entries(APPEARANCE_RANGES).forEach(([id, suffix]) => { $(id).value = settings[id]; $(id+'V').textContent = settings[id]+suffix; });
-  APPEARANCE_CHECKS.forEach(id => { $(id).checked = settings[id] !== false; });
+  APPEARANCE_CHECKS.forEach(id => { $(id).checked = id==='liquidGlass'?!!settings[id]:settings[id] !== false; });
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
 }
 function applyAppearance() {
   const root = document.documentElement;
   root.dataset.uiStyle = settings.uiStyle;
+  root.dataset.liquidGlass = String(!!settings.liquidGlass);
+  root.dataset.vinylCovers = String(settings.vinylCovers !== false);
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
@@ -2299,6 +2329,7 @@ function applyAppearance() {
   else { root.style.removeProperty('--a1'); root.style.removeProperty('--on-a1'); }
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
   waveDirty = true; lineIdx = -2;
+  window.scDesktopApply?.();
 }
 for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
@@ -2504,8 +2535,9 @@ function frame(now) {
   frameLast = now;
   if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; fxLast=0; return; }
   if (lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
-  fxFrame(now); // independent cadence even while the music is paused
-  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 ? 33 : 1000 / 60);
+  const scStatic = !!window.scDesktopActive?.() || (document.documentElement.classList.contains('mobile') && settings.uiStyle==='soundcloud');
+  if(!scStatic)fxFrame(now); // independent cadence even while the music is paused
+  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
   const t = audio.currentTime * 1000;
@@ -2518,7 +2550,7 @@ function frame(now) {
     if (c !== lastCur) $('cur').textContent = lastCur = c;
   }
   // обложка подпрыгивает на ударах: бас сравниваем с недавним средним, а не с порогом
-  if (analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || (settings.fx !== 'off' && settings.fxBeat !== false))) {
+  if (!scStatic && analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || (settings.fx !== 'off' && settings.fxBeat !== false))) {
     analyser.getByteFrequencyData(freq);
     const b = (freq[0] + freq[1] + freq[2]) / 765;
     bassAvg += (b - bassAvg) * 0.04;
@@ -2530,7 +2562,7 @@ function frame(now) {
   const coverKick = settings.coverPulse !== false && !reducedMotion() ? k : '0';
   const cover = document.querySelector('.cover'); if (cover.style.getPropertyValue('--kick') !== coverKick) cover.style.setProperty('--kick', coverKick);
 
-  if (waveDirty || !audio.paused || seeking || waveHover || waveAmp > .01 || Math.abs(waveMorph - (settings.waveStyle === 'bars' ? 1 : 0)) > .01) { drawWave(); waveDirty = false; }
+  if (waveDirty || !audio.paused || seeking || waveHover || (!scStatic && (waveAmp > .01 || Math.abs(waveMorph - (settings.waveStyle === 'bars' ? 1 : 0)) > .01))) { drawWave(); waveDirty = false; }
   const L = lyricsOf(cur), els = $('lines').children;
   const lt = t - ((cur && cur.lyrOff) || 0); // слова со сдвигом
   if (editing || !els.length || (!sync && (!L || !lyricsVisible(cur)))) return;

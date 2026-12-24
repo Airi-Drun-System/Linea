@@ -628,6 +628,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 
 </style>
 <link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="soundcloud-desktop.css">
+<link rel="stylesheet" href="soundcloud-mobile.css">
+<link rel="stylesheet" href="vinyl-covers.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -764,8 +767,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="styleChoices" role="group" aria-label="Дизайн приложения">
 <button type="button" class="styleChoice" data-style-choice="linea" aria-pressed="true"><span class="styleSample sampleLinea"><i></i><i></i><i></i></span><b>Linea</b><small>Обложка и атмосфера</small></button>
 <button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3</b><small>Тональные поверхности</small></button>
+<button type="button" class="styleChoice" data-style-choice="soundcloud" aria-pressed="false"><span class="styleSample" style="background:#181818;border-bottom:3px solid #f50"><i></i><i></i><i></i></span><b>SoundCloud</b><small>Волна и медиатека</small></button>
 </div>
-<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option></select></label>
+<label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option><option value="soundcloud">SoundCloud</option></select></label>
 <label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
 <p class="small">На узком экране плеер автоматически возвращается к компактному виду. Видео YouTube остаётся плоским.</p>
 <label class="field">Плотность интерфейса<select id="uiDensity"><option value="compact">Компактный</option><option value="comfortable">Обычный</option></select></label>
@@ -773,7 +777,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Масштаб обложки<b id="coverScaleV"></b></span><input type="range" id="coverScale" min="75" max="125" step="1"></label>
 <label class="rng"><span>Скругление обложки<b id="coverRoundV"></b></span><input type="range" id="coverRound" min="0" max="48" step="1"></label>
 <label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>
-<label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label>
+<label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label><label class="chk"><input type="checkbox" id="vinylCovers"><span></span>Виниловые пластинки вместо обложек</label><label class="chk"><input type="checkbox" id="liquidGlass"><span></span>Liquid Glass (преломление, если поддерживается)</label>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
 <div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
 <label class="field">Шрифт интерфейса<select id="uiFont"><option value="neo">Neo Sans Pro Medium</option><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
@@ -865,5 +869,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
 <script src="app.js"></script>
+<script src="soundcloud-desktop.js"></script>
+<script src="soundcloud-mobile.js"></script>
 </body>
 </html>
