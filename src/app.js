@@ -739,7 +739,7 @@ function renderSongs() {
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
     const img = el.querySelector('img');
     img.loading = 'lazy'; img.decoding = 'async';
-    if(s.kind !== 'yt' && !isVideoFile(s.blob)) { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
+    { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
     if (s.imgUrl) img.src = s.imgUrl; else observeSongImage(img, s);
     el.querySelector('b').textContent = s.name;
     el.querySelector('small').textContent = [s.artist, s.duration ? fmtDur(s.duration) : '', s.kind && (s.kind === 'yt' ? 'YouTube' : 'SoundCloud'), lyricsOf(s) && (s.lyrAuto ? 'слова примерно' : 'слова')].filter(Boolean).join(' · ');
@@ -1027,6 +1027,7 @@ function renderBgDlg() {
   $('dcId').value = settings.dcId || '';
   if (section === 'services') fmRender();
   if (section === 'about') updRefresh();
+  if (section === 'stats') lnStatsRender();
   document.querySelectorAll('#themeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.th === (settings.theme || 'dark')));
   $('sideA').value = settings.sideA || 0.55; $('sideAV').textContent = Math.round((1 - (settings.sideA || 0.55)) * 100) + '%';
   document.querySelectorAll('#txMode button').forEach((b) => b.classList.toggle('on', b.dataset.t === (settings.tx || 'plain')));
@@ -1245,6 +1246,7 @@ function upText() {
 }
 let loadGeneration=0, localRecoveryGeneration=-1, localPlayRequested=false;
 async function load(song, autoplay) {
+  lnStats.invalidate();lnStats.flush();
   const generation=++loadGeneration;
   localPlayRequested=!!autoplay;
   if(ctx==='radio'&&radioSongs.includes(song))radioIndex=radioSongs.indexOf(song);
@@ -1409,6 +1411,31 @@ function keepSync(soon) {
   }
 }
 const onDeck = (ev, fn) => [...decks, net].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
+// Listening statistics use observable active progress, not UI animation or track openings.
+const lnStats = LNListeningStats.create({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
+let lnStatsPeriod=30, lnStatsCycle=0;
+const lnStatsRun=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function lnStatsTick(){
+  const local=audio!==net,active=settings.statsOn!==false&&!!cur&&!audio.paused&&!document.body.classList.contains('ln-colonized')&&(!local||(!audio.seeking&&audio.readyState>=2&&deckSong.get(audio)===cur));
+  lnStats.sample({track:cur,active,session:lnStatsRun+'-'+loadGeneration+'-'+lnStatsCycle,position:Number(audio.currentTime),rate:local?Number(audio.playbackRate||1):1,at:performance.now(),wall:Date.now()});
+}
+function lnStatsRender(){
+  if(!$('lnStatsOn'))return;
+  $('lnStatsOn').checked=settings.statsOn!==false;
+  LNListeningStats.render(document,lnStats,lnStatsPeriod);
+}
+onDeck('timeupdate',lnStatsTick);
+for(const ev of ['seeking','seeked','ratechange','play','waiting','stalled','error'])onDeck(ev,()=>lnStats.invalidate());
+onDeck('pause',()=>{lnStats.invalidate();lnStats.flush();});
+onDeck('ended',()=>{lnStats.invalidate();lnStatsCycle++;lnStats.flush();});
+setInterval(()=>{lnStatsTick();if(!$('bgDlg').hidden&&!document.querySelector('[data-settings-panel="stats"]').hidden)lnStatsRender();},1200);
+addEventListener('pagehide',()=>lnStats.flush());
+$('lnStatsOn').addEventListener('change',()=>{lnStats.flush();lnStats.invalidate();settings.statsOn=$('lnStatsOn').checked;saveSettings();lnStatsRender();});
+$('lnStatsPeriod').addEventListener('click',e=>{const b=e.target.closest('button[data-days]');if(!b)return;lnStatsPeriod=Number(b.dataset.days);$('lnStatsPeriod').querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});lnStatsRender();});
+$('lnStatsClear').addEventListener('click',()=>$('lnStatsConfirm').hidden=false);
+$('lnStatsClearNo').addEventListener('click',()=>$('lnStatsConfirm').hidden=true);
+$('lnStatsClearYes').addEventListener('click',()=>{if(lnStats.clear()){toast('Статистика очищена');$('lnStatsConfirm').hidden=true;}else toast('Не удалось очистить статистику');lnStatsRender();});
+
 let xfading = false;
 onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; });
 onDeck('seeked', () => { vSync(true); mediaPush(); });
@@ -2213,27 +2240,30 @@ setInterval(() => {
 
 // ==================== частицы: независимый от аудио цикл ====================
 const fxCv = $('fx'), fxG = fxCv.getContext('2d');
-const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti','cabbitfall'];
-const currentFxMode=()=>document.body.classList.contains('ln-colonized')?'cabbitfall':settings.fx;
-function syncCatFxLayer(mode=currentFxMode()){const active=mode==='cabbitfall'&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);fxCv.classList.remove('ln-cat-overlay');}}
+const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti',...(window.LNCats?.fallModes||['cabbitfall'])];
+const isCatFx=mode=>window.LNCats?.isFallMode(mode)??mode==='cabbitfall';
+const fxCatChoice=mode=>window.LNCats?.fallChoice(mode)||'mix';
+if(window.LNCats?.migrateFallMode(settings))saveSettings();
+const currentFxMode=()=>document.body.classList.contains('ln-colonized')?'catfall-folk':settings.fx;
+function syncCatFxLayer(mode=currentFxMode()){const active=isCatFx(mode)&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);fxCv.classList.remove('ln-cat-overlay');}}
 const FX_RANGES = {fxDensity:'%',fxSpeed:'%',fxSize:'%',fxOpacity:'%',fxWind:'%'};
 let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt = -Infinity, fxAccent = '#ffffff', fxFg = '#ffffff';
 const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
 function renderFxControls(){
   $('fxSel').value=FX_MODES.includes(settings.fx)?settings.fx:'off';
-  $('fxSize').max=settings.fx==='cabbitfall'?1000:250;
-  for(const [id,suffix] of Object.entries(FX_RANGES)){const value=id==='fxSize'&&settings.fx==='cabbitfall'?settings.fxCatSize:settings[id];$(id).value=value;$(id+'V').textContent=value+suffix;}
+  $('fxSize').max=isCatFx(settings.fx)?1000:250;
+  for(const [id,suffix] of Object.entries(FX_RANGES)){const value=id==='fxSize'&&isCatFx(settings.fx)?settings.fxCatSize:settings[id];$(id).value=value;$(id+'V').textContent=value+suffix;}
   $('fxBeat').checked=settings.fxBeat!==false;
   $('fxColorMode').value=settings.fxColorMode;
   $('fxColor').value=settings.fxColor;
-  $('fxColor').disabled=settings.fxColorMode!=='custom'||settings.fx==='cabbitfall';
-  $('fxColorMode').disabled=settings.fx==='cabbitfall';
+  $('fxColor').disabled=settings.fxColorMode!=='custom'||isCatFx(settings.fx);
+  $('fxColorMode').disabled=isCatFx(settings.fx);
   $('fxRate').value=settings.fxRate;
 }
-function fxMargin(mode){return mode==='cabbitfall'?Math.ceil(80*fxLimit(settings.fxCatSize,50,1000,100)/100):20;}
+function fxMargin(mode){return isCatFx(mode)?Math.ceil(80*fxLimit(settings.fxCatSize,50,1000,100)/100):20;}
 function fxNew(anywhere,mode=currentFxMode()){
   const z=Math.random(),r=.8+z*2.6,margin=fxMargin(mode);
-  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360),cat:mode==='cabbitfall'?window.LNCats?.choose(settings.mascotChoice||'mix')?.id:null};
+  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360),cat:isCatFx(mode)?window.LNCats?.choose(fxCatChoice(mode))?.id:null};
 }
 function fxResize(){
   const dpr=Math.min(devicePixelRatio||1,lite?1:1.25);
@@ -2243,7 +2273,7 @@ function fxResize(){
   fxG.setTransform(dpr,0,0,dpr,0,0);
   const density=fxLimit(settings.fxDensity,20,250,100)/100;
   const mode=currentFxMode();syncCatFxLayer(mode);
-  const cats=mode==='cabbitfall';
+  const cats=isCatFx(mode);
   const catScale=fxLimit(settings.fxCatSize,50,1000,100)/100;
   const catBudget=Math.max(2,Math.floor((lite?16:40)/Math.max(1,catScale*catScale/8)));
   const n=lite>1||mode==='off'?0:Math.max(1,Math.round(Math.min(cats?catBudget:(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1))));
@@ -2279,14 +2309,15 @@ function fxFrame(now){
     p.ph+=dt*.8*speed;
     const sway=Math.sin(p.ph)*p.sw, move=dt*speed*boost;
     const rising=mode==='dust'||mode==='embers'||mode==='bubbles';
-    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:mode==='cabbitfall'?1.1:rising?-.35:1;
+    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:isCatFx(mode)?1.1:rising?-.35:1;
     p.y+=p.vy*move*vertical;
     p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
     if(p.y>fxH+margin||p.y<-margin){Object.assign(p,fxNew(false,mode));}
     if(p.x<-margin)p.x=fxW+margin;else if(p.x>fxW+margin)p.x=-margin;
-    if(mode==='cabbitfall'){
+    if(isCatFx(mode)){
       // Reuse the existing transparent mascot asset; no per-particle canvases or images.
-      const img=mascotImage(document.body.classList.contains('ln-colonized')?'folk':p.cat);
+      const catId=document.body.classList.contains('ln-colonized')?'folk':p.cat;
+      const img=window.LNCats?window.LNCats.image(catId):mascotImage(catId);
       if(img){
         const hh=(16+p.z*18)*fxLimit(settings.fxCatSize,50,1000,100)/100,ww=hh*img.naturalWidth/img.naturalHeight;
         fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity);
@@ -2317,7 +2348,7 @@ $('vidBg').addEventListener('change',()=>{settings.videoBg=$('vidBg').checked;sa
 $('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();renderFxControls();fxResize();});
 for(const [id,suffix] of Object.entries(FX_RANGES)){
   $(id).addEventListener('input',()=>{$(id+'V').textContent=$(id).value+suffix;});
-  $(id).addEventListener('change',()=>{settings[id==='fxSize'&&settings.fx==='cabbitfall'?'fxCatSize':id]=Number($(id).value);saveSettings();if(id==='fxDensity'||id==='fxSize'&&settings.fx==='cabbitfall')fxResize();});
+  $(id).addEventListener('change',()=>{settings[id==='fxSize'&&isCatFx(settings.fx)?'fxCatSize':id]=Number($(id).value);saveSettings();if(id==='fxDensity'||id==='fxSize'&&isCatFx(settings.fx))fxResize();});
 }
 for(const id of ['fxRate','fxColorMode','fxColor']){
   $(id).addEventListener('change',()=>{settings[id]=$(id).value;saveSettings();renderFxControls();fxPaletteAt=-Infinity;});
@@ -2436,7 +2467,7 @@ function applyAppearance() {
   window.scDesktopApply?.();
   syncCatFxLayer();
 }
-for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice'){waveDirty=true;fxResize();} });
+for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
   settings.uiStyle = b.dataset.styleChoice;
   $('uiStyle').value = settings.uiStyle;
@@ -2756,7 +2787,7 @@ function frame(now) {
   const settingsOpen=!$('bgDlg').hidden; if(settingsOpen){fpsW.t=fpsW.n=fpsW.s=fpsW.bad=0;fxLast=0;}
   if (!settingsOpen && lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
   const scStatic = !!window.scDesktopActive?.() || (document.documentElement.classList.contains('mobile') && settings.uiStyle==='soundcloud');
-  if((!scStatic||currentFxMode()==='cabbitfall'||fxCv.classList.contains('ln-cat-overlay'))&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
+  if((!scStatic||isCatFx(currentFxMode())||fxCv.classList.contains('ln-cat-overlay'))&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
   const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic || settingsOpen ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
@@ -3068,7 +3099,7 @@ if(window.lnApp?.tauriPreview){
  onDeck('timeupdate',()=>{if(performance.now()-lastSave>2000){lastSave=performance.now();trayPosition();}});
  onDeck('seeked',trayPosition);onDeck('pause',trayPosition);
  addEventListener('pagehide',trayPosition);
- window.lnApp.onTrayExit?.(()=>{trayPosition();saveSettings();window.lnApp.trayExitReady?.().catch(()=>{});});
+ window.lnApp.onTrayExit?.(()=>{lnStats.flush();trayPosition();saveSettings();window.lnApp.trayExitReady?.().catch(()=>{});});
 }
 // ==================== старт ====================
 (async () => {

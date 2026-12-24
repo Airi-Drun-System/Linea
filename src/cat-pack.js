@@ -9,6 +9,18 @@
     {id:'winky',name:'Винки',src:'cat-pack/winky.png'},
     {id:'folk',name:'Серость',src:'cat-pack/folk.png'}
   ]);
+  // Effect names are separate from the progress-bar mascot choice.
+  const fallModes=Object.freeze(['cabbitfall',...entries.map(cat=>'catfall-'+cat.id)]);
+  const isFallMode=mode=>fallModes.includes(mode);
+  const fallChoice=mode=>isFallMode(mode)&&mode!=='cabbitfall'?mode.slice('catfall-'.length):'mix';
+  function migrateFallMode(prefs){
+    if(prefs.fxCatModesV1===true)return false;
+    // In earlier versions the one falling-cat effect followed mascotChoice.
+    // Preserve an existing user's appearance, then allow independent selection.
+    if(prefs.fx==='cabbitfall'&&entries.some(cat=>cat.id===prefs.mascotChoice))prefs.fx='catfall-'+prefs.mascotChoice;
+    prefs.fxCatModesV1=true;
+    return true;
+  }
   const cache=new Map();
   function choose(mode='mix',seed=null){
     if(document.body.classList.contains('ln-colonized'))return entries[5];
@@ -21,5 +33,5 @@
     }
     const img=cache.get(e.id);return img.complete&&img.naturalWidth?img:null;
   }
-  window.LNCats=Object.freeze({entries,choose,image,byPath:path=>entries.find(x=>x.src===path)});
+  window.LNCats=Object.freeze({entries,choose,image,fallModes,isFallMode,fallChoice,migrateFallMode,byPath:path=>entries.find(x=>x.src===path)});
 })();

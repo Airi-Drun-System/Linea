@@ -2,23 +2,23 @@
  --vinyl-grooves:repeating-radial-gradient(circle at center,transparent 0px,transparent 2px,rgba(255,255,255,.045) 3px,rgba(0,0,0,.32) 4px,transparent 5px);
  --vinyl-light:conic-gradient(from 18deg,#111216,#34373a 11deg,#16171a 29deg,#0c0d0e 74deg,#0f1012 130deg,#383a3e 153deg,#151618 179deg,#0c0d0e 216deg,#25272a 260deg,#111216 292deg,#35373b 331deg,#111216);
 }
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover{
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt) .cover{
  border-radius:50%!important;overflow:hidden;background:#121315;background-image:var(--vinyl-grooves),var(--vinyl-light);
  box-shadow:0 7px 0 #08090a,0 24px 50px #0009,inset 0 0 0 1px #ffffff1c,inset 0 0 6px #000!important;
 }
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover::before{
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt) .cover::before{
  content:"";position:absolute;inset:3%;border-radius:50%;border:1px solid #ffffff12;
  box-shadow:inset 0 0 18px #0007;pointer-events:none;
 }
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover::after{
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt) .cover::after{
  content:"";position:absolute;left:49.2%;top:49.2%;height:1.6%;width:1.6%;border-radius:50%;background:#0a0b0c;
  box-shadow:0 0 0 1px #fff3,0 1px 2px #000;pointer-events:none;
 }
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover #coverImg{
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt) .cover #coverImg{
  position:absolute;inset:28.5%;width:43%;height:43%;border-radius:50%;padding:0;object-fit:cover;
  box-shadow:0 0 0 1px #ffffff26,0 0 0 5px #1119;
 }
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover #coverImg[src^="icons/"]{object-fit:contain;padding:8%;background:#24262a;}
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .stage:not(.yt) .cover #coverImg[src^="icons/"]{object-fit:contain;padding:8%;background:#24262a;}
 .vinyl-thumb{display:contents}
 :root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] .song .vinyl-thumb{
  display:grid;place-items:center;grid-column:1;grid-row:1/3;align-self:center;aspect-ratio:1;width:100%;max-width:52px;
@@ -31,32 +31,32 @@
 
 /* The label rotates in the disc plane; fixed specular light and the spindle stay still. */
 @keyframes lnVinylRotate{to{rotate:360deg}}
-:root:not([data-ui-style="soundcloud"]):not([data-motion="reduced"])[data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) #coverImg {
+:root:not([data-ui-style="soundcloud"]):not([data-motion="reduced"])[data-vinyl-covers="true"] .stage:not(.yt) #coverImg {
  animation:lnVinylRotate 1.8s linear infinite paused;transform-origin:center;
 }
-:root:not([data-ui-style="soundcloud"]):not([data-motion="reduced"])[data-vinyl-covers="true"][data-vinyl-playing="true"] body:not([data-lite="2"]) .stage:not(.yt):not(.local-video) #coverImg {
+:root:not([data-ui-style="soundcloud"]):not([data-motion="reduced"])[data-vinyl-covers="true"][data-vinyl-playing="true"] body:not([data-lite="2"]) .stage:not(.yt) #coverImg {
  animation-play-state:running;
 }
 /* Drive both axes from one diameter: max-width/max-height must never squash a record. */
-:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+:root:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt) .cover{
  --ln-disc-size:min(94cqw,94cqh,calc(100cqh * var(--cover-scale,1)),calc(420px * var(--cover-scale,1)));
  width:var(--ln-disc-size)!important;height:var(--ln-disc-size)!important;
  max-width:none!important;max-height:none!important;min-width:0;min-height:0;aspect-ratio:1;box-sizing:border-box;
 }
-:root.mobile:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+:root.mobile:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt) .cover{
  --ln-disc-size:min(94cqw,94cqh,calc(100cqw * var(--cover-scale,1)),calc(100cqh * var(--cover-scale,1)),560px);
 }
 @container (min-width:680px) and (min-height:240px){
- :root[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video):is(.lyrOn,.noLyrics) .cover{
+ :root[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):is(.lyrOn,.noLyrics) .cover{
   --ln-disc-size:min(calc(34cqw * var(--cover-scale,1)),calc(75cqh * var(--cover-scale,1)),45cqw,94cqh,430px);
  }
 }
 @media(min-width:920px) and (min-height:760px){
- :root:not(.mobile):not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video) .cover{
+ :root:not(.mobile):not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt) .cover{
   --ln-disc-size:min(calc(89cqh * var(--cover-scale,1)),calc(89cqw * var(--cover-scale,1)),94cqw,94cqh,820px);
  }
  @container (min-width:680px) and (min-height:240px){
-  :root:not(.mobile)[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):not(.local-video):is(.lyrOn,.noLyrics) .cover{
+  :root:not(.mobile)[data-player-layout="split"]:not([data-ui-style="soundcloud"])[data-vinyl-covers="true"] #stage:not(.yt):is(.lyrOn,.noLyrics) .cover{
    --ln-disc-size:min(calc(53cqw * var(--cover-scale,1)),calc(89cqh * var(--cover-scale,1)),46cqw,94cqh,780px);
   }
  }

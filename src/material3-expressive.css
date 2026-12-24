@@ -46,9 +46,9 @@
 :root[data-ui-style="md3"] .side .song:hover:not(.on){background:var(--m3-surface-container-high)}
 :root[data-ui-style="md3"] .center{width:min(1160px,100%);gap:12px}
 :root[data-ui-style="md3"] .stage{background:transparent;border-radius:0}
-:root[data-ui-style="md3"] .stage:is(.yt,.local-video){overflow:hidden;border-radius:24px}
+:root[data-ui-style="md3"] .stage.yt,:root[data-ui-style="md3"]:not([data-vinyl-covers="true"]) .stage.local-video{overflow:hidden;border-radius:24px}
 :root[data-ui-style="md3"] .stage .cover{box-shadow:none!important}
-:root[data-ui-style="md3"][data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover{box-shadow:0 10px 0 #0005,0 18px 36px #0003!important}
+:root[data-ui-style="md3"][data-vinyl-covers="true"] .stage:not(.yt) .cover{box-shadow:0 10px 0 #0005,0 18px 36px #0003!important}
 :root[data-ui-style="md3"] .stage .lyricsEmpty{color:var(--m3-on-surface)}
 :root[data-ui-style="md3"] .emptyKicker{font-size:11px;font-weight:650;color:var(--m3-tertiary);letter-spacing:.06em}
 :root[data-ui-style="md3"] .lyricsEmpty h2{font-size:clamp(26px,3vw,42px);font-weight:650;line-height:1.1;letter-spacing:-.035em;color:var(--m3-on-surface)}
