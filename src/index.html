@@ -631,6 +631,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="soundcloud-desktop.css">
 <link rel="stylesheet" href="soundcloud-mobile.css">
 <link rel="stylesheet" href="vinyl-covers.css">
+<link rel="stylesheet" href="vinyl3d.css">
 <link rel="stylesheet" href="winter-snow.css">
 <link rel="stylesheet" href="rounded-ui.css">
 <link rel="stylesheet" href="settings-preview.css">
@@ -785,7 +786,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Масштаб обложки<b id="coverScaleV"></b></span><input type="range" id="coverScale" min="75" max="125" step="1"></label>
 <label class="rng"><span>Скругление обложки<b id="coverRoundV"></b></span><input type="range" id="coverRound" min="0" max="48" step="1"></label>
 <label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>
-<label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label><label class="chk"><input type="checkbox" id="vinylCovers"><span></span>Виниловые пластинки вместо обложек</label><label class="chk"><input type="checkbox" id="liquidGlass"><span></span>Liquid Glass (преломление, если поддерживается)</label>
+<label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label><label class="chk"><input type="checkbox" id="vinylCovers"><span></span>Виниловые пластинки вместо обложек</label><label class="chk"><input type="checkbox" id="vinyl3d"><span></span>Настоящая 3D-пластинка (WebGL)</label><label class="chk"><input type="checkbox" id="liquidGlass"><span></span>Liquid Glass (преломление, если поддерживается)</label>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
 <div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
 <label class="field">Шрифт интерфейса<select id="uiFont"><option value="neo">Neo Sans Pro Medium</option><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
@@ -892,5 +893,6 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="soundcloud-mobile.js"></script>
 <script src="winter-snow.js"></script>
 <script src="settings-preview.js"></script>
+<script src="vinyl3d.js"></script>
 </body>
 </html>
