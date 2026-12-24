@@ -831,8 +831,8 @@ function renderPls() {
     el.tabIndex = 0;
     const mos = document.createElement('span');
     mos.className = 'mos' + (p.id === 'all' || p.id === 'feed' ? ' all' : '');
-    if (p.id === 'feed') mos.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16v2H4zm0 4h10v2H4zm0 4h16v2H4zM17 10l5 3-5 3z"/></svg>';
-    else if (p.id === 'all') mos.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm11-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z"/></svg>';
+    if (p.id === 'feed') mos.innerHTML = lnIcon('list-music');
+    else if (p.id === 'all') mos.innerHTML = lnIcon('music');
     else list.slice(0, 4).forEach((s) => { const i = document.createElement('img'); i.alt = ''; if (s.imgUrl) i.src = s.imgUrl; else songImage(s).then(() => { i.src = s.imgUrl; }); mos.appendChild(i); });
     if (list.length && list.length < 4 && p.id !== 'all' && p.id !== 'feed') mos.classList.add('one');
     const b = document.createElement('b'), sm = document.createElement('small');
@@ -1074,7 +1074,7 @@ function openSettingsTab(name) {
   renderBgDlg();
 }
 for (const tab of settingsTabs) tab.addEventListener('click', () => openSettingsTab(tab.dataset.settingsTab));
-$('bgBtn').addEventListener('click', () => { $('bgDlg').hidden = false; $('bgV').pause(); renderBgDlg(); });
+$('bgBtn').addEventListener('click', () => { $('bgDlg').hidden = false; renderBgDlg(); });
 new MutationObserver(() => {
   if ($('bgDlg').hidden) { waveDirty = true; vSync(true); }
 }).observe($('bgDlg'), { attributes: true, attributeFilter: ['hidden'] });
@@ -1135,7 +1135,7 @@ function soundFx(tc = 0.1) {
     n.gain.setTargetAtTime(10 ** (db / 20), now, tc);
   }
 }
-const PATH = { play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zM14 5h4v14h-4z' };
+const PATH = LN_ICON_PATHS;
 function play(fadeIn) {
   if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
   if(cur.kind==='yt'&&!cur.vid){if(!settings.ytKey){toast('Для этой записи нужен ключ YouTube API');return;}load(cur,true);return;}
@@ -2264,7 +2264,7 @@ function bgVideo() {
 function vSync(force) {
   const v = $('bgV');
   if (!v.classList.contains('show')) return;
-  if (document.hidden || !$('bgDlg').hidden) { v.pause(); return; }
+  if (document.hidden) { v.pause(); return; }
   v.playbackRate = audio.playbackRate;
   if (force || Math.abs(v.currentTime - audio.currentTime) > 0.3) { try { v.currentTime = audio.currentTime; } catch { /* ещё не загрузилось */ } }
   if (audio.paused) v.pause(); else v.play().catch(() => {});
@@ -2539,11 +2539,12 @@ function frame(now) {
   recTick(now);
   const dt = now - frameLast;
   frameLast = now;
-  if (document.hidden || !$('bgDlg').hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; fxLast=0; return; }
-  if (lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
+  if (document.hidden) { fpsW.t = fpsW.n = fpsW.s = fpsW.bad = 0; fxLast=0; return; }
+  const settingsOpen=!$('bgDlg').hidden; if(settingsOpen){fpsW.t=fpsW.n=fpsW.s=fpsW.bad=0;fxLast=0;}
+  if (!settingsOpen && lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
   const scStatic = !!window.scDesktopActive?.() || (document.documentElement.classList.contains('mobile') && settings.uiStyle==='soundcloud');
-  if(!scStatic)fxFrame(now); // independent cadence even while the music is paused
-  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic ? 33 : 1000 / 60);
+  if(!scStatic&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
+  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic || settingsOpen ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
   const t = audio.currentTime * 1000;

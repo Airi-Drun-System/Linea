@@ -18,7 +18,7 @@
   nav.querySelector('[data-sc-view=discover]').onclick=()=>q('libraryDiscover').click();
   search.addEventListener('input',()=>{q('find').value=search.value;q('find').dispatchEvent(new Event('input',{bubbles:true}));});
   const play=document.createElement('button');play.id='scHeroPlay';play.className='sc-only';play.type='button';play.ariaLabel='Играть';
-  play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  play.innerHTML=lnIcon('play');
   play.onclick=()=>q('play').click();document.querySelector('.center').appendChild(play);
   const actions=document.createElement('div');actions.id='scHeroActions';actions.className='sc-only';
   const action=(label,run)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(cur)run(b)};actions.appendChild(b);return b;};
@@ -77,7 +77,7 @@
     const playing=!!cur&&!audio.paused;
     if(force||cur!==prevCur)for(const b of actions.children)b.disabled=!cur;
     if(force||playing!==prevPlaying||cur!==prevCur){
-      play.querySelector('path').setAttribute('d',playing?'M7 5h4v14H7zm6 0h4v14h-4z':'M8 5v14l11-7z');play.ariaLabel=playing?'Пауза':'Играть';
+      play.querySelector('path').setAttribute('d',playing?LN_ICON_PATHS.pause:LN_ICON_PATHS.play);play.ariaLabel=playing?'Пауза':'Играть';
       renderRows();prevPlaying=playing;prevCur=cur;
     }
     if(force||document.activeElement!==seek)seek.value=q('seek').value;

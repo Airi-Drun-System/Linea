@@ -52,7 +52,7 @@
   function makePlayer(){
     const side=$('side'); if(!side || $('scmPlayer'))return;
     const dock=document.createElement('div');dock.className='scm-player';dock.id='scmPlayer';dock.hidden=true;
-    dock.innerHTML='<button class="scm-main" type="button" aria-label="Сейчас играет"><img alt="" src="logo.png"><b>Linea</b><small></small></button><button class="scm-toggle" type="button" aria-label="Играть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>';
+    dock.innerHTML='<button class="scm-main" type="button" aria-label="Сейчас играет"><img alt="" src="logo.png"><b>Linea</b><small></small></button><button class="scm-toggle" type="button" aria-label="Играть">' + lnIcon('play') + '</button>';
     dock.querySelector('.scm-main').addEventListener('click',()=>{if(document.body.classList.contains('lib'))libOpen(false);else $('libBtn').click();});
     dock.querySelector('.scm-toggle').addEventListener('click',()=>toggle());
     side.append(dock);
@@ -68,7 +68,7 @@
     if(img.getAttribute('src')!==imgSrc)img.src=imgSrc;
     const btn=p.querySelector('.scm-toggle'),paused=audio.paused;
     btn.setAttribute('aria-label',paused?'Играть':'Пауза');
-    btn.querySelector('path').setAttribute('d',paused?'M8 5v14l11-7z':'M7 5h4v14H7zm6 0h4v14h-4z');
+    btn.querySelector('path').setAttribute('d',paused?LN_ICON_PATHS.play:LN_ICON_PATHS.pause);
   }
   function drawSC(){
     const cv=$('waveCv'),w=Math.round(cv.clientWidth),h=Math.round(cv.clientHeight);

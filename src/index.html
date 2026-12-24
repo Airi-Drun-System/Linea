@@ -632,6 +632,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="soundcloud-mobile.css">
 <link rel="stylesheet" href="vinyl-covers.css">
 <link rel="stylesheet" href="winter-snow.css">
+<link rel="stylesheet" href="rounded-ui.css">
+<link rel="stylesheet" href="settings-preview.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -770,7 +772,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="styleChoices" role="group" aria-label="Дизайн приложения">
 <button type="button" class="styleChoice" data-style-choice="linea" aria-pressed="true"><span class="styleSample sampleLinea"><i></i><i></i><i></i></span><b>Linea</b><small>Обложка и атмосфера</small></button>
 <button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3</b><small>Тональные поверхности</small></button>
-<button type="button" class="styleChoice" data-style-choice="soundcloud" aria-pressed="false"><span class="styleSample" style="background:#181818;border-bottom:3px solid #f50"><i></i><i></i><i></i></span><b>SoundCloud</b><small>Волна и медиатека</small></button>
+<button type="button" class="styleChoice" data-style-choice="soundcloud" aria-pressed="false"><span class="styleSample sampleSoundcloud"><i></i><i></i><i></i></span><b>SoundCloud</b><small>Волна и медиатека</small></button>
 </div>
 <label class="field">Стиль<select id="uiStyle"><option value="linea">Linea</option><option value="md3">Material 3</option><option value="soundcloud">SoundCloud</option></select></label>
 <label class="field">Вид плеера<select id="playerLayout"><option value="split">Обложка и слова рядом</option><option value="classic">Классический по центру</option></select></label>
@@ -870,9 +872,11 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="lib.js"></script>
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
+<script src="ui-icons.js"></script>
 <script src="app.js"></script>
 <script src="soundcloud-desktop.js"></script>
 <script src="soundcloud-mobile.js"></script>
 <script src="winter-snow.js"></script>
+<script src="settings-preview.js"></script>
 </body>
 </html>

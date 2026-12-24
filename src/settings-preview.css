@@ -1,0 +1,46 @@
+/* Settings stay over the player. The backdrop remains a true modal hit target. */
+#bgDlg{background:rgba(9,12,18,.42)!important;backdrop-filter:none!important;pointer-events:auto!important}
+body:has(#bgDlg:not([hidden])) :is(.backdrop,.app,.side){visibility:visible!important}
+:root.sc-desktop body:has(#bgDlg:not([hidden])) :is(#scFooter,#scLowerHeading,#scHeroPlay){visibility:visible!important}
+#bgDlg .settingsShell{width:min(1140px,calc(100vw - 84px));height:min(710px,calc(100dvh - 64px));max-height:calc(100dvh - 64px);box-shadow:0 26px 76px #0007,0 1px 0 #ffffff11 inset}
+#bgDlg .settingsLayout[data-preview-tab]{grid-template-columns:166px minmax(285px,1fr) 248px;grid-template-rows:minmax(0,1fr)}
+.ln-setting-preview{min-width:0;min-height:0;overflow:hidden;border-left:1px solid var(--line);padding:18px 15px;background:rgba(var(--shade-rgb),.10);color:var(--fg);align-self:stretch}
+.ln-setting-preview[hidden]{display:none!important}
+.lnsp-top{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font:650 9px "Segoe UI",sans-serif;letter-spacing:.11em;margin-bottom:18px}
+.lnsp-top i{width:6px;height:6px;border-radius:50%;background:var(--a1);box-shadow:0 0 6px color-mix(in srgb,var(--a1) 55%,transparent)}
+.lnsp-copy{display:flex;flex-direction:column;gap:7px;min-height:61px}
+.lnsp-title{font:600 16px/1.25 "Segoe UI",sans-serif;overflow-wrap:anywhere}
+.lnsp-value{font:600 18px/1.1 "Segoe UI",sans-serif;color:var(--a1);overflow-wrap:anywhere}
+.lnsp-screen{position:relative;isolation:isolate;background:#171b24;border:1px solid #ffffff12;border-radius:12px;overflow:hidden}
+.lnsp-screen canvas{display:block;width:100%;height:145px}
+.lnsp-label{display:block;text-align:center;color:#b0b8cb;font:500 9px "Segoe UI",sans-serif;padding:6px 4px;background:#11151d;letter-spacing:.025em}
+.lnsp-desc{font:400 12px/1.55 "Segoe UI",sans-serif;color:var(--dim);margin-top:12px;overflow-wrap:anywhere}
+@media(max-width:1019px) and (min-width:681px){
+ #bgDlg .settingsShell{width:calc(100vw - 48px);height:min(740px,calc(100dvh - 40px));max-height:calc(100dvh - 40px)}
+ #bgDlg .settingsLayout[data-preview-tab]{grid-template-columns:154px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #bgDlg .settingsLayout[data-preview-tab] .settingsNav{grid-column:1;grid-row:1/3}
+ #bgDlg .settingsLayout[data-preview-tab] .settingsBody{grid-column:2;grid-row:2}
+ .ln-setting-preview{grid-column:2;grid-row:1;padding:10px 14px;display:grid;grid-template-columns:minmax(132px,1fr) 188px;column-gap:12px;border-left:0;border-bottom:1px solid var(--line)}
+ .lnsp-top{grid-column:1;grid-row:1;margin-bottom:4px;align-self:start}
+ .lnsp-copy{grid-column:1;grid-row:2;min-height:0;gap:4px}
+ .lnsp-value{font-size:15px}
+ .lnsp-screen{grid-column:2;grid-row:1/4;align-self:center}
+ .lnsp-screen canvas{height:95px}
+ .lnsp-desc{grid-column:1;grid-row:3;margin-top:5px;font-size:11px;line-height:1.3}
+}
+@media(max-width:680px){
+ #bgDlg .settingsShell{width:calc(100vw - 16px);height:calc(100dvh - 48px);max-height:calc(100dvh - 48px)}
+ #bgDlg .settingsLayout[data-preview-tab]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+ #bgDlg .settingsLayout[data-preview-tab] .settingsNav{grid-row:1}
+ #bgDlg .settingsLayout[data-preview-tab] .settingsBody{grid-row:3}
+ .ln-setting-preview{grid-row:2;padding:8px 12px;display:grid;grid-template-columns:minmax(116px,1fr) minmax(118px,43%);column-gap:10px;border-left:0;border-bottom:1px solid var(--line)}
+ .lnsp-top{grid-column:1;grid-row:1;margin-bottom:2px;align-self:start;font-size:8px}
+ .lnsp-copy{grid-column:1;grid-row:2;min-height:0;gap:2px}
+ .lnsp-title{font-size:13px}
+ .lnsp-value{font-size:14px}
+ .lnsp-screen{grid-column:2;grid-row:1/4;align-self:center}
+ .lnsp-screen canvas{height:75px}
+ .lnsp-label{font-size:8px;padding:3px 1px}
+ .lnsp-desc{grid-column:1;grid-row:3;margin-top:4px;font-size:10px;line-height:1.23;max-height:40px;overflow:auto}
+}
+@media(max-height:550px) and (max-width:680px){#bgDlg .settingsShell{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}.lnsp-screen canvas{height:55px}.lnsp-desc{max-height:24px}}
