@@ -1,0 +1,19 @@
+/* Android edge-to-edge: artwork fills the window; controls stay inside safe insets. */
+:root.mobile.ln-edge{
+ --ln-safe-top:max(env(safe-area-inset-top,0px),var(--ln-native-top,0px));
+ --ln-safe-bottom:max(env(safe-area-inset-bottom,0px),var(--ln-native-bottom,0px));
+ --ln-safe-left:max(env(safe-area-inset-left,0px),var(--ln-native-left,0px));
+ --ln-safe-right:max(env(safe-area-inset-right,0px),var(--ln-native-right,0px));
+}
+:root.mobile.ln-edge .app{top:var(--ln-safe-top)!important;bottom:var(--ln-safe-bottom)!important;left:var(--ln-safe-left)!important;right:var(--ln-safe-right)!important}
+:root.mobile.ln-edge .side{top:var(--ln-safe-top)!important;bottom:var(--ln-safe-bottom)!important;left:var(--ln-safe-left)!important;max-width:calc(100vw - var(--ln-safe-left) - var(--ln-safe-right))}
+:root.mobile.ln-edge[data-ui-style="soundcloud"] .app{padding-bottom:6px}
+:root.mobile.ln-edge[data-ui-style="soundcloud"] .side{padding-bottom:10px}
+:root.mobile.ln-edge[data-ui-style="soundcloud"] .scm-player:not([hidden]){bottom:0}
+:root.mobile.ln-edge .over{box-sizing:border-box;padding-top:calc(var(--ln-safe-top) + 8px)!important;padding-bottom:calc(var(--ln-safe-bottom) + 8px)!important;padding-left:calc(var(--ln-safe-left) + 8px)!important;padding-right:calc(var(--ln-safe-right) + 8px)!important}
+:root.mobile.ln-edge .over>.card{max-height:calc(100dvh - var(--ln-safe-top) - var(--ln-safe-bottom) - 16px);max-width:calc(100vw - var(--ln-safe-left) - var(--ln-safe-right) - 16px)}
+:root.mobile.ln-edge #bgDlg .settingsShell{height:min(740px,calc(100dvh - var(--ln-safe-top) - var(--ln-safe-bottom) - 16px))!important;max-height:calc(100dvh - var(--ln-safe-top) - var(--ln-safe-bottom) - 16px)!important}
+:root.mobile.ln-edge .toast{bottom:calc(22px + var(--ln-safe-bottom))}
+:root.mobile.ln-edge .updBar{bottom:calc(20px + var(--ln-safe-bottom));right:calc(20px + var(--ln-safe-right))}
+:root.mobile.ln-edge #lnGreeting{padding:calc(24px + var(--ln-safe-top)) calc(24px + var(--ln-safe-right)) calc(24px + var(--ln-safe-bottom)) calc(24px + var(--ln-safe-left))}
+:root.mobile.ln-edge .menu{max-height:calc(100dvh - var(--ln-safe-top) - var(--ln-safe-bottom) - 16px);overflow-y:auto}

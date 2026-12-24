@@ -916,8 +916,14 @@ function showMenu(items, x, y) {
   }
   m.hidden = false;
   const r = m.getBoundingClientRect();
-  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
-  m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  if(document.documentElement.classList.contains('ln-edge')) {
+    const safe = side => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ln-native-' + side)) || 0;
+    m.style.left = Math.max(safe('left') + 8, Math.min(x, innerWidth - safe('right') - r.width - 8)) + 'px';
+    m.style.top = Math.max(safe('top') + 8, Math.min(y, innerHeight - safe('bottom') - r.height - 8)) + 'px';
+  } else {
+    m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
+    m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  }
 }
 function hideMenu() { $('menu').hidden = true; }
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target)) hideMenu(); });

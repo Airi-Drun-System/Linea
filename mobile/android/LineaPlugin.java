@@ -43,6 +43,17 @@ public class LineaPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void systemBars(PluginCall call) {
+        Activity activity = getActivity();
+        if (!(activity instanceof MainActivity)) { call.resolve(); return; }
+        MainActivity main = (MainActivity) activity;
+        main.runOnUiThread(() -> {
+            main.setBarAppearance(Boolean.TRUE.equals(call.getBoolean("light", false)));
+            call.resolve(main.currentInsets());
+        });
+    }
+
+    @PluginMethod
     public void playing(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && getActivity() != null) {
             ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7);

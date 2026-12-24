@@ -7,6 +7,28 @@
   document.documentElement.classList.add('mobile');
   // без плагина (старый мост) всё остальное — поиск, обновления, настройки — всё равно работает
   const L = C.registerPlugin ? C.registerPlugin('Linea') : { addListener: () => {}, playing: async () => {}, minimize: async () => {} };
+  // Native transparent bars: reserve insets only for interactive content.
+  const root = document.documentElement;
+  window.lnApplySystemInsets = data => {
+    if (!data || data.edge !== true) return;
+    for (const side of ["top", "bottom", "left", "right"]) {
+      const n = Number(data[side]);
+      root.style.setProperty("--ln-native-" + side, Math.max(0, Math.min(180, Number.isFinite(n) ? n : 0)) + "px");
+    }
+    root.classList.add("ln-edge");
+  };
+  let lastLight = null;
+  function syncSystemBars(force = false) {
+    const light = root.dataset.theme === "light";
+    if (!force && lastLight === light) return;
+    lastLight = light;
+    if (typeof L.systemBars === "function")
+      Promise.resolve(L.systemBars({light})).then(window.lnApplySystemInsets).catch(() => {});
+  }
+  new MutationObserver(() => syncSystemBars()).observe(root, {attributes:true, attributeFilter:["data-theme"]});
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSystemBars(true); });
+  window.addEventListener("resize", () => syncSystemBars(true), {passive:true});
+  syncSystemBars(true);
   const BUILD = window.LN_BUILD || 0; // номер сборки, его вписывает сборка APK (build.js)
   const PREVIEW = window.LN_PREVIEW === true;
   const REL = 'https://github.com/Airi-Drun-System/Linea/releases/download/android/';

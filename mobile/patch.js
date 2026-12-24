@@ -10,6 +10,7 @@ fs.cpSync(path.join(src, 'res'), path.join(app, 'src', 'main', 'res'), { recursi
 const must = (s, what) => { if (!s) throw new Error('не нашлось: ' + what); return s; };
 const mf = path.join(app, 'src', 'main', 'AndroidManifest.xml');
 let m = fs.readFileSync(mf, 'utf8');
+if (!m.includes('android:windowSoftInputMode=')) m = m.replace('android:name=".MainActivity"','android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"');
 const perms = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'POST_NOTIFICATIONS', 'WAKE_LOCK']
   .map((p) => `    <uses-permission android:name="android.permission.${p}" />`).join('\n');
 m = must(m.includes('</manifest>') && m.replace('</manifest>', perms + '\n</manifest>'), 'manifest');
