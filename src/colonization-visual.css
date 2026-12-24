@@ -75,4 +75,15 @@ body.ln-colonized #scHeroPlay{background-color:#d9b379!important;color:#172036!i
 :root.sc-desktop body.ln-colonized .side .song.on{background:#63334c66!important}
 :root.sc-desktop body.ln-colonized .song.on :is(.sc-row-play,.sc-mini){color:#d9b379!important}
 :root.sc-desktop body.ln-colonized .song.on .sc-row-play{background:#d9b379!important;color:#172036!important}
-@media(max-width:680px){body.ln-colonized #title::after{font-size:clamp(20px,5.5vw,28px)!important}}
+@media(max-width:680px){body.ln-colonized #title::after{font-size:clamp(20px,5.5vw,28px)!important}}/* Preserve the original meme takeover icon rule, including SC transport moved
+   out of the center. Never target the independent exit control. */
+:root body.ln-colonized :is(.app,.side,#scFooter) button:has(>svg):not(.brandBtn):not(#lnColonizedExit){background-image:url(cat-pack/folk.png)!important;background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important}
+:root body.ln-colonized :is(.app,.side,#scFooter) button:has(>svg):not(.brandBtn):not(#lnColonizedExit)>svg{opacity:0!important}
+:root.sc-desktop body.ln-colonized #scFooter>.btns button{background-image:url(cat-pack/folk.png)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important}
+:root.sc-desktop body.ln-colonized .side .sc-row-play{color:transparent!important;background-image:url(cat-pack/folk.png)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important}
+:root.sc-desktop body.ln-colonized .side .pl .mos:not(:has(img)){background-image:url(cat-pack/folk.png)!important;background-size:contain!important;background-repeat:no-repeat!important;background-position:center!important;color:transparent!important}
+body.ln-colonized #lnColonizedPanel #lnColonizedExit{background:#d9b379!important;color:#172036!important;border-color:#f0d5a5!important}
+:root.sc-desktop body.ln-colonized #scImport{background:#943a50!important;color:#fff0e3!important}
+:root.sc-desktop body.ln-colonized #scFooterCur,body.ln-colonized #cur{color:#d9b379!important}
+:root.sc-desktop body.ln-colonized #scFooterSeek{accent-color:#d9b379!important}
+:root.sc-desktop body.ln-colonized .side .song.on .sc-row-play{color:transparent!important;background-color:#d9b379!important;background-image:url(cat-pack/folk.png)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important}

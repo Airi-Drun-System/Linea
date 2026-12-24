@@ -3,14 +3,20 @@
   'use strict';
   function boot(){
     const api=window.lnApp,command=window.lnVoiceCommand;
-    if(!api?.voiceStatus||!command||document.getElementById('lnVoiceOpen'))return;
+    if(document.getElementById('lnVoiceOpen'))return;
     const root=document.documentElement,top=document.querySelector('.topbar'),sideTop=document.querySelector('.sideTop'),gear=document.getElementById('bgBtn');if(!top||!gear||!sideTop)return;
-    const open=document.createElement('button');open.type='button';open.id='lnVoiceOpen';open.className='lnVoiceQuiet';open.title=open.ariaLabel='\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435 \u043a\u043e\u043c\u0430\u043d\u0434\u044b Whisper';
+    const open=document.createElement('button');open.type='button';open.id='lnVoiceOpen';open.className='lnVoiceQuiet';open.title=open.ariaLabel='Колонизировать Linea';
     open.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1.15"/><circle cx="10" cy="10" r="1.15"/><circle cx="15" cy="10" r="1.15"/></svg>';
     // Keep one real accessible native button. SoundCloud desktop hides sideTop,
     // so move that same control to its unobtrusive topbar fallback location.
     const placeVoice=()=>{const fallback=root.classList.contains('sc-desktop')||getComputedStyle(sideTop).display==='none';open.classList.toggle('lnVoiceFallback',fallback);const anchor=fallback?gear:document.getElementById('libClose');if(anchor&&open.nextElementSibling!==anchor)anchor.before(open);};
     placeVoice();new MutationObserver(placeVoice).observe(root,{attributes:true,attributeFilter:['class','data-ui-style']});addEventListener('resize',placeVoice,{passive:true});
+    open.addEventListener('click',()=>window.dispatchEvent(new Event('ln-colonize')));
+    // Voice is optional; the subtle shortcut above launches the easter egg directly.
+    if(!api?.voiceStatus||!command)return;
+    const voiceAnchor=document.getElementById('lnColonizeNow');
+    const voiceOpen=document.createElement('button');voiceOpen.type='button';voiceOpen.id='lnVoiceSettingsOpen';voiceOpen.className='chipB';voiceOpen.textContent='Голосовая команда';
+    if(voiceAnchor?.parentElement)voiceAnchor.parentElement.append(voiceOpen);
     const dlg=document.createElement('div');dlg.id='lnVoiceDlg';dlg.className='over';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.ariaLabel='Голосовая команда Whisper';
     dlg.innerHTML='<div class="card lnVoiceCard"><div class="lnVoiceHead"><h3>Голосовая команда</h3><button class="x" type="button" id="lnVoiceClose" aria-label="Закрыть">×</button></div><p>Скажи: <b>Линеа колонизировать</b>.</p><p class="small">Whisper Base, русский язык, работает локально. Модель (~142 МиБ) устанавливается отдельно; микрофон только по твоему нажатию, до 6 секунд. Запись не отправляется и не сохраняется.</p><p id="lnVoiceStatus" role="status" aria-live="polite"></p><div class="acts"><button class="main" id="lnVoiceRecord" type="button" disabled>Начать запись</button><button class="chipB" id="lnVoiceCancel" type="button" hidden>Отмена</button></div><form id="lnVoiceTextForm"><label for="lnVoiceText">Или введи команду текстом</label><div class="lnVoiceTextRow"><input class="find" id="lnVoiceText" maxlength="180" spellcheck="false" autocomplete="off" placeholder="Линеа колонизировать"><button class="chipB" type="submit">Выполнить</button></div></form></div>';
     document.body.appendChild(dlg);
@@ -43,7 +49,7 @@
       catch{if(gen!==checking||dlg.hidden)return;set(messages.engine);}
       update();
     }
-    open.addEventListener('click',()=>{dlg.hidden=false;txt.value='';q('lnVoiceClose').focus({preventScroll:true});check();});
+    voiceOpen.addEventListener('click',()=>{const settings=document.getElementById('bgDlg');if(settings)settings.hidden=true;dlg.hidden=false;txt.value='';q('lnVoiceClose').focus({preventScroll:true});check();});
     q('lnVoiceClose').addEventListener('click',close);dlg.addEventListener('click',e=>{if(e.target===dlg)close();});
     dlg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}e.stopPropagation();});
     q('lnVoiceTextForm').addEventListener('submit',e=>{e.preventDefault();const text=txt.value;txt.value='';if(command.matches(text))dispatch();else set('Команда не совпала. Введи точную фразу.');});
