@@ -289,7 +289,9 @@ function fileDuration(file) {
     a.load();
   });
 }
+let resolveLibraryReady; const libraryReady=new Promise(r=>resolveLibraryReady=r);
 async function addFiles(list) {
+  await libraryReady;
   let added = 0, first = null;
   for (const [k, file] of list.entries()) {
     const id = 'f' + hashStr(`${file.name}|${file.size}|${file.lastModified}`).toString(36);
@@ -1034,7 +1036,11 @@ function renderBgDlg() {
   $('ovOn').checked = !!settings.overlay;
   $('ovMove').hidden = !settings.overlay;
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
-  document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile || !!window.lnApp.tauriPreview; });
+  document.querySelectorAll('.pcOnly').forEach((el) => {
+    const api=window.lnApp;
+    const supportedRustTray=!!api?.tauriPreview&&typeof api.trayState==='function'&&!!el.querySelector('#trayOn');
+    el.hidden = !api || !!api.mobile || (!!api.tauriPreview&&!supportedRustTray);
+  });
   if (section === 'data') {
     const own = ownBytes();
     $('expRow').hidden = !own;
@@ -2531,14 +2537,24 @@ async function updRefresh() {
   if (!window.lnApp || !window.lnApp.updState) { $('verTxt').textContent = 'Версия: браузерная'; $('updChk').hidden = true; return; }
   const st = await window.lnApp.updState();
   $('verTxt').textContent = `Версия ${st.version}` + (st.ready ? ` · скачана ${st.ready}` : '');
+  if(window.lnApp.tauriPreview)$('verTxt').textContent='\u0412\u0435\u0440\u0441\u0438\u044f '+st.version+(st.ready?' - \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 '+st.ready:'');
   $('updChk').hidden = !st.can;
   if (st.ready) updShow(st.ready);
 }
 function updShow(v) { $('updTxt').textContent = `Вышло обновление Linea ${v}`; $('updBar').hidden = false; }
 if (window.lnApp && window.lnApp.onUpd) window.lnApp.onUpd(updShow);
-$('updGo').addEventListener('click', () => window.lnApp && window.lnApp.updInstall && window.lnApp.updInstall());
-$('updLater').addEventListener('click', () => { $('updBar').hidden = true; toast('Обновление поставится, когда выйдешь из Linea'); });
-$('updChk').addEventListener('click', async () => { toast('Проверяю обновления…'); await window.lnApp.updCheck().catch(() => {}); setTimeout(updRefresh, 4000); });
+$('updGo').addEventListener('click',async()=>{
+  if(!window.lnApp?.updInstall)return;
+  if(window.lnApp.tauriPreview){
+    $('updGo').disabled=true;
+    try{trayPosition();saveSettings();await window.lnApp.updInstall();}catch(e){toast(String(e?.message||e));$('updGo').disabled=false;await updRefresh();}
+  }else window.lnApp.updInstall();
+});
+$('updLater').addEventListener('click',()=>{$('updBar').hidden=true;toast(window.lnApp?.tauriPreview?'\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u043e\u0442\u043b\u043e\u0436\u0435\u043d\u043e':'\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u0431\u0443\u0434\u0435\u0442 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u043f\u0440\u0438 \u0432\u044b\u0445\u043e\u0434\u0435');});
+$('updChk').addEventListener('click',async()=>{
+  if(window.lnApp?.tauriPreview){$('updChk').disabled=true;try{await window.lnApp.updCheck();await updRefresh();}catch(e){toast(String(e?.message||e));}finally{$('updChk').disabled=false;}}
+  else {await window.lnApp?.updCheck?.().catch(()=>{});setTimeout(updRefresh,4000);}
+});
 updRefresh();
 
 // ==================== о Linea ====================
@@ -2871,6 +2887,20 @@ $('fmBtn').addEventListener('click', () => {
 addEventListener('online', fmFlush);
 setTimeout(fmFlush, 15000);
 
+
+// Rust tray: the original track keeps playing when hidden, but real Exit
+// remembers its local track and exact position without autoplay on restart.
+const trayPosition=()=>{try{
+  if(!window.lnApp?.tauriPreview||!cur||cur.kind||document.body.classList.contains('ln-colonized'))return;
+  const t=Number(audio.currentTime);if(Number.isFinite(t)&&t>=0)store.set('ln.trayPosition',{id:cur.id,time:t});
+}catch{}};
+if(window.lnApp?.tauriPreview){
+ let lastSave=0;
+ onDeck('timeupdate',()=>{if(performance.now()-lastSave>2000){lastSave=performance.now();trayPosition();}});
+ onDeck('seeked',trayPosition);onDeck('pause',trayPosition);
+ addEventListener('pagehide',trayPosition);
+ window.lnApp.onTrayExit?.(()=>{trayPosition();saveSettings();window.lnApp.trayExitReady?.().catch(()=>{});});
+}
 // ==================== старт ====================
 (async () => {
   setVolume(settings.volume);
@@ -2879,11 +2909,20 @@ setTimeout(fmFlush, 15000);
   ovApply();
   bgImgs = (await DB.bgs.all()).sort((a, b) => a.added - b.added).map((r) => ({ ...r, url: URL.createObjectURL(r.blob) }));
   applyBg();
-  songs.push(...(await DB.all()).sort((a, b) => b.added - a.added));
+  songs.push(...(await DB.all()).filter(r=>!songs.some(s=>s.id===r.id)).sort((a, b) => b.added - a.added));
+  resolveLibraryReady();
   renderPls();
   renderSongs();
   const playable = window.lnApp?.bridgeUrl ? songs : songs.filter((s) => !s.kind);
   const last = playable.find((s) => s.id === store.get('ln.last', '')) || playable[0];
-  if (last) load(last, false); else showSong();
+  if (last) {
+    const resume=window.lnApp?.tauriPreview?store.get('ln.trayPosition',null):null;
+    load(last,false).then(()=>{
+      if(!resume||resume.id!==last.id||last.kind||cur!==last||!Number.isFinite(resume.time)||resume.time<=0)return;
+      const deck=audio,generation=loadGeneration;
+      const restore=()=>{if(cur===last&&audio===deck&&loadGeneration===generation&&Number.isFinite(deck.duration)&&deck.duration>0){deck.currentTime=Math.min(resume.time,Math.max(0,deck.duration-0.15));}};
+      if(deck.readyState>=1)restore();else deck.addEventListener('loadedmetadata',restore,{once:true});
+    }).catch(console.warn);
+  } else showSong();
   requestAnimationFrame(frame);
 })();
