@@ -45,7 +45,8 @@
 :root[data-ui-style="md3"] .side .song small{font-size:11px;font-weight:400;color:var(--m3-on-surface-variant)}
 :root[data-ui-style="md3"] .side .song:hover:not(.on){background:var(--m3-surface-container-high)}
 :root[data-ui-style="md3"] .center{width:min(1160px,100%);gap:12px}
-:root[data-ui-style="md3"] .stage{background:var(--m3-surface-container-low);border-radius:38px;overflow:hidden;isolation:isolate}
+:root[data-ui-style="md3"] .stage{background:transparent;border-radius:0}
+:root[data-ui-style="md3"] .stage:is(.yt,.local-video){overflow:hidden;border-radius:24px}
 :root[data-ui-style="md3"] .stage .cover{box-shadow:none!important}
 :root[data-ui-style="md3"][data-vinyl-covers="true"] .stage:not(.yt):not(.local-video) .cover{box-shadow:0 10px 0 #0005,0 18px 36px #0003!important}
 :root[data-ui-style="md3"] .stage .lyricsEmpty{color:var(--m3-on-surface)}
@@ -107,7 +108,6 @@
  :root[data-ui-style="md3"] .brandBtn{font-size:22px;padding:4px 8px 4px 2px}
  :root[data-ui-style="md3"] .brandBtn img{width:30px;height:30px}
  :root[data-ui-style="md3"] .iconBtn{width:36px;height:36px;border-radius:15px}
- :root[data-ui-style="md3"] .stage{border-radius:28px}
  :root[data-ui-style="md3"] .stage:not(.yt) .cover{max-width:calc(100% - 28px);max-height:calc(100% - 24px)}
  :root[data-ui-style="md3"] .meta{padding:0 3px}
  :root[data-ui-style="md3"] .meta h1{font-size:clamp(23px,7vw,32px)}
@@ -144,7 +144,7 @@
 :root[data-ui-style="md3"] .btns #play{flex:none;min-width:90px;max-width:none}
 :root[data-ui-style="md3"] .btns .step{flex:none;min-width:50px;max-width:none}
 @container (min-width:680px) and (min-height:240px){
- :root[data-ui-style="md3"][data-player-layout="split"] .stage.noLyrics:not(.yt) .lyricsEmpty{background:var(--m3-surface-container-high);border-radius:32px;padding:26px;box-sizing:border-box;max-width:490px;min-height:190px;place-content:center start}
+ :root[data-ui-style="md3"][data-player-layout="split"] .stage.noLyrics:not(.yt) .lyricsEmpty{background:transparent;border-radius:0;padding:0 12px;box-sizing:border-box;max-width:490px;min-height:0;place-content:center start}
 }
 @media(min-width:1000px) and (min-height:660px){:root:not(.mobile)[data-ui-style="md3"] .meta .trackInfo{text-align:left}}
 @media(max-width:680px){:root[data-ui-style="md3"] .meta h1{font-size:clamp(24px,7vw,32px)!important}:root[data-ui-style="md3"] .btns #play{min-width:80px}}

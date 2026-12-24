@@ -64,3 +64,13 @@ button.x svg{width:17px;height:17px}
 .lnAboutLinks .chipB{padding:11px 16px;border-radius:18px!important}
 .lnAboutCard .keys{line-height:1.9;margin-top:2px;color:var(--dim)}
 @media(max-width:680px){.lnAboutHero .about img{width:64px!important;height:64px!important}.lnAboutHero #updChk{width:100%}.lnAboutMotto{padding:16px}.lnAboutMotto strong{font-size:25px}.lnAboutLinks .chipB{font-size:11px;padding:10px 12px}}
+
+/* Narrow themed scrollbars stay visible and draggable without a gray track or arrows. */
+:root{--ln-scroll-thumb:color-mix(in srgb,var(--fg) 24%,var(--a1) 38%);--ln-scroll-hover:color-mix(in srgb,var(--fg) 32%,var(--a1) 68%)}
+:root[data-ui-style="md3"]{--ln-scroll-thumb:var(--m3-outline-variant);--ln-scroll-hover:var(--m3-primary)}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--ln-scroll-thumb);border:2px solid transparent;border-radius:999px;background-clip:padding-box;min-height:28px;min-width:28px}
+*::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background:var(--ln-scroll-hover);background-clip:padding-box}
+*::-webkit-scrollbar-button{display:none;width:0;height:0}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--ln-scroll-thumb) transparent}}
