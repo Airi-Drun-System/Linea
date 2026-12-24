@@ -13,27 +13,33 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
 /* Configurable, local and once-per-window greeting. */
 (() => {
  const key="ln.greetingPreferences", modes=["image","both","text","off"];
- const defaults={mode:"image",phrase:"Здравствуйте, что будем слушать?",image:""};
+ const faces=Array.from({length:20},(_,i)=>"greeting-faces/face-"+String(i+1).padStart(2,"0")+".png"), lastKey="ln.greetingLastFace";
+ const defaults={mode:"image",phrase:"Здравствуйте, что будем слушать?",image:"",face:"random"};
+ const validFace=v=>v==="random"||v==="brand"||v==="custom"||faces.includes(v);
  const validImage=v=>typeof v==="string"&&v.length<950000&&/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(v);
- function read(){try{const v=JSON.parse(localStorage.getItem(key)||"{}")||{};return {mode:modes.includes(v.mode)?v.mode:defaults.mode,phrase:typeof v.phrase==="string"?v.phrase.slice(0,120):defaults.phrase,image:validImage(v.image)?v.image:""};}catch{return {...defaults};}}
+ function read(){try{const v=JSON.parse(localStorage.getItem(key)||"{}")||{};return {mode:modes.includes(v.mode)?v.mode:defaults.mode,phrase:typeof v.phrase==="string"?v.phrase.slice(0,120):defaults.phrase,image:validImage(v.image)?v.image:"",face:validFace(v.face)&&!(v.face==="custom"&&!validImage(v.image))?v.face:validImage(v.image)?"custom":"random"};}catch{return {...defaults};}}
  let prefs=read(), timer, removal;
+ let lastFace="";try{lastFace=localStorage.getItem(lastKey)||"";}catch{}
+ function chooseImage(advance=false){if(prefs.face==="custom"&&prefs.image)return prefs.image;if(prefs.face==="brand")return "sc-brand.png";if(faces.includes(prefs.face))return prefs.face;if(!advance)return faces.includes(lastFace)?lastFace:faces[4];const choices=faces.filter(x=>x!==lastFace);lastFace=choices[Math.floor(Math.random()*choices.length)]||faces[0];try{localStorage.setItem(lastKey,lastFace);}catch{}return lastFace;}
  const id=x=>document.getElementById(x), status=()=>id("lnGreetingStatus");
  function note(message){if(status())status().textContent=message;}
  function persist(){try{localStorage.setItem(key,JSON.stringify(prefs));note("Настройки сохранены на этом устройстве.");return true;}catch{note("Не удалось сохранить настройки. Возможно, память заполнена.");return false;}}
- function render(){const mode=prefs.mode;id("lnGreetingMode").value=mode;id("lnGreetingPhrase").value=prefs.phrase;id("lnGreetingThumb").src=prefs.image||"sc-brand.png";id("lnGreetingImageFields").hidden=mode!=="image"&&mode!=="both";id("lnGreetingPhraseField").hidden=mode!=="text"&&mode!=="both";id("lnGreetingPreview").disabled=mode==="off";id("lnGreetingResetImage").disabled=!prefs.image;}
+ function render(){const mode=prefs.mode;id("lnGreetingMode").value=mode;id("lnGreetingPhrase").value=prefs.phrase;id("lnGreetingThumb").src=chooseImage();id("lnGreetingFace").value=prefs.face;id("lnGreetingFace").querySelector('[value="custom"]').disabled=!prefs.image;id("lnGreetingImageFields").hidden=mode!=="image"&&mode!=="both";id("lnGreetingPhraseField").hidden=mode!=="text"&&mode!=="both";id("lnGreetingPreview").disabled=mode==="off";id("lnGreetingResetImage").disabled=prefs.face==="random"&&!prefs.image;}
  function show(){
    if(timer)clearTimeout(timer);if(removal)clearTimeout(removal);id("lnGreeting")?.remove();
    const mode=prefs.mode;if(mode==="off")return false;
    const card=document.createElement("aside");card.id="lnGreeting";card.setAttribute("role","status");
-   if(mode==="image"||mode==="both"){const img=document.createElement("img");img.src=prefs.image||"sc-brand.png";img.alt=prefs.image?"":"Троллфейс";img.classList.toggle("lnGreetingCustom",!!prefs.image);img.onerror=()=>{img.onerror=null;img.src="sc-brand.png";img.classList.remove("lnGreetingCustom");};card.append(img);}
+   if(mode==="image"||mode==="both"){const img=document.createElement("img");const src=chooseImage(true),custom=prefs.face==="custom"&&!!prefs.image;img.src=src;img.alt=custom?"":"Троллфейс";img.classList.toggle("lnGreetingCustom",custom);id("lnGreetingThumb").src=src;img.onerror=()=>{img.onerror=null;img.src="sc-brand.png";img.classList.remove("lnGreetingCustom");};card.append(img);}
    if(mode==="text"||mode==="both"){const span=document.createElement("span");span.textContent=prefs.phrase.trim()||defaults.phrase;card.append(span);}
    document.body.append(card);requestAnimationFrame(()=>card.classList.add("show"));
    timer=setTimeout(()=>{card.classList.remove("show");removal=setTimeout(()=>card.remove(),330);},2450);return true;
  }
  id("lnGreetingMode").addEventListener("change",e=>{prefs.mode=e.target.value;persist();render();});
  id("lnGreetingPhrase").addEventListener("input",e=>{prefs.phrase=e.target.value.slice(0,120);persist();});
+ const source=id("lnGreetingFace");faces.forEach((face,i)=>{const option=document.createElement("option");option.value=face;option.textContent="Троллфейс "+String(i+1).padStart(2,"0");source.add(option);});
+ source.addEventListener("change",e=>{if(!validFace(e.target.value)||e.target.value==="custom"&&!prefs.image)return;prefs.face=e.target.value;persist();render();});
  id("lnGreetingPick").addEventListener("click",()=>id("lnGreetingFile").click());
- id("lnGreetingResetImage").addEventListener("click",()=>{prefs.image="";persist();render();});
+ id("lnGreetingResetImage").addEventListener("click",()=>{prefs.image="";prefs.face="random";persist();render();});
  id("lnGreetingReset").addEventListener("click",()=>{prefs={...defaults};persist();render();});
  id("lnGreetingPreview").addEventListener("click",()=>{if(prefs.mode!=="off"){id("bgDlg").hidden=true;show();}});
  id("lnGreetingFile").addEventListener("change",async e=>{
@@ -42,7 +48,7 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
    const url=URL.createObjectURL(file);
    try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>40000000)throw Error("image dimensions");
      const scale=Math.min(1,384/Math.max(img.naturalWidth,img.naturalHeight));const cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(img.naturalWidth*scale));cv.height=Math.max(1,Math.round(img.naturalHeight*scale));cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-     const data=cv.toDataURL("image/webp",.88);if(!validImage(data))throw Error("image size");const previous=prefs.image;prefs.image=data;if(!persist())prefs.image=previous;render();
+     const data=cv.toDataURL("image/webp",.88);if(!validImage(data))throw Error("image size");const previous={image:prefs.image,face:prefs.face};prefs.image=data;prefs.face="custom";if(!persist())Object.assign(prefs,previous);render();
    }catch{note("Не получилось открыть это изображение. Попробуйте другую картинку.");}finally{URL.revokeObjectURL(url);}
  });
  render();
