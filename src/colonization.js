@@ -2,7 +2,7 @@
 (() => {
  'use strict';
  const q=id=>document.getElementById(id),root=document.documentElement,body=document.body;
- let active=false,busy=false,previous=null,anthem=null,url=null,oldInert=[];
+ let active=false,busy=false,previous=null,anthem=null,url=null,oldInert=[],resumeAnthem=null,candidates=[];
  const panel=document.createElement('section');panel.id='lnColonizedPanel';panel.hidden=true;
  panel.innerHTML='<img src="cat-pack/folk.png" alt=""><div><b>Linea колонизирована.</b><small id="lnColonizedStatus" role="status">God Save the King</small></div><button type="button" id="lnColonizedPlay" aria-label="Пауза гимна">Пауза</button><button type="button" id="lnColonizedExit">Деколонизировать</button>';
  body.append(panel);
@@ -11,18 +11,53 @@
  async function getSaved(){try{const d=await db();return await new Promise((resolve,reject)=>{const t=d.transaction('track','readonly'),r=t.objectStore('track').get('anthem');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);t.oncomplete=()=>d.close();});}catch{return null;}}
  async function saveFile(blob){const d=await db();try{await new Promise((resolve,reject)=>{const t=d.transaction('track','readwrite');t.objectStore('track').put(blob,'anthem');t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});}finally{d.close();}}
  function valid(blob){return blob instanceof Blob&&blob.size>0&&blob.size<=32*1024*1024&&/^(audio|video)\//.test(blob.type);}
- async function track(){
-   const saved=await getSaved();if(valid(saved))return saved;
-   if(window.lnApp?.colonizationTrack){
-     try{const r=await window.lnApp.colonizationTrack();if(r?.bytes){const b=new Blob([r.bytes],{type:r.type||'video/mp4'});if(valid(b))return b;}}catch{}
+ async function tracks(){
+   const out=[],saved=await getSaved();if(valid(saved))out.push({blob:saved,saved:true});
+   // Keep the user's selected file first; compatible local fallback is a second candidate.
+   if(window.lnApp?.colonizationTrack){try{
+     const r=await window.lnApp.colonizationTrack();let bytes=r?.bytes;
+     if(Array.isArray(bytes)&&bytes.length<=32*1024*1024)bytes=Uint8Array.from(bytes);
+     if(bytes instanceof ArrayBuffer||ArrayBuffer.isView(bytes)){const blob=new Blob([bytes],{type:r.type||'video/mp4'});if(valid(blob))out.push({blob,saved:false});}
+   }catch{}}
+   return out;
+ }
+ function disposeAnthem(){
+   const old=anthem;anthem=null;resumeAnthem=null;
+   if(old){old.pause();old.removeAttribute('src');old.load();}
+   if(url){URL.revokeObjectURL(url);url=null;}
+ }
+ function startAnthem(index=0){
+   const candidate=candidates[index];if(!active||!candidate)return;
+   disposeAnthem();url=URL.createObjectURL(candidate.blob);const current=anthem=new Audio(url);
+   current.loop=true;current.volume=Math.max(0,Math.min(1,Number(settings.volume)||0));
+   const btn=q('lnColonizedPlay');btn.disabled=false;btn.textContent='Пауза';
+   let failed=false;
+   const isCurrent=()=>active&&anthem===current;
+   function onFailure(error){
+     if(failed||!isCurrent())return;
+     const unsupported=current.error?.code===3||current.error?.code===4||error?.name==='NotSupportedError';
+     if(unsupported){
+       failed=true;
+       if(candidates[index+1]){startAnthem(index+1);return;}
+       current.pause();btn.disabled=true;btn.textContent='Играть';status('Этот формат не поддерживается. Выбери MP3 в настройках.');return;
+     }
+     btn.textContent='Играть';status(error?.name==='NotAllowedError'?'Нажми «Играть», чтобы включить гимн.':'Не удалось запустить гимн. Попробуй ещё раз.');
    }
-   return null;
+   current.addEventListener('play',()=>{if(isCurrent())btn.textContent='Пауза';});
+   current.addEventListener('pause',()=>{if(isCurrent())btn.textContent='Играть';});
+   current.addEventListener('error',()=>onFailure(current.error));
+   resumeAnthem=async()=>{
+     if(!isCurrent()||failed)return;
+     try{await current.play();if(isCurrent()&&!failed)status(current.volume===0?'Громкость 0% — звук выключен.':index>0?'Выбранный файл не поддерживается; играет локальный гимн.':'God Save the King');}
+     catch(e){onFailure(e);}
+   };
+   resumeAnthem();
  }
  function refreshFx(){try{fxResize();waveDirty=true;}catch{}}
  async function enter(){
    if(active||busy)return;busy=true;
    try{
-     const blob=await track();if(active)return;
+     candidates=await tracks();if(active)return;
      previous={song:cur,deck:audio,position:Number(audio.currentTime)||0,playing:!audio.paused&&!!cur};
      // Keep original renderer/player state untouched apart from pausing it.
      audio.pause();active=true;q('bgDlg').hidden=true;
@@ -30,18 +65,14 @@
      oldInert=Array.from(document.querySelectorAll('.app,.side,#scFooter')).map(e=>[e,!!e.inert]);oldInert.forEach(([e])=>e.inert=true);
      body.classList.add('ln-colonized');panel.hidden=false;refreshFx();
      q('lnColonizedExit').focus();
-     if(!blob){status('Гимн не выбран. Вернись в настройки, чтобы добавить файл.');q('lnColonizedPlay').disabled=true;return;}
-     url=URL.createObjectURL(blob);anthem=new Audio(url);anthem.loop=true;anthem.volume=Math.max(0,Math.min(1,Number(settings.volume)||0));
-     q('lnColonizedPlay').disabled=false;anthem.addEventListener('play',()=>q('lnColonizedPlay').textContent='Пауза');
-     anthem.addEventListener('pause',()=>q('lnColonizedPlay').textContent='Играть');
-     anthem.addEventListener('error',()=>status('Не удалось воспроизвести этот файл.'));
-     const current=anthem;current.play().then(()=>{if(active&&anthem===current)status('God Save the King');}).catch(()=>{if(active&&anthem===current){q('lnColonizedPlay').textContent='Играть';status('Нажми «Играть», чтобы запустить гимн.');}});
+     if(!candidates.length){status('Гимн не выбран. Вернись в настройки, чтобы добавить файл.');q('lnColonizedPlay').disabled=true;return;}
+     startAnthem();
    }finally{busy=false;}
  }
  async function exit(){
    if(!active||busy)return;busy=true;active=false;
    try{
-     if(anthem){anthem.pause();anthem.removeAttribute('src');anthem.load();anthem=null;}if(url){URL.revokeObjectURL(url);url=null;}
+     disposeAnthem();candidates=[];
      body.classList.remove('ln-colonized');panel.hidden=true;oldInert.forEach(([e,v])=>e.inert=v);oldInert=[];refreshFx();
      const original=previous;previous=null;
      if(original?.song){
@@ -53,7 +84,7 @@
      }
    }finally{busy=false;}
  }
- q('lnColonizedPlay').addEventListener('click',async()=>{if(!anthem)return;if(anthem.paused){try{await anthem.play();}catch{status('Не удалось запустить гимн.');}}else anthem.pause();});
+ q('lnColonizedPlay').addEventListener('click',()=>{if(!anthem||q('lnColonizedPlay').disabled)return;if(anthem.paused)resumeAnthem?.();else anthem.pause();});
  q('lnColonizedExit').addEventListener('click',exit);
  q('lnColonizeNow').addEventListener('click',enter);
  q('lnColonizePick').addEventListener('click',()=>q('lnColonizeFile').click());

@@ -87,8 +87,12 @@ ipcMain.handle('catalog:json',async (_e,url)=>{
 // Private user-selected soundtrack, never bundled or uploaded.
 ipcMain.handle('colonization:track',async(e)=>{
   if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)return null;
-  const file=path.join(app.getPath('userData'),'colonization-anthem.mp4');
-  try{const st=await fs.promises.lstat(file);if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>32*1024*1024)return null;return{bytes:new Uint8Array(await fs.promises.readFile(file)),type:'video/mp4'};}catch{return null;}
+  // Optional locally converted compatible copy; never writes or uploads the original.
+  for(const [name,type] of [['colonization-anthem.mp3','audio/mpeg'],['colonization-anthem.mp4','video/mp4']]){
+    const file=path.join(app.getPath('userData'),name);
+    try{const st=await fs.promises.lstat(file);if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>32*1024*1024)continue;const bytes=await fs.promises.readFile(file);if(bytes.length!==st.size)continue;return{bytes:new Uint8Array(bytes),type};}catch{}
+  }
+  return null;
 });
 ipcMain.handle('lyrics:find', (_e, q) => lrclibFind(getJson, q));
 ipcMain.handle('lyrics:open', (_e, site, q) => { const url=lyricsSearchUrl(site,q); if(url) return shell.openExternal(url); });
