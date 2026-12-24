@@ -20,6 +20,13 @@
   const play=document.createElement('button');play.id='scHeroPlay';play.className='sc-only';play.type='button';play.ariaLabel='Играть';
   play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   play.onclick=()=>q('play').click();document.querySelector('.center').appendChild(play);
+  const actions=document.createElement('div');actions.id='scHeroActions';actions.className='sc-only';
+  const action=(label,run)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(cur)run(b)};actions.appendChild(b);return b;};
+  action('В плейлист',b=>{const r=b.getBoundingClientRect(),s=cur;if(s.feed){like(s);}showMenu([...playlists.map(p=>({text:p.name,act:()=>addToPl(p,s.id)})),{text:'+ Новый плейлист',act:()=>newPl(s)}],r.left,r.bottom);});
+  action('В очередь',()=>enqueue(cur,false));
+  action('Ещё',b=>{const r=b.getBoundingClientRect();songMenu(cur,r.left,r.bottom)});
+  action('Текст песни',()=>q('lyrTools').click());
+  document.querySelector('.center').appendChild(actions);
   const caption=document.createElement('div');caption.id='scLowerHeading';caption.className='sc-only';caption.innerHTML='Слова <small>Синхронно · LRC</small>';document.querySelector('.center').appendChild(caption);
   const footer=document.createElement('div');footer.id='scFooter';footer.className='sc-only';footer.innerHTML='<span id="scFooterCur" class="sc-footer-time">0:00</span><input type="range" id="scFooterSeek" min="0" max="1000" value="0" aria-label="Перемотка воспроизведения"><span id="scFooterDur" class="sc-footer-time">0:00</span>';
   document.body.appendChild(footer);
@@ -33,22 +40,18 @@
   const lens=document.createElementNS('http://www.w3.org/2000/svg','svg');lens.setAttribute('width','0');lens.setAttribute('height','0');lens.style.cssText='position:fixed;left:-20px;top:-20px;pointer-events:none';
   lens.innerHTML='<defs><filter id="lnLiquidLens" x="-5%" y="-20%" width="110%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.045" numOctaves="1" seed="11" result="lens"/><feDisplacementMap in="SourceGraphic" in2="lens" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></defs>';
   document.body.appendChild(lens);
-  const defaultLogo=brand.querySelector('img').getAttribute('src');
-  const testLogo=new Image();let logoReady=false;
-  testLogo.onload=()=>{logoReady=true;if(desktop())brand.querySelector('img').src='sc-brand.png';};
-  testLogo.src='sc-brand.png';
   let lastState=false,heroCache=null,prevTime=-1,prevPlaying=null,prevCur=null;
   const cachedPaths=new WeakMap();
-  function magnitude(w,i,n){const p=Math.min(w.length-1,Math.floor(i*w.length/n));const v=Number(w[p]);return Number.isFinite(v)?Math.min(1,Math.max(0,Math.abs(v))):0;}
-  function miniPath(w){
-    if(!Array.isArray(w)||!w.length)return 'M0 16 H200';
-    if(cachedPaths.has(w))return cachedPaths.get(w);
-    let d='',n=86;
+  function magnitude(w,i,n){const at=i*(w.length-1)/Math.max(1,n-1),p=Math.floor(at),v=Number(w[p])||0,next=Number(w[Math.min(p+1,w.length-1)])||0;return Math.min(1,Math.max(0,Math.abs(v+(next-v)*(at-p))));}
+  function miniPath(w,width){
+    if(!Array.isArray(w)||!w.length)return 'M0 16 H'+width;
+    const cached=cachedPaths.get(w);if(cached?.width===width)return cached.path;
+    let d='',n=Math.max(12,Math.floor(width/3.5));
     for(let i=0;i<n;i++){
-      const x=(i+.5)*200/n,h=Math.max(.4,magnitude(w,i,n)*15);
+      const x=(i+.5)*width/n,h=Math.max(.4,Math.pow(magnitude(w,i,n),1.35)*15);
       d+='M'+x.toFixed(1)+' '+(16-h).toFixed(1)+'V'+(16+h*.45).toFixed(1);
     }
-    cachedPaths.set(w,d);return d;
+    cachedPaths.set(w,{width,path:d});return d;
   }
   function renderRows(){
     if(!desktop())return;
@@ -58,12 +61,12 @@
       let mini=el.querySelector('.sc-mini'),badge=el.querySelector('.sc-row-play'),duration=el.querySelector('.sc-row-time');
       if(!mini){
         mini=document.createElementNS('http://www.w3.org/2000/svg','svg');mini.setAttribute('class','sc-mini');mini.setAttribute('viewBox','0 0 200 32');mini.setAttribute('preserveAspectRatio','none');mini.setAttribute('aria-hidden','true');
-        const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.15');p.setAttribute('fill','none');mini.appendChild(p);el.appendChild(mini);
+        const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.35');p.setAttribute('vector-effect','non-scaling-stroke');p.setAttribute('fill','none');mini.appendChild(p);el.appendChild(mini);
         badge=document.createElement('span');badge.className='sc-row-play';badge.ariaHidden='true';el.appendChild(badge);
         duration=document.createElement('span');duration.className='sc-row-time';duration.ariaHidden='true';el.appendChild(duration);
       }
-      if(mini._wave!==song.wave){mini._wave=song.wave;mini.firstElementChild.setAttribute('d',miniPath(song.wave));}
-      if(!mini.firstElementChild.hasAttribute('d'))mini.firstElementChild.setAttribute('d',miniPath(song.wave));
+      const width=Math.max(32,Math.round(mini.clientWidth/16)*16);
+      if(mini._wave!==song.wave||mini._width!==width||!mini.firstElementChild.hasAttribute('d')){mini._wave=song.wave;mini._width=width;mini.setAttribute('viewBox','0 0 '+width+' 32');mini.firstElementChild.setAttribute('d',miniPath(song.wave,width));}
       badge.textContent=el.classList.contains('on')&&!audio.paused?'Ⅱ':'▶';
       duration.textContent=song.duration?fmtDur(song.duration):'—';
     });
@@ -72,6 +75,7 @@
   function uiSync(force=false){
     if(!desktop())return;
     const playing=!!cur&&!audio.paused;
+    if(force||cur!==prevCur)for(const b of actions.children)b.disabled=!cur;
     if(force||playing!==prevPlaying||cur!==prevCur){
       play.querySelector('path').setAttribute('d',playing?'M7 5h4v14H7zm6 0h4v14h-4z':'M8 5v14l11-7z');play.ariaLabel=playing?'Пауза':'Играть';
       renderRows();prevPlaying=playing;prevCur=cur;
@@ -86,7 +90,6 @@
     root.classList.toggle('sc-desktop',active);
     if(active!==lastState){
       if(active){footer.prepend(transport);footer.appendChild(modes);}else{transportHome.after(transport);modesHome.after(modes); }
-      brand.querySelector('img').src=active&&logoReady?'sc-brand.png':defaultLogo;
       heroCache=null;
       if(active){search.value=q('find').value;renderRows();uiSync(true);}
       lastState=active;
@@ -103,10 +106,10 @@
     if(!heroCache||heroCache.wave!==wave||heroCache.w!==W||heroCache.h!==H){
       const p=new Path2D(),y=height*.55;
       if(Array.isArray(wave)&&wave.length){
-        const n=Math.max(1,Math.min(wave.length,Math.floor(width/3.4)));
+        const n=Math.max(1,Math.floor(width/3.6));
         const dx=width/n;
         for(let i=0;i<n;i++){
-          const a=magnitude(wave,i,n),h=Math.max(1,a*height*.40),x=i*dx;
+          const a=Math.pow(magnitude(wave,i,n),1.35),h=Math.max(1,a*height*.40),x=i*dx;
           p.rect(x,y-h,Math.max(1,dx-1.35),h);
           p.rect(x,y+2,Math.max(1,dx-1.35),h*.42);
         }
@@ -135,6 +138,6 @@
   }
   setInterval(tryVisibleWave,1600);
   window.scDesktopActive=desktop;window.scDesktopApply=apply;window.scDesktopRender=renderRows;window.scDesktopWave=heroWave;
-  window.addEventListener('resize',apply,{passive:true});
+  let resizeFrame=0;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(apply);},{passive:true});
   apply();
 })();

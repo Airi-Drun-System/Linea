@@ -180,3 +180,19 @@
 :root.sc-desktop #scFooter>.modes .mode{height:30px;min-width:27px;font-size:11px;padding:0 5px;border-radius:4px}
 :root.sc-desktop #scFooter>.modes .vol{max-width:85px}
 :root.sc-desktop #scFooterSeek{min-width:50px;flex:1 1 0}
+
+/* Keep the reference proportions on both half-width and full-width windows. */
+:root.sc-desktop{--sc-right:clamp(290px,30vw,620px)}
+:root.sc-desktop .meta h1{font-family:"Onest","Segoe UI",sans-serif!important;font-weight:650!important;text-shadow:none!important}
+:root.sc-desktop .stage .lyr .ln{font-family:"Onest","Segoe UI",sans-serif!important;font-size:clamp(17px,1.3vw,23px)!important;font-weight:500!important;line-height:1.5}
+:root.sc-desktop .stage .lyr .ln.on{font-weight:700!important}
+:root.sc-desktop .side .pls{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));}
+:root.sc-desktop .side .pl b{font-size:12px}.sc-desktop .side .pl small{font-size:10px}
+
+:root.sc-desktop{--sc-lower-top:calc(var(--sc-head) + 15px + var(--sc-hero) + 52px)}
+:root.sc-desktop #scHeroActions{display:flex;gap:7px;position:absolute;top:calc(var(--sc-hero) + 9px);left:0;z-index:3;height:29px}
+:root.sc-desktop #scHeroActions button{padding:5px 12px;border-radius:3px;background:#303030;color:#ededed;font:500 12px "Segoe UI",sans-serif}
+:root.sc-desktop #scHeroActions button:disabled{opacity:.4;cursor:default}
+:root.sc-desktop #scHeroActions button:not(:disabled):hover{background:#444}
+
+:root.sc-desktop #lyrTools{display:none}

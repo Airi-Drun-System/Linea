@@ -631,6 +631,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="soundcloud-desktop.css">
 <link rel="stylesheet" href="soundcloud-mobile.css">
 <link rel="stylesheet" href="vinyl-covers.css">
+<link rel="stylesheet" href="winter-snow.css">
 </head>
 <body>
 <div class="backdrop" id="backdrop" aria-hidden="true"><div class="grad"></div><div class="img" id="bgA"></div><div class="img" id="bgB"></div><video id="bgV" muted playsinline preload="auto"></video><div class="shade"></div><canvas id="fx"></canvas></div>
@@ -660,7 +661,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 
 <div class="app">
   <header class="topbar">
-    <button class="brandBtn" id="libBtn" title="Мои песни"><img src="logo.png" alt=""><span>Linea</span></button>
+    <button class="brandBtn" id="libBtn" title="Мои песни"><img src="sc-brand.png" alt=""><span>Linea</span></button>
     <div class="topContext"><span>Сейчас играет</span><small id="sourceText">Музыка и тексты</small></div>
     <span class="grow"></span>
     <button class="iconBtn" id="searchBtn" aria-label="Поиск" title="Найти песню (Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
@@ -672,9 +673,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <section class="stage" id="stage">
       <div class="cover"><img id="coverImg" alt=""></div>
       <section class="lyr" id="lyr"><div class="lines" id="lines"></div></section>
-      <section class="lyricsEmpty"><span class="emptyKicker">ТЕКСТ ПЕСНИ</span><h2>Пока без слов</h2><p>Найди синхронный текст или добавь свой файл LRC в настройках.</p><button class="chipB" id="lyrFindEmpty">Найти слова</button></section>
+      <section class="lyricsEmpty"><span class="emptyKicker">ТЕКСТ ПЕСНИ</span><h2>Пока без слов</h2><p>Найди синхронный текст или добавь свой LRC.</p><button class="chipB" id="lyrFindEmpty">Найти слова</button></section>
     </section>
-    <div class="meta" id="meta"><div class="trackInfo"><h1 id="title">Linea</h1><p id="artist">Добавь песни слева</p><button class="srcLink" id="srcLink" hidden></button><button class="srcLink" id="lyrFix" hidden>Слова примерно — поправить</button></div></div>
+    <div class="meta" id="meta"><div class="trackInfo"><h1 id="title">Linea</h1><p id="artist">Добавь песни слева</p><button class="srcLink" id="srcLink" hidden></button><button class="srcLink" id="lyrTools" hidden>Текст песни ···</button><button class="srcLink" id="lyrFix" hidden>Слова примерно — поправить</button></div></div>
     <div class="seek"><span id="cur">0:00</span><div class="wave"><canvas id="waveCv"></canvas><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Перемотка"></div><span id="dur">0:00</span></div>
     <div class="btns">
           <button class="step" id="prev" aria-label="Предыдущая"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
@@ -695,6 +696,8 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
   </main>
 </div>
 
+<div class="over" id="lyricsToolsDlg" hidden><div class="card"><h3>Текст песни</h3><div class="settingsGroup"><h4>Слова</h4><div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
+    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div><div class="acts"><button id="lyricsToolsClose">Закрыть</button></div></div></div>
 <input type="file" id="lrcFile" accept=".lrc,.txt,text/plain" hidden>
 
 <div class="over" id="syncDlg" hidden>
@@ -763,7 +766,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <div class="menu" id="menu" role="menu" hidden></div>
 <div class="updBar" id="updBar" hidden><span id="updTxt">Вышло обновление Linea</span><button id="updGo">Обновить</button><button class="x" id="updLater" aria-label="Позже">×</button></div>
 
-<div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="lyrics" aria-pressed="false">Тексты</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Стиль интерфейса и компоновка</h4>
+<div class="over" id="bgDlg" hidden><div class="card bgCard settingsShell"><header class="settingsHeader"><div><span class="settingsKicker">LINEA</span><h3>Настройки</h3></div><button class="x" id="bgClose" aria-label="Закрыть настройки">×</button></header><div class="settingsLayout"><nav class="settingsNav" aria-label="Разделы настроек"><button type="button" class="settingsTab on" data-settings-tab="appearance" aria-pressed="true">Оформление</button><button type="button" class="settingsTab" data-settings-tab="audio" aria-pressed="false">Звук</button><button type="button" class="settingsTab" data-settings-tab="services" aria-pressed="false">Сервисы</button><button type="button" class="settingsTab" data-settings-tab="data" aria-pressed="false">Библиотека</button><button type="button" class="settingsTab" data-settings-tab="about" aria-pressed="false">О программе</button></nav><div class="settingsBody"><section class="settingsPanel" data-settings-panel="appearance"><header class="settingsTitle"><h3>Оформление</h3><p>Тема, фон и оформление плеера</p></header><div class="settingsGroup"><h4>Стиль интерфейса и компоновка</h4>
 <div class="styleChoices" role="group" aria-label="Дизайн приложения">
 <button type="button" class="styleChoice" data-style-choice="linea" aria-pressed="true"><span class="styleSample sampleLinea"><i></i><i></i><i></i></span><b>Linea</b><small>Обложка и атмосфера</small></button>
 <button type="button" class="styleChoice" data-style-choice="md3" aria-pressed="false"><span class="styleSample sampleMD"><i></i><i></i><i></i></span><b>Material 3</b><small>Тональные поверхности</small></button>
@@ -838,8 +841,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     <label class="chk pcOnly"><input type="checkbox" id="keysG"><span></span>Клавиши ← → (песни), PgDn (играть) и PgUp (стоп) работают везде, даже в других программах и играх</label>
     <div class="ovRow pcOnly"><label class="chk"><input type="checkbox" id="ovOn"><span></span>Слова поверх игр</label><button class="chipB" id="ovMove" hidden>Подвинуть</button></div>
 
-    <div class="ovRow" id="liteRow" hidden><span class="small">Эффекты упрощены: кадры не успевали</span><button class="chipB" id="liteOff">Вернуть</button></div></div></section><section class="settingsPanel" data-settings-panel="lyrics" hidden><header class="settingsTitle"><h3>Тексты</h3><p>Караоке и синхронизация</p></header><div class="settingsGroup"><h4>Слова</h4><div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
-    <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div></section><section class="settingsPanel" data-settings-panel="services" hidden><header class="settingsTitle"><h3>Сервисы</h3><p>Поиск и подключения</p></header><div class="settingsGroup"><h4>Поиск</h4><p class="small">Основной каталог — YouTube Music. Можно искать на сайте без ключа, а для встроенных результатов нужен свой ключ YouTube Data API. Старые песни SoundCloud остаются доступны.</p>
+    <div class="ovRow" id="liteRow" hidden><span class="small">Эффекты упрощены: кадры не успевали</span><button class="chipB" id="liteOff">Вернуть</button></div></div></section><section class="settingsPanel" data-settings-panel="services" hidden><header class="settingsTitle"><h3>Сервисы</h3><p>Поиск и подключения</p></header><div class="settingsGroup"><h4>Поиск</h4><p class="small">Основной каталог — YouTube Music. Можно искать на сайте без ключа, а для встроенных результатов нужен свой ключ YouTube Data API. Старые песни SoundCloud остаются доступны.</p>
     <div class="ovRow"><input class="find" id="ytKey" spellcheck="false" placeholder="Ключ, начинается с AIza…" autocomplete="off"><button class="chipB" id="ytKeyChk">Проверить</button></div></div><div class="settingsGroup"><h4>Last.fm</h4><p class="small">Отмечать прослушанное в профиле Last.fm. Нужны свои API key и Shared secret с last.fm/api/account/create — хранятся только на этом устройстве.</p>
     <div class="fmIn" id="fmIn"><label class="field">API key<input class="find" id="fmKey" spellcheck="false" autocomplete="off"></label><label class="field">Shared secret<input class="find" id="fmSecret" spellcheck="false" autocomplete="off"></label></div>
     <div class="ovRow"><span class="small" id="fmState"></span><button class="chipB" id="fmBtn">Войти</button></div></div><div class="settingsGroup pcOnly"><h4>Discord</h4><p class="small pcOnly">Показывать в профиле Discord, что играет. Создай приложение на discord.com/developers и вставь его Application ID — Discord напишет «Слушает» и название приложения. Пусто — выключено.</p>
@@ -871,5 +873,6 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="app.js"></script>
 <script src="soundcloud-desktop.js"></script>
 <script src="soundcloud-mobile.js"></script>
+<script src="winter-snow.js"></script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+/* Separate opt-in winter layer. A normal pointer press never hits this canvas. */
+#lnWinterCanvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:19;pointer-events:none!important;user-select:none;touch-action:none;contain:strict}
+#lnWinterCanvas[hidden],body[data-lite="2"] #lnWinterCanvas,:root[data-motion="reduced"] #lnWinterCanvas{display:none!important}
+.ln-winter-settings .small{line-height:1.55;margin:6px 0 10px}
+.ln-winter-settings .chipB:disabled{opacity:.45;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#lnWinterCanvas{display:none!important}}
+
+/* Dragging from the album/lyrics stage does not trigger touch panning. */
+:root[data-winter-snow="on"] .stage{touch-action:none}

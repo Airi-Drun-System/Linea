@@ -1319,6 +1319,8 @@ const mediaPush = () => { if (cur && window.lnApp && window.lnApp.media) window.
 // ПК: плашка Windows (SMTC), «динамический остров» и медиаклавиши берут название, обложку, время и кнопки из navigator.mediaSession
 let msKey = '', keep = null, keepT = 0;
 function msPush() {
+  const root=document.documentElement, spinning=String(!!cur && !audio.paused && !audio.ended);
+  if(root.dataset.vinylPlaying!==spinning)root.dataset.vinylPlaying=spinning;
   dcPush();
   const ms = navigator.mediaSession;
   if (!ms) return;
@@ -1449,6 +1451,7 @@ function renderLines() {
   $('lyr').hidden=!(lines.length>0&&(!!sync||lyricsVisible(cur)));
   $('lyrFindEmpty').hidden=false;
   $('lyrBtn').hidden=!cur;
+  $('lyrTools').hidden=!cur;
   $('lyrBtn').ariaPressed=String(lyricsVisible(cur)&&!!lyricsOf(cur));
   $('lyrBtn').title=lyricsOf(cur)?(lyricsVisible(cur)?'Скрыть слова':'Показать слова'):'Найти или добавить слова';
   $('findLrc').hidden = !window.lnApp;
@@ -1562,7 +1565,10 @@ document.querySelectorAll('[data-lyrics-site]').forEach(b=>b.addEventListener('c
   if (window.lnApp?.openLyricsSearch) Promise.resolve(window.lnApp.openLyricsSearch(site,q)).catch(()=>toast('Не удалось открыть браузер'));
   else window.open(url,'_blank','noopener');
 }));
-$('findLrc').addEventListener('click', findOpen);
+$('lyrTools').addEventListener('click',()=>{if(cur)$('lyricsToolsDlg').hidden=false;});
+$('lyricsToolsClose').addEventListener('click',()=>{$('lyricsToolsDlg').hidden=true;});
+$('lyricsToolsDlg').addEventListener('click',e=>{if(e.target===$('lyricsToolsDlg'))$('lyricsToolsDlg').hidden=true;});
+$('findLrc').addEventListener('click',()=>{$('lyricsToolsDlg').hidden=true;findOpen();});
 $('lyrFindEmpty').addEventListener('click', findOpen);
 $('findGo').addEventListener('click', findGo);
 $('findCancel').addEventListener('click',()=>{$('findDlg').hidden=true;lyricDialogGeneration++;});
@@ -1574,7 +1580,7 @@ $('findReset').addEventListener('click',()=>{
 $('findPaste').addEventListener('click',()=>{if(!cur)return;invalidateLyrics(cur);$('findDlg').hidden=true;syncOpen('');});
 $('findImport').addEventListener('click',()=>{if(cur)$('lrcFile').click();});
 $('findQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') findGo(); });
-$('fileLrc').addEventListener('click', () => cur && $('lrcFile').click());
+$('fileLrc').addEventListener('click',()=>{if(cur){$('lyricsToolsDlg').hidden=true;$('lrcFile').click();}});
 async function importLyrics(f,song){
   if(!f||!song)return;
   if(f.size>1024*1024){toast('Файл текста слишком большой');return;}
@@ -1624,7 +1630,7 @@ function syncDone(save) {
   renderLines();
   if (save) { audio.currentTime = 0; play(); toast('Слова сохранены'); }
 }
-$('editLrc').addEventListener('click', syncOpen);
+$('editLrc').addEventListener('click',()=>{$('lyricsToolsDlg').hidden=true;syncOpen();});
 $('lyrFix').addEventListener('click', syncOpen);
 $('syncGo').addEventListener('click', () => {
   const lines = $('syncText').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
@@ -2268,7 +2274,7 @@ setInterval(() => vSync(false), 1000);
 // ==================== вид: иконка, свой цвет, размер слов, трей ====================
 function applyLook() {
   const ic = `icons/${settings.icon || 'grey'}.png`;
-  document.querySelector('.brandBtn img').src = ic;
+  document.querySelector('.brandBtn img').src = 'sc-brand.png';
   $('aboutIco').src = ic;
   if (!cur) $('coverImg').src = ic;
   document.documentElement.style.setProperty('--lyr-scale', settings.lyrScale || 1);
@@ -2511,7 +2517,7 @@ updRefresh();
 // ссылка DonationAlerts для кнопки «Поддержать»; пусто — кнопки нет
 const DONATE = '';
 const GH = 'https://github.com/Airi-Drun-System/Linea';
-for (const [id, url] of [['aboutTg', 'https://t.me/CabbitJumpNews'], ['aboutGh', GH], ['aboutDon', DONATE]]) {
+for (const [id, url] of [['aboutTg', 'https://t.me/HopHopStudio'], ['aboutGh', GH], ['aboutDon', DONATE]]) {
   $(id).hidden = !url;
   $(id).addEventListener('click', () => window.open(url, '_blank'));
 }
@@ -2635,6 +2641,7 @@ addEventListener('keydown', (e) => {
   if (e.target.isContentEditable) return;
   if (!$('menu').hidden && e.code === 'Escape') { hideMenu(); return; }
   if (document.body.classList.contains('lib') && e.code === 'Escape') { libOpen(false); return; }
+  if (!$('lyricsToolsDlg').hidden) { if (e.code === 'Escape') $('lyricsToolsDlg').hidden = true; return; }
   if (!$('nameDlg').hidden) return;
   if (!$('bgDlg').hidden) { if (e.code === 'Escape') $('bgDlg').hidden = true; return; }
   if (!$('queueDlg').hidden) { if (e.code === 'Escape') $('queueDlg').hidden = true; return; }
