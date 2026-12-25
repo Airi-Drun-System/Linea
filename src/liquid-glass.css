@@ -75,3 +75,34 @@
 :root.sc-desktop[data-liquid-glass="true"] .center::before{border-radius:22px}
 :root.sc-desktop[data-liquid-glass="true"] .center>.seek{border-radius:0 0 0 22px!important}
 :root.sc-desktop[data-liquid-glass="true"] .stage .cover{border-radius:0 22px 22px 0!important}
+
+/* The lower SoundCloud library owns a separate rounded glass sheet.
+   Keeping backdrop-filter off .side is essential: its fixed playlist
+   children must stay viewport-positioned in the right-hand column. */
+:root.sc-desktop:not(.mobile)[data-liquid-glass="true"] body #side{
+  border-radius:22px!important;
+  padding:10px 14px 12px!important;
+  overflow:visible!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+:root.sc-desktop:not(.mobile)[data-liquid-glass="true"] body #side::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  box-sizing:border-box;
+  border-radius:inherit;
+  pointer-events:none;
+  background:var(--lnlg-fill);
+  border:1px solid var(--lnlg-rim);
+  box-shadow:inset 0 1px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.09),0 5px 24px var(--lnlg-under);
+  -webkit-backdrop-filter:var(--lnlg-filter,none);
+  backdrop-filter:var(--lnlg-filter,none);
+}
+:root.sc-desktop:not(.mobile)[data-liquid-glass="true"] body:is([data-lite="1"],[data-lite="2"]) #side::before{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}

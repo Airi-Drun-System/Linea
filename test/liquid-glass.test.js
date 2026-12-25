@@ -20,4 +20,11 @@ ok(!/backdrop-filter:\s*blur\(/i.test(css));ok(!/data-liquid-glass[^{}]*\{[^}]*b
 ok(html.indexOf('href="liquid-glass.css"')>html.indexOf('href="motion-craft.css"'));ok(html.includes('src="liquid-glass.js"'));ok(!html.includes('id="lnGlassWide"'));
 eq((app.match(/LNClearGlass\?\.sync\(document\)/g)||[]).length,3);ok(css.includes('animation:none!important'));ok(css.includes('rgba(255,255,255,.065)'));
 ok(fs.readFileSync(path.join(root,'liquid-glass.js'),'utf8').includes("filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse'"),'pixel-coordinate SVG geometry');
+const side=css.match(/:root\.sc-desktop:not\(\.mobile\)\[data-liquid-glass="true"\] body #side\{([^}]+)\}/)[1];
+const sheet=css.match(/:root\.sc-desktop:not\(\.mobile\)\[data-liquid-glass="true"\] body #side::before\{([^}]+)\}/)[1];
+ok(/border-radius:22px!important/.test(side)&&/padding:10px 14px 12px!important/.test(side),'rounded panel with inner gutters');
+ok(/backdrop-filter:none!important/.test(side)&&/overflow:visible!important/.test(side),'fixed playlist stays viewport-relative');
+ok(/border-radius:inherit/.test(sheet)&&/backdrop-filter:var\(--lnlg-filter,none\)/.test(sheet),'actual rounded optical sheet');
+ok(/pointer-events:none/.test(sheet)&&/z-index:-1/.test(sheet),'no interception of library interactions');
+ok(fs.readFileSync(path.join(root,'liquid-glass.js'),'utf8').includes("getComputedStyle(el,'::before')"),'optical map measures actual pseudo corners');
 console.log('Clear Glass: '+n+' assertions PASS (neutral centre, directional bevel, bounded size/cache, nonblur fallback and integration)');

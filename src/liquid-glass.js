@@ -88,8 +88,12 @@ function update(st){
      if(st.bound.has(el)){el.style.removeProperty('--lnlg-filter');st.bound.delete(el);}continue;
    }
    const css=st.view.getComputedStyle(el);
+   // SoundCloud library refraction belongs to a separate pseudo-element; its
+   // siblings and viewport-fixed playlist children never inherit a filter context.
+   const sheet=st.doc.documentElement.classList.contains('sc-desktop')&&el.matches('.side')
+     ?st.view.getComputedStyle(el,'::before'):css;
    if(css.visibility==='hidden'||css.display==='none')continue;
-   const rs=['borderTopLeftRadius','borderTopRightRadius','borderBottomRightRadius','borderBottomLeftRadius'].map(n=>radius(css[n],w,h));
+   const rs=['borderTopLeftRadius','borderTopRightRadius','borderBottomRightRadius','borderBottomLeftRadius'].map(n=>radius(sheet[n],w,h));
    const spec=makeSpec(w,h,rs);used.add(spec.key);if(st.bound.get(el)===spec.key)continue;
    const e=texture(st,spec);if(!e)continue;
    el.style.setProperty('--lnlg-filter','url("#'+e.id+'")');st.bound.set(el,spec.key);
