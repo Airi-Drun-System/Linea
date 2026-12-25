@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -14,6 +14,13 @@ if(!settings.fontCollectionV1){
   if(settings.uiFont==='system')settings.uiFont='neo';
   if(settings.lyricFont==='onest')settings.lyricFont='code';
   settings.fontCollectionV1=true;
+  saveSettings();
+}
+// Adopt the new bundled typography for the previous default presets once.
+if (!settings.roundedTypographyV1) {
+  if (settings.uiFont === 'neo') settings.uiFont = 'rounded';
+  if (settings.lyricFont === 'code') settings.lyricFont = 'rounded';
+  settings.roundedTypographyV1 = true;
   saveSettings();
 }
 // Retire the experimental glass theme without affecting library or playback preferences.
@@ -2451,8 +2458,8 @@ function applyAppearance() {
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
-  root.dataset.uiFont = ['neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'neo';
-  root.dataset.lyricFont = ['code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'code';
+  root.dataset.uiFont = ['rounded','neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'rounded';
+  root.dataset.lyricFont = ['rounded','code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'rounded';
   root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
   root.dataset.lyricColor = ['accent','gradient','plain'].includes(settings.lyricColor)?settings.lyricColor:'accent';
   root.dataset.lyricTiming = ['auto','line','estimate'].includes(settings.lyricTiming)?settings.lyricTiming:'auto';
@@ -2481,8 +2488,8 @@ for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { set
 $('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); renderLines();fxResize(); });
 
 const localFontSlots = {
-  ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'system',weight:'400'},
-  lyric:{family:'Linea Local Lyrics',setting:'lyricFont',input:'localLyricFile',pick:'pickLyricFont',clear:'clearLyricFont',fallback:'onest',weight:'700'}
+  ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'rounded',weight:'400'},
+  lyric:{family:'Linea Local Lyrics',setting:'lyricFont',input:'localLyricFile',pick:'pickLyricFont',clear:'clearLyricFont',fallback:'rounded',weight:'700'}
 };
 const localFontFaces = {};
 const localFontNames = {};
