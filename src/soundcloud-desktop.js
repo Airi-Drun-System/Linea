@@ -5,7 +5,7 @@
   const root = document.documentElement;
   if(root.classList.contains('mobile'))return;
   const q = id => document.getElementById(id);
-  const desktop = () => !root.classList.contains('mobile') && settings.uiStyle==='soundcloud' && settings.playerLayout!=='coverflow' && innerWidth>=920 && innerHeight>=620;
+  const desktop = () => !root.classList.contains('mobile') && settings.uiStyle==='soundcloud' && innerWidth>=920 && innerHeight>=620;
   const nav=document.createElement('div'); nav.id='scNav';nav.className='sc-only';
   nav.innerHTML='<button type="button" data-sc-view="home">Медиатека</button><button type="button" data-sc-view="discover">Рекомендации</button>';
   const search=document.createElement('input');search.className='sc-only sc-top-find';search.type='search';search.placeholder='Поиск по медиатеке';search.ariaLabel='Поиск по медиатеке';
@@ -14,8 +14,8 @@
   const link=document.createElement('button');link.type='button';link.className='sc-only sc-action';link.textContent='Добавить по ссылке';head.insertBefore(link,q('searchBtn'));
   const imp=document.createElement('button');imp.id='scImport';imp.type='button';imp.className='sc-only sc-action';imp.textContent='Добавить';head.insertBefore(imp,q('searchBtn'));
   link.onclick=()=>q('urlBtn').click();imp.onclick=()=>q('file').click();
-  nav.querySelector('[data-sc-view=home]').onclick=()=>q('libraryHome').click();
-  nav.querySelector('[data-sc-view=discover]').onclick=()=>q('libraryDiscover').click();
+  nav.querySelector('[data-sc-view=home]').onclick=()=>{q('libraryHome').click();search.value=q('find').value;};
+  nav.querySelector('[data-sc-view=discover]').onclick=()=>{q('libraryDiscover').click();search.value=q('find').value;};
   search.addEventListener('input',()=>{q('find').value=search.value;q('find').dispatchEvent(new Event('input',{bubbles:true}));});
   const play=document.createElement('button');play.id='scHeroPlay';play.className='sc-only';play.type='button';play.ariaLabel='Играть';
   play.innerHTML=lnIcon('play');
@@ -32,6 +32,8 @@
   document.body.appendChild(footer);
   const transport=document.querySelector(".center>.btns"), modes=document.querySelector(".center>.modes");
   const transportHome=document.createComment("transport-home"),modesHome=document.createComment("modes-home");
+  const coverFlow=q("coverFlow"),coverHome=document.createComment("coverflow-home");
+  coverFlow.before(coverHome);
   transport.before(transportHome);modes.before(modesHome);
   brand.addEventListener("click",e=>{if(desktop()){e.stopImmediatePropagation();q("libraryHome").click();}},true);
   const seek=q('scFooterSeek');
@@ -52,6 +54,7 @@
   }
   function renderRows(){
     if(!desktop())return;
+    if(settings.playerLayout==='coverflow'){nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.scView==='discover'?view==='feed':view!=='feed'));return;}
     const rows=q('songs').querySelectorAll('.song');
     rows.forEach((el,i)=>{
       const song=songRows[i];if(!song)return;
@@ -85,6 +88,9 @@
   function apply(){
     const active=desktop();
     root.classList.toggle('sc-desktop',active);
+    const cards=active&&settings.playerLayout==='coverflow';
+    if(cards&&coverFlow.parentElement!==q('side'))q('songs').before(coverFlow);
+    else if(!cards&&coverFlow.parentElement!==coverHome.parentElement)coverHome.after(coverFlow);
     if(active!==lastState){
       if(active){footer.prepend(transport);footer.appendChild(modes);}else{transportHome.after(transport);modesHome.after(modes); }
       heroCache=null;
@@ -92,6 +98,7 @@
       lastState=active;
     }
     if(active){renderRows();uiSync(true);}
+    refreshCoverFlow();
     waveDirty=true;
   }
   function heroWave(){
@@ -122,7 +129,7 @@
   }
   let waveJob=false;const triedWave=new WeakSet();
   function tryVisibleWave(){
-    if(!desktop() || !audio.paused || lite>0 || waveJob || document.hidden)return;
+    if(!desktop() || settings.playerLayout==='coverflow' || !audio.paused || lite>0 || waveJob || document.hidden)return;
     const box=q('songs'),bounds=box.getBoundingClientRect();
     const candidate=Array.from(box.querySelectorAll('.song')).find((el,i)=>{
       const r=el.getBoundingClientRect(),s=songRows[i];

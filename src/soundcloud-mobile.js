@@ -98,7 +98,7 @@
   renderSongs=function(...args){const r=oldRender.apply(this,args);syncMini();syncPlayer();return r;};
   analyze=async function(song,...args){const result=await oldAnalyze.call(this,song,...args);if(active()&&song?.wave){const i=songRows.indexOf(song),el=$('songs').children[i]?.querySelector('.scm-wave');if(el)paintMini(el,song);}return result;};
   showSong=function(...args){const r=oldShow.apply(this,args);syncPlayer();return r;};
-  applyAppearance=function(...args){const r=oldAppearance.apply(this,args);root.dataset.liquidGlass=String(settings.liquidGlass===true);scWaveCache=null;if(active())syncMini(true);else if(observer)observer.disconnect();syncPlayer();return r;};
+  applyAppearance=function(...args){const r=oldAppearance.apply(this,args);scWaveCache=null;if(active())syncMini(true);else if(observer)observer.disconnect();syncPlayer();return r;};
   makePlayer();
   const brand=document.createElement('img');brand.className='scm-brand';brand.hidden=true;brand.alt='';
   // The same intentionally tiny user attachment as desktop, when supplied. No fallback substitute image.
@@ -106,5 +106,5 @@
   brand.src='sc-brand.png';$('libBtn').append(brand);
   for(const ev of ['play','pause','ended','loadedmetadata'])onDeck(ev,syncPlayer);
   new MutationObserver(syncPlayer).observe($('coverImg'),{attributes:true,attributeFilter:['src']});
-  root.dataset.liquidGlass=String(settings.liquidGlass===true);syncMini(true);syncPlayer();waveDirty=true;
+  syncMini(true);syncPlayer();waveDirty=true;
 })();

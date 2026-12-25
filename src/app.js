@@ -694,11 +694,7 @@ function observeSongImage(img, song) {
   songImageTargets.set(img, song); songImageObserver.observe(img);
 }
 let songRows = [], songRowsView = '', songRowsMeta = [], songRowsActive = null;
-function renderSongs() {
-  refreshCoverFlow();
-  const box = $('songs');
-  const keep = box.scrollTop;
-  const list = listOf(view);
+function visibleLibrarySongs(list = listOf(view)) {
   const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
   const shown = list.filter((s) => (!query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query)) &&
     (source === 'all' || (source === 'local' ? !s.kind : !!s.kind)));
@@ -706,6 +702,15 @@ function renderSongs() {
     const key = settings.librarySort;
     shown.sort((a,b) => String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { numeric: true, sensitivity: 'base' }));
   }
+  return shown;
+}
+function renderSongs() {
+  refreshCoverFlow();
+  const box = $('songs');
+  const keep = box.scrollTop;
+  const list = listOf(view);
+  const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
+  const shown = visibleLibrarySongs(list);
   const meta = shown.map((s) => [s.name, s.artist, s.duration, !!s.feed, !!lyricsOf(s), !!s.lyrAuto].join('\u001f'));
   $('libraryListTitle').textContent = view === 'feed' ? 'Рекомендации' : (plById(view)?.name || 'Все песни');
   $('libraryCount').textContent = query || source !== 'all' ? shown.length + ' / ' + list.length : plural(list.length);
@@ -1255,6 +1260,7 @@ function applyPalette(song) {
 }
 let cfFocus=null,cfLastPlaying=null,cfPlaylistKey='';
 function cfCollection(){
+  if(window.scDesktopActive?.())return playableSongs(visibleLibrarySongs());
   const id=$('cfLibrary').value||'all';
   const text=$('cfFind').value.trim().toLocaleLowerCase();
   return playableSongs(listOf(id)).filter(song=>!text||((song.name||'')+' '+(song.artist||'')).toLocaleLowerCase().includes(text));
@@ -1275,7 +1281,7 @@ function refreshCoverFlow(){
   const q=on?cfCollection():[];
   if(cur!==cfLastPlaying){cfLastPlaying=cur;if(q.some(s=>s.id===cur?.id))cfFocus=cur;}
   if(!q.some(s=>s.id===cfFocus?.id))cfFocus=q.find(s=>s.id===cur?.id)||q[0]||null;
-  const active=on&&cur?.kind!=='yt';
+  const active=on&&(window.scDesktopActive?.()||cur?.kind!=='yt');
   window.lnCoverFlow.render(cfFocus,q,active,cur);
   document.documentElement.dataset.cfBrowsing=String(!!(active&&cfFocus&&cur&&cfFocus.id!==cur.id));
   document.documentElement.dataset.cfEmpty=String(on&&!q.length);
@@ -2527,16 +2533,19 @@ function reducedMotion() { return settings.motion === 'reduced' || systemMotion.
 const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion','lyricColor','lyricTiming','mascotChoice'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
 const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers','vinyl3d','motionCraft'];
+const glassAvailable = () => !window.lnApp?.mobile && !document.documentElement.classList.contains('mobile');
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
   Object.entries(APPEARANCE_RANGES).forEach(([id, suffix]) => { $(id).value = settings[id]; $(id+'V').textContent = settings[id]+suffix; });
-  APPEARANCE_CHECKS.forEach(id => { $(id).checked = id==='liquidGlass'?!!settings[id]:settings[id] !== false; });
+  APPEARANCE_CHECKS.forEach(id => { $(id).checked = id==='liquidGlass'?glassAvailable() && !!settings[id]:settings[id] !== false; });
+  $('liquidGlass').disabled = !glassAvailable();
+  $('liquidGlassChoice').hidden = $('liquidGlassNote').hidden = !glassAvailable();
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
 }
 function applyAppearance() {
   const root = document.documentElement;
   root.dataset.uiStyle = settings.uiStyle;
-  root.dataset.liquidGlass = String(!!settings.liquidGlass);
+  root.dataset.liquidGlass = String(glassAvailable() && !!settings.liquidGlass);
   root.dataset.vinylCovers = String(settings.vinylCovers !== false);
   root.dataset.vinyl3d = String(settings.vinyl3d !== false);
   root.dataset.playerLayout = settings.playerLayout;
@@ -2551,6 +2560,7 @@ function applyAppearance() {
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   root.dataset.motionCraft=String(settings.motionCraft!==false);
   window.LNMotionCraft?.sync(document);
+  window.LNClearGlass?.sync(document);
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
   const base = cur || { id: 'linea', pal: ['#b3a5e8','#8b8b95','#b9b9c2'] };
@@ -2577,7 +2587,7 @@ for (const [id,suffix] of Object.entries(APPEARANCE_RANGES)) {
   $(id).addEventListener('input', () => { $(id+'V').textContent = $(id).value+suffix; });
   $(id).addEventListener('change', () => { settings[id] = Number($(id).value); saveSettings(); applyAppearance(); });
 }
-for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
+for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { if(id==='liquidGlass'&&!glassAvailable())return; settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
 $('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); renderLines();fxResize(); });
 
 const localFontSlots = {
@@ -2721,7 +2731,7 @@ Promise.all(Object.keys(fontPack).map(async key=>{
 })).then(()=>{applyAppearance();refreshPackStatus();});
 
 systemMotion.addEventListener('change', applyAppearance);
-function syncMotionVisibility(){document.documentElement.dataset.motionHidden=String(document.hidden);if(document.hidden)window.LNMotionCraft?.sync(document);}
+function syncMotionVisibility(){document.documentElement.dataset.motionHidden=String(document.hidden);if(document.hidden)window.LNMotionCraft?.sync(document);window.LNClearGlass?.sync(document);}
 document.addEventListener('visibilitychange',syncMotionVisibility);syncMotionVisibility();
 const fgRGB = () => getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb').trim() || '246,245,250';
 function applyTheme() {
@@ -2897,6 +2907,7 @@ let frameLast = 0, visualLast = 0, kickS = '', lastSeekValue = -1, lastSeekPos =
 function liteSet(v) {
   lite = v; store.set('ln.lite', v); document.body.dataset.lite = v;
   window.LNMotionCraft?.sync(document);
+  window.LNClearGlass?.sync(document);
   fxResize(); applyBg();
 }
 function frame(now) {
@@ -3231,7 +3242,7 @@ window.lnCoverFlow=LnCoverFlow.create({
   select:song=>{
     if(!song)return;
     if(song===cur){toggle();return;}
-    ctx=$('cfLibrary').value||'all';
+    ctx=window.scDesktopActive?.()?view:($('cfLibrary').value||'all');
     const n=manualQueue.findIndex(s=>s.id===song.id);if(n>=0)manualQueue.splice(n,1);
     pushHist();load(song,true);
   },
