@@ -43,12 +43,13 @@
   let updReady = null, artId = '', art = '';
   const updListeners = [];
   async function updCheck() {
-    if (PREVIEW) return true;
-    try {
-      const v = await getJson(REL + 'android.json?t=' + Date.now());
-      if (v && v.build > BUILD) { updReady = v.version; updListeners.forEach((f) => f(v.version)); }
-    } catch { /* нет сети — проверим потом */ }
-    return true;
+    if (PREVIEW) return {version:window.LN_VERSION || 'Android',can:false,ready:null};
+    const v = await getJson(REL + 'android.json?t=' + Date.now());
+    if (!v || !Number.isSafeInteger(v.build) || typeof v.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(v.version))
+      throw new Error('Некорректные данные обновления');
+    updReady = v.build > BUILD ? v.version : null;
+    if (updReady) updListeners.forEach(f=>f(updReady));
+    return {version:window.LN_VERSION || 'Android',can:true,ready:updReady};
   }
   window.lnApp = {
     mobile: true,
@@ -134,5 +135,5 @@
     if (open) dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
     else L.minimize().catch(() => {});
   }
-  if (!PREVIEW) { setTimeout(updCheck, 5000); setInterval(updCheck, 2 * 60 * 60 * 1000); }
+  if (!PREVIEW) { setTimeout(()=>updCheck().catch(()=>{}),5000); setInterval(()=>updCheck().catch(()=>{}),2 * 60 * 60 * 1000); }
 })();

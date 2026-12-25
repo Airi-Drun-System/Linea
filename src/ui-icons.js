@@ -32,6 +32,7 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
    const card=document.createElement("aside");card.id="lnGreeting";card.setAttribute("role","status");
    if(mode==="image"||mode==="both"){const img=document.createElement("img");const src=chooseImage(true),custom=prefs.face==="custom"&&!!prefs.image;img.src=src;img.alt=custom?"":window.LNCats?.byPath(src)?.name||"Троллфейс";img.classList.toggle("lnGreetingCustom",custom||cats.includes(src));id("lnGreetingThumb").src=src;img.onerror=()=>{img.onerror=null;img.src="sc-brand.png";img.classList.remove("lnGreetingCustom");};card.append(img);}
    if(mode==="text"||mode==="both"){const span=document.createElement("span");span.textContent=prefs.phrase.trim()||defaults.phrase;card.append(span);}
+   if(window.lnApp?.tauriPreview&&!window.lnApp.mobile){const edition=document.createElement("small");edition.className="lnRustEdition";edition.textContent="Rust Edition";card.append(edition);}
    document.body.append(card);requestAnimationFrame(()=>card.classList.add("show"));
    timer=setTimeout(()=>{card.classList.remove("show");removal=setTimeout(()=>card.remove(),330);},2450);return true;
  }

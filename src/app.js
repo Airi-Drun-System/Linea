@@ -6,14 +6,21 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'neo', lyricFont: 'code', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
-const settings = Object.assign({ volume: 0.8 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
+const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if(!settings.fontCollectionV1){
   if(settings.uiFont==='system')settings.uiFont='neo';
   if(settings.lyricFont==='onest')settings.lyricFont='code';
   settings.fontCollectionV1=true;
+  saveSettings();
+}
+// Adopt the new bundled typography for the previous default presets once.
+if (!settings.roundedTypographyV1) {
+  if (settings.uiFont === 'neo') settings.uiFont = 'rounded';
+  if (settings.lyricFont === 'code') settings.lyricFont = 'rounded';
+  settings.roundedTypographyV1 = true;
   saveSettings();
 }
 // Retire the experimental glass theme without affecting library or playback preferences.
@@ -289,7 +296,9 @@ function fileDuration(file) {
     a.load();
   });
 }
+let resolveLibraryReady; const libraryReady=new Promise(r=>resolveLibraryReady=r);
 async function addFiles(list) {
+  await libraryReady;
   let added = 0, first = null;
   for (const [k, file] of list.entries()) {
     const id = 'f' + hashStr(`${file.name}|${file.size}|${file.lastModified}`).toString(36);
@@ -737,7 +746,7 @@ function renderSongs() {
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
     const img = el.querySelector('img');
     img.loading = 'lazy'; img.decoding = 'async';
-    if(s.kind !== 'yt' && !isVideoFile(s.blob)) { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
+    { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
     if (s.imgUrl) img.src = s.imgUrl; else observeSongImage(img, s);
     el.querySelector('b').textContent = s.name;
     el.querySelector('small').textContent = [s.artist, s.duration ? fmtDur(s.duration) : '', s.kind && (s.kind === 'yt' ? 'YouTube' : 'SoundCloud'), lyricsOf(s) && (s.lyrAuto ? 'слова примерно' : 'слова')].filter(Boolean).join(' · ');
@@ -746,6 +755,7 @@ function renderSongs() {
       e.stopPropagation();
       if (s.feed) { like(s); return; }
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Убрать?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 2500); return; }
+      retiredAnalysis.add(s); // cancel in-flight waveform/loudness writes
       await DB.del(s.id);
       songs.splice(songs.indexOf(s), 1);
       for (let i = manualQueue.length - 1; i >= 0; i--) if (manualQueue[i].id === s.id) manualQueue.splice(i, 1);
@@ -1013,6 +1023,7 @@ function renderBgDlg() {
   $('xfSel').value = String(settings.xfade || 0);
   document.querySelectorAll('#eqSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.eq) === (settings.eq || 0)));
   $('normOn').checked = settings.norm !== false;
+  syncBassControl();
   renderFxControls();
   document.querySelectorAll('.icoB').forEach((b) => b.classList.toggle('on', b.dataset.ico === (settings.icon || 'grey')));
   $('accAuto').classList.toggle('on', !settings.accent);
@@ -1023,6 +1034,7 @@ function renderBgDlg() {
   $('dcId').value = settings.dcId || '';
   if (section === 'services') fmRender();
   if (section === 'about') updRefresh();
+  if (section === 'stats') lnStatsRender();
   document.querySelectorAll('#themeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.th === (settings.theme || 'dark')));
   $('sideA').value = settings.sideA || 0.55; $('sideAV').textContent = Math.round((1 - (settings.sideA || 0.55)) * 100) + '%';
   document.querySelectorAll('#txMode button').forEach((b) => b.classList.toggle('on', b.dataset.t === (settings.tx || 'plain')));
@@ -1034,7 +1046,12 @@ function renderBgDlg() {
   $('ovOn').checked = !!settings.overlay;
   $('ovMove').hidden = !settings.overlay;
   $('ovMove').textContent = ovMove ? 'Готово' : 'Подвинуть';
-  document.querySelectorAll('.pcOnly').forEach((el) => { el.hidden = !window.lnApp || !!window.lnApp.mobile || !!window.lnApp.tauriPreview; });
+  document.querySelectorAll('.pcOnly').forEach((el) => {
+    const api=window.lnApp;
+    const supportedRustTray=!!api?.tauriPreview&&typeof api.trayState==='function'&&!!el.querySelector('#trayOn');
+    const supportedRustKeys=!!api?.tauriPreview&&typeof api.globalKeys==='function'&&!!el.querySelector('#keysG');
+    el.hidden = !api || !!api.mobile || (!!api.tauriPreview&&!supportedRustTray&&!supportedRustKeys);
+  });
   if (section === 'data') {
     const own = ownBytes();
     $('expRow').hidden = !own;
@@ -1121,24 +1138,38 @@ $('bgSongFile').addEventListener('change', (e) => {
 $('liteOff').addEventListener('click', () => { liteSet(LITE_MIN); renderBgDlg(); });
 $('xfSel').addEventListener('change', () => { settings.xfade = Number($('xfSel').value); saveSettings(); });
 document.querySelectorAll('#eqSeg button').forEach((b) => b.addEventListener('click', () => { settings.eq = Number(b.dataset.eq); saveSettings(); soundFx(); renderBgDlg(); }));
-$('normOn').addEventListener('change', () => { settings.norm = $('normOn').checked; saveSettings(); soundFx(); });
+$('normOn').addEventListener('change', () => { settings.norm = $('normOn').checked; saveSettings(); soundFx(); if (settings.norm && cur?.blob) waveOf(cur); });
+function syncBassControl() {
+  const db = LNBassFx.clampDb(settings.bassBoost);
+  $('bassBoost').value = String(db);
+  $('bassBoostV').textContent = LNBassFx.label(db);
+  $('bassBoost').setAttribute('aria-valuetext', LNBassFx.label(db));
+}
+$('bassBoost').addEventListener('input', () => {
+  settings.bassBoost = LNBassFx.clampDb($('bassBoost').value);
+  saveSettings(); syncBassControl(); soundFx();
+});
 $('keysG').addEventListener('change', () => setGlobalKeys($('keysG').checked));
 $('ovOn').addEventListener('change', () => { settings.overlay = $('ovOn').checked; saveSettings(); ovMove = false; ovApply(); renderBgDlg(); });
 $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); renderBgDlg(); });
 
 // ==================== воспроизведение ====================
-let actx = null, analyser = null, freq = null;
+let actx = null, analyser = null, freq = null, bassGuard = null;
 // эквалайзер и выравнивание громкости — только на своих деках: SoundCloud и YouTube играют в своём плеере в мостике,
 // до их звука WebAudio не дотягивается
 const EQ = [[0, 0, 0, 0], [6, 0, 1, -4], [-3, 4, 1, -2], [-6, 1, -4, 0]]; // низ, середина, верх, запас против перегруза
 const deckSong = new Map(), deckFx = new Map();
 function soundFx(tc = 0.1) {
   if (!actx) return;
-  const p = EQ[settings.eq || 0], now = actx.currentTime;
-  for (const [d, { f, n }] of deckFx) {
-    const s = deckSong.get(d), db = p[3] + (settings.norm !== false && s && s.loud ? normDb(...s.loud) : 0);
-    f.forEach((x, i) => x.gain.setTargetAtTime(p[i], now, tc));
-    n.gain.setTargetAtTime(10 ** (db / 20), now, tc);
+  const p = EQ[settings.eq || 0] || EQ[0], now = actx.currentTime;
+  const boost = LNBassFx.clampDb(settings.bassBoost);
+  bassGuard.setEnabled(boost > 0, now, tc);
+  for (const [d, { f, bass, n }] of deckFx) {
+    const s = deckSong.get(d), db = p[3] + songNormDb(s, settings.norm !== false);
+    f.forEach((x, i) => LNBassFx.ramp(x.gain, p[i], now, tc));
+    LNBassFx.ramp(bass.gain, boost, now, tc);
+    const safeDb = (Number.isFinite(db) ? db : 0) + LNBassFx.headroomDb(boost, p, db, LNBassFx.peakOf(s));
+    LNBassFx.ramp(n.gain, 10 ** (safeDb / 20), now, tc);
   }
 }
 const PATH = LN_ICON_PATHS;
@@ -1153,11 +1184,13 @@ function play(fadeIn) {
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.7;
     freq = new Uint8Array(analyser.frequencyBinCount);
+    bassGuard = LNBassFx.createGuard(actx, analyser);
     decks.forEach((d) => {
       const f = [['lowshelf', 120], ['peaking', 2500], ['highshelf', 8000]].map(([type, frequency]) => new BiquadFilterNode(actx, { type, frequency, Q: 0.9 }));
+      const bass = new BiquadFilterNode(actx, { type: "lowshelf", frequency: LNBassFx.SHELF_HZ, gain: 0 });
       const n = actx.createGain(), g = actx.createGain();
-      [actx.createMediaElementSource(d), ...f, n, g, analyser].reduce((a, b) => a.connect(b));
-      deckFx.set(d, { f, n }); deckGain.set(d, g);
+      [actx.createMediaElementSource(d), ...f, bass, n, g, bassGuard.input].reduce((a, b) => a.connect(b));
+      deckFx.set(d, { f, bass, n }); deckGain.set(d, g);
     });
     analyser.connect(actx.destination);
     soundFx(0);
@@ -1220,6 +1253,7 @@ function upText() {
 }
 let loadGeneration=0, localRecoveryGeneration=-1, localPlayRequested=false;
 async function load(song, autoplay) {
+  lnStats.invalidate();lnStats.flush();
   const generation=++loadGeneration;
   localPlayRequested=!!autoplay;
   if(ctx==='radio'&&radioSongs.includes(song))radioIndex=radioSongs.indexOf(song);
@@ -1384,6 +1418,31 @@ function keepSync(soon) {
   }
 }
 const onDeck = (ev, fn) => [...decks, net].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
+// Listening statistics use observable active progress, not UI animation or track openings.
+const lnStats = LNListeningStats.create({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
+let lnStatsPeriod=30, lnStatsCycle=0;
+const lnStatsRun=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function lnStatsTick(){
+  const local=audio!==net,active=settings.statsOn!==false&&!!cur&&!audio.paused&&!document.body.classList.contains('ln-colonized')&&(!local||(!audio.seeking&&audio.readyState>=2&&deckSong.get(audio)===cur));
+  lnStats.sample({track:cur,active,session:lnStatsRun+'-'+loadGeneration+'-'+lnStatsCycle,position:Number(audio.currentTime),rate:local?Number(audio.playbackRate||1):1,at:performance.now(),wall:Date.now()});
+}
+function lnStatsRender(){
+  if(!$('lnStatsOn'))return;
+  $('lnStatsOn').checked=settings.statsOn!==false;
+  LNListeningStats.render(document,lnStats,lnStatsPeriod);
+}
+onDeck('timeupdate',lnStatsTick);
+for(const ev of ['seeking','seeked','ratechange','play','waiting','stalled','error'])onDeck(ev,()=>lnStats.invalidate());
+onDeck('pause',()=>{lnStats.invalidate();lnStats.flush();});
+onDeck('ended',()=>{lnStats.invalidate();lnStatsCycle++;lnStats.flush();});
+setInterval(()=>{lnStatsTick();if(!$('bgDlg').hidden&&!document.querySelector('[data-settings-panel="stats"]').hidden)lnStatsRender();},1200);
+addEventListener('pagehide',()=>lnStats.flush());
+$('lnStatsOn').addEventListener('change',()=>{lnStats.flush();lnStats.invalidate();settings.statsOn=$('lnStatsOn').checked;saveSettings();lnStatsRender();});
+$('lnStatsPeriod').addEventListener('click',e=>{const b=e.target.closest('button[data-days]');if(!b)return;lnStatsPeriod=Number(b.dataset.days);$('lnStatsPeriod').querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});lnStatsRender();});
+$('lnStatsClear').addEventListener('click',()=>$('lnStatsConfirm').hidden=false);
+$('lnStatsClearNo').addEventListener('click',()=>$('lnStatsConfirm').hidden=true);
+$('lnStatsClearYes').addEventListener('click',()=>{if(lnStats.clear()){toast('Статистика очищена');$('lnStatsConfirm').hidden=true;}else toast('Не удалось очистить статистику');lnStatsRender();});
+
 let xfading = false;
 onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; });
 onDeck('seeked', () => { vSync(true); mediaPush(); });
@@ -1951,28 +2010,74 @@ setInterval(() => { if (sleepAt) { if (Date.now() >= sleepAt) sleepStop(); else 
 // ==================== волна, скорость, режимы, сдвиг слов ====================
 let waveDirty = true, wavePx = -1, waveQ = Promise.resolve();
 // песни разбираем по одной и только текущую: быстрое листание не должно запускать десяток декодеров сразу
-function waveOf(song) { waveQ = waveQ.then(() => song === cur && analyze(song)).catch(() => {}); }
-async function analyze(song) {
-  const auto = autoNeed(song);
-  if (!decodable(song) || (song.wave && song.loud && !auto)) return;
-  // 8 кГц хватает и волне, и полосе голоса (до 3400 Гц), и считается быстро
-  const buf = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await song.blob.arrayBuffer()).catch(() => null);
-  if (!buf) return; // не декодируется — останется ровная полоска
-  const ch = buf.getChannelData(0), ch2 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
-  if (!song.wave) song.wave = peaks(ch, 200);
-  window.scDesktopRender?.();
-  if (!song.loud) song.loud = loudness(ch, ch2, 8000);
-  let made = false;
-  if (auto && autoNeed(song)) { // пока декодировали, слова могли найтись или их разметили вручную
-    const lines = autoLyrics(voiceEnv(ch, ch2, 8000), song.plain);
-    if (lines.length) { Object.assign(song, { lyrics: lines, lyrOff: 0, lyrAuto: true }); made = true; }
-  }
-  saveSong(song);
-  if (song !== cur) return;
-  waveDirty = true;
-  soundFx();
-  if (made) { renderLines(); renderSongs(); }
+const loudAttempted = new WeakMap(), retiredAnalysis = new WeakSet();
+function waveOf(song) {
+  const generation = loadGeneration, blob = song.blob;
+  const active = () => song===cur && generation===loadGeneration && song.blob===blob && songs.includes(song) && !retiredAnalysis.has(song);
+  waveQ = waveQ.then(() => active() && analyze(song, blob, active)).catch(() => {});
 }
+// Use a known duration and compressed-size ceiling before decoding full PCM;
+// on larger/unknown-duration or multichannel sources retain legacy RMS gain.
+function loudV2Rate(song) {
+  const ms=Number(song.duration);
+  if (!decodable(song) || !Number.isFinite(ms) || ms<=0 || ms>480000 ||
+      song.blob.size>32*1024*1024) return 0;
+  return ms<=240000 ? 48000 : 24000;
+}
+async function measureSongLoudness(song, blob, rate, active) {
+  if (!active()) return null;
+  const encoded=await blob.arrayBuffer().catch(()=>null);
+  if (!encoded || !active()) return null;
+  const buf=await new OfflineAudioContext(1,1,rate).decodeAudioData(encoded).catch(()=>null);
+  if (!buf || !active() || buf.numberOfChannels<1 || buf.numberOfChannels>2 ||
+      !Number.isFinite(buf.length) || buf.length*buf.numberOfChannels*4>100*1024*1024) return null;
+  const meter=createLoudnessMeter(buf.sampleRate,buf.numberOfChannels);
+  if (!meter) return null;
+  const channels=Array.from({length:buf.numberOfChannels},(_,i)=>buf.getChannelData(i));
+  const chunk=Math.round(buf.sampleRate*2);
+  for (let i=0;i<buf.length;i+=chunk) {
+    if (!active() || !meter.push(channels,i,Math.min(i+chunk,buf.length))) return null;
+    // Yield between small PCM chunks so the playback UI remains responsive.
+    if (i+chunk<buf.length) await new Promise(r=>setTimeout(r,0));
+  }
+  const measured=meter.finish();
+  return measured && active() ? {...measured,bytes:blob.size} : null;
+}
+async function analyze(song, blob, active) {
+  if (!decodable(song) || !active()) return;
+  const auto=autoNeed(song);
+  const oldNeeded=!song.wave || !song.loud || auto;
+  let changed=false, made=false;
+  if (oldNeeded) {
+    // Preserve the existing waveform and lyric alignment analysis at 8 kHz.
+    const buf=await new OfflineAudioContext(1,1,8000).decodeAudioData(await blob.arrayBuffer()).catch(()=>null);
+    if (!active()) return;
+    if (buf) {
+      const ch=buf.getChannelData(0), ch2=buf.numberOfChannels>1 ? buf.getChannelData(1) : null;
+      if (!song.wave) { song.wave=peaks(ch,200); changed=true; }
+      if (!song.loud) { song.loud=loudness(ch,ch2,8000); changed=true; }
+      if (auto && autoNeed(song)) {
+        const lines=autoLyrics(voiceEnv(ch,ch2,8000),song.plain);
+        if (lines.length) { Object.assign(song,{lyrics:lines,lyrOff:0,lyrAuto:true}); changed=true; made=true; }
+      }
+    }
+    if (changed && active()) {
+      saveSong(song); waveDirty=true; soundFx(); window.scDesktopRender?.();
+      if (made) { renderLines(); renderSongs(); }
+    }
+  }
+  const rate=loudV2Rate(song);
+  if (settings.norm===false || !rate || loudV2Valid(song) || loudAttempted.get(song)===blob || !active()) return;
+  // Recheck selection after each await, so a deleted/replaced/retired track
+  // cannot overwrite cached data or adjust the gains of another deck.
+  const measured=await measureSongLoudness(song,blob,rate,active).catch(()=>null);
+  if (!active()) return;
+  loudAttempted.set(song,blob); // avoid repeatedly decoding an unsupported file in this session
+  if (!measured) return;
+  song.loudV2=measured;
+  saveSong(song); soundFx(.35);
+}
+
 // полоса перемотки: сыгранная часть — живая волна (как загрузка в Google Play), по ней бежит котокролик;
 // под мышкой полоса плавно «вырастает» в столбики битов
 let waveMorph = 0, waveHover = false, waveAmp = 0, waveLast = performance.now(), wavePhase = 0;
@@ -2142,27 +2247,30 @@ setInterval(() => {
 
 // ==================== частицы: независимый от аудио цикл ====================
 const fxCv = $('fx'), fxG = fxCv.getContext('2d');
-const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti','cabbitfall'];
-const currentFxMode=()=>document.body.classList.contains('ln-colonized')?'cabbitfall':settings.fx;
-function syncCatFxLayer(mode=currentFxMode()){const active=mode==='cabbitfall'&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);fxCv.classList.remove('ln-cat-overlay');}}
+const FX_MODES = ['off','snow','dust','rain','stars','embers','bubbles','petals','confetti',...(window.LNCats?.fallModes||['cabbitfall'])];
+const isCatFx=mode=>window.LNCats?.isFallMode(mode)??mode==='cabbitfall';
+const fxCatChoice=mode=>window.LNCats?.fallChoice(mode)||'mix';
+if(window.LNCats?.migrateFallMode(settings))saveSettings();
+const currentFxMode=()=>document.body.classList.contains('ln-colonized')?'catfall-folk':settings.fx;
+function syncCatFxLayer(mode=currentFxMode()){const active=isCatFx(mode)&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);fxCv.classList.remove('ln-cat-overlay');}}
 const FX_RANGES = {fxDensity:'%',fxSpeed:'%',fxSize:'%',fxOpacity:'%',fxWind:'%'};
 let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt = -Infinity, fxAccent = '#ffffff', fxFg = '#ffffff';
 const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
 function renderFxControls(){
   $('fxSel').value=FX_MODES.includes(settings.fx)?settings.fx:'off';
-  $('fxSize').max=settings.fx==='cabbitfall'?1000:250;
-  for(const [id,suffix] of Object.entries(FX_RANGES)){const value=id==='fxSize'&&settings.fx==='cabbitfall'?settings.fxCatSize:settings[id];$(id).value=value;$(id+'V').textContent=value+suffix;}
+  $('fxSize').max=isCatFx(settings.fx)?1000:250;
+  for(const [id,suffix] of Object.entries(FX_RANGES)){const value=id==='fxSize'&&isCatFx(settings.fx)?settings.fxCatSize:settings[id];$(id).value=value;$(id+'V').textContent=value+suffix;}
   $('fxBeat').checked=settings.fxBeat!==false;
   $('fxColorMode').value=settings.fxColorMode;
   $('fxColor').value=settings.fxColor;
-  $('fxColor').disabled=settings.fxColorMode!=='custom'||settings.fx==='cabbitfall';
-  $('fxColorMode').disabled=settings.fx==='cabbitfall';
+  $('fxColor').disabled=settings.fxColorMode!=='custom'||isCatFx(settings.fx);
+  $('fxColorMode').disabled=isCatFx(settings.fx);
   $('fxRate').value=settings.fxRate;
 }
-function fxMargin(mode){return mode==='cabbitfall'?Math.ceil(80*fxLimit(settings.fxCatSize,50,1000,100)/100):20;}
+function fxMargin(mode){return isCatFx(mode)?Math.ceil(80*fxLimit(settings.fxCatSize,50,1000,100)/100):20;}
 function fxNew(anywhere,mode=currentFxMode()){
   const z=Math.random(),r=.8+z*2.6,margin=fxMargin(mode);
-  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360),cat:mode==='cabbitfall'?window.LNCats?.choose(settings.mascotChoice||'mix')?.id:null};
+  return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360),cat:isCatFx(mode)?window.LNCats?.choose(fxCatChoice(mode))?.id:null};
 }
 function fxResize(){
   const dpr=Math.min(devicePixelRatio||1,lite?1:1.25);
@@ -2172,7 +2280,7 @@ function fxResize(){
   fxG.setTransform(dpr,0,0,dpr,0,0);
   const density=fxLimit(settings.fxDensity,20,250,100)/100;
   const mode=currentFxMode();syncCatFxLayer(mode);
-  const cats=mode==='cabbitfall';
+  const cats=isCatFx(mode);
   const catScale=fxLimit(settings.fxCatSize,50,1000,100)/100;
   const catBudget=Math.max(2,Math.floor((lite?16:40)/Math.max(1,catScale*catScale/8)));
   const n=lite>1||mode==='off'?0:Math.max(1,Math.round(Math.min(cats?catBudget:(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1))));
@@ -2208,14 +2316,15 @@ function fxFrame(now){
     p.ph+=dt*.8*speed;
     const sway=Math.sin(p.ph)*p.sw, move=dt*speed*boost;
     const rising=mode==='dust'||mode==='embers'||mode==='bubbles';
-    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:mode==='cabbitfall'?1.1:rising?-.35:1;
+    const vertical=mode==='rain'?3.2:mode==='stars'?.06:mode==='petals'?.6:mode==='confetti'?.8:isCatFx(mode)?1.1:rising?-.35:1;
     p.y+=p.vy*move*vertical;
     p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
     if(p.y>fxH+margin||p.y<-margin){Object.assign(p,fxNew(false,mode));}
     if(p.x<-margin)p.x=fxW+margin;else if(p.x>fxW+margin)p.x=-margin;
-    if(mode==='cabbitfall'){
+    if(isCatFx(mode)){
       // Reuse the existing transparent mascot asset; no per-particle canvases or images.
-      const img=mascotImage(document.body.classList.contains('ln-colonized')?'folk':p.cat);
+      const catId=document.body.classList.contains('ln-colonized')?'folk':p.cat;
+      const img=window.LNCats?window.LNCats.image(catId):mascotImage(catId);
       if(img){
         const hh=(16+p.z*18)*fxLimit(settings.fxCatSize,50,1000,100)/100,ww=hh*img.naturalWidth/img.naturalHeight;
         fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity);
@@ -2246,7 +2355,7 @@ $('vidBg').addEventListener('change',()=>{settings.videoBg=$('vidBg').checked;sa
 $('fxSel').addEventListener('change',()=>{settings.fx=$('fxSel').value;saveSettings();renderFxControls();fxResize();});
 for(const [id,suffix] of Object.entries(FX_RANGES)){
   $(id).addEventListener('input',()=>{$(id+'V').textContent=$(id).value+suffix;});
-  $(id).addEventListener('change',()=>{settings[id==='fxSize'&&settings.fx==='cabbitfall'?'fxCatSize':id]=Number($(id).value);saveSettings();if(id==='fxDensity'||id==='fxSize'&&settings.fx==='cabbitfall')fxResize();});
+  $(id).addEventListener('change',()=>{settings[id==='fxSize'&&isCatFx(settings.fx)?'fxCatSize':id]=Number($(id).value);saveSettings();if(id==='fxDensity'||id==='fxSize'&&isCatFx(settings.fx))fxResize();});
 }
 for(const id of ['fxRate','fxColorMode','fxColor']){
   $(id).addEventListener('change',()=>{settings[id]=$(id).value;saveSettings();renderFxControls();fxPaletteAt=-Infinity;});
@@ -2349,8 +2458,8 @@ function applyAppearance() {
   root.dataset.playerLayout = settings.playerLayout;
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
-  root.dataset.uiFont = ['neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'neo';
-  root.dataset.lyricFont = ['code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'code';
+  root.dataset.uiFont = ['rounded','neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'rounded';
+  root.dataset.lyricFont = ['rounded','code','rotonda','codeblack','vag','neo','onest','system','serif','bold','custom'].includes(settings.lyricFont) ? settings.lyricFont : 'rounded';
   root.dataset.lyricMotion = settings.lyricMotion === 'quiet' ? 'quiet' : 'flow';
   root.dataset.lyricColor = ['accent','gradient','plain'].includes(settings.lyricColor)?settings.lyricColor:'accent';
   root.dataset.lyricTiming = ['auto','line','estimate'].includes(settings.lyricTiming)?settings.lyricTiming:'auto';
@@ -2365,7 +2474,7 @@ function applyAppearance() {
   window.scDesktopApply?.();
   syncCatFxLayer();
 }
-for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice'){waveDirty=true;fxResize();} });
+for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
   settings.uiStyle = b.dataset.styleChoice;
   $('uiStyle').value = settings.uiStyle;
@@ -2379,8 +2488,8 @@ for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { set
 $('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); renderLines();fxResize(); });
 
 const localFontSlots = {
-  ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'system',weight:'400'},
-  lyric:{family:'Linea Local Lyrics',setting:'lyricFont',input:'localLyricFile',pick:'pickLyricFont',clear:'clearLyricFont',fallback:'onest',weight:'700'}
+  ui:{family:'Linea Local UI',setting:'uiFont',input:'localUiFile',pick:'pickUiFont',clear:'clearUiFont',fallback:'rounded',weight:'400'},
+  lyric:{family:'Linea Local Lyrics',setting:'lyricFont',input:'localLyricFile',pick:'pickLyricFont',clear:'clearLyricFont',fallback:'rounded',weight:'700'}
 };
 const localFontFaces = {};
 const localFontNames = {};
@@ -2527,18 +2636,147 @@ $('sideA').addEventListener('input', () => { settings.sideA = Number($('sideA').
 applyTheme();
 
 // ==================== обновления по воздуху ====================
-async function updRefresh() {
-  if (!window.lnApp || !window.lnApp.updState) { $('verTxt').textContent = 'Версия: браузерная'; $('updChk').hidden = true; return; }
-  const st = await window.lnApp.updState();
-  $('verTxt').textContent = `Версия ${st.version}` + (st.ready ? ` · скачана ${st.ready}` : '');
+let updOperation = '', updRefreshSeq = 0, updShownVersion = null, updRustVersionLabel = '';
+const updCheckLabel = $('updChk').textContent, updGoLabel = $('updGo').textContent;
+function updSetMessage(message, kind = '') {
+  const el = $('updStatus');
+  el.textContent = message; el.dataset.kind = kind; el.hidden = !message;
+}
+function updSetPhase(phase) {
+  updOperation = phase;
+  const busy = !!phase, checking = phase === 'checking';
+  const chk = $('updChk'), go = $('updGo');
+  chk.disabled = busy; go.disabled = busy; $('updLater').disabled = busy;
+  chk.textContent = checking ? 'Проверяем…' : busy ? 'Обновление…' : updCheckLabel;
+  go.textContent = phase === 'verifying' ? 'Проверяем…' : phase === 'downloading' ? 'Загрузка…' : phase === 'restarting' ? 'Перезапуск…' : updGoLabel;
+  chk.setAttribute('aria-busy', String(checking));
+  go.setAttribute('aria-busy', String(busy && !checking));
+}
+function updClearRustReady() {
+  updShownVersion = null; $('updBar').hidden = true;
+  if (updRustVersionLabel) $('verTxt').textContent = updRustVersionLabel;
+}
+function updRenderState(st) {
+  if (!st || typeof st !== 'object') throw new Error('Update state unavailable');
+  if (window.lnApp.tauriPreview) {
+    const version = String(st.version || '');
+    const displayVersion = version.includes(' - Rust') ? version : version + ' - Rust' + (st.can ? '' : ' (подпись ещё не настроена)');
+    updRustVersionLabel = 'Версия ' + displayVersion;
+    $('verTxt').textContent = updRustVersionLabel + (st.ready ? ' - доступна ' + st.ready : '');
+    if (!st.ready) updClearRustReady();
+  } else {
+    $('verTxt').textContent = 'Версия ' + st.version + (st.ready ? (window.lnApp.mobile?' · доступна ':' · скачана ') + st.ready : '');
+    if (!st.ready) $('updBar').hidden = true;
+  }
   $('updChk').hidden = !st.can;
   if (st.ready) updShow(st.ready);
 }
-function updShow(v) { $('updTxt').textContent = `Вышло обновление Linea ${v}`; $('updBar').hidden = false; }
+function updReportFailure(e, stage) {
+  updClearRustReady();
+  const raw = String(e?.message || e);
+  if (raw === 'No newer signed Rust version available') {
+    const message = 'У вас уже последняя версия Linea.';
+    updSetMessage(message, 'success'); toast(message); return;
+  }
+  let message;
+  if (raw === 'Check and approve a signed version first') message = 'Проверка версии устарела. Проверьте обновления и повторите действие.';
+  else if (/^Update HTTP \d{3}$/.test(raw)) message = 'Сервер обновлений недоступен (' + raw.replace('Update ', '') + '). Повторите позже.';
+  else if (/network error|response interrupted|timed out|timeout|failed to fetch/i.test(raw)) message = 'Не удалось связаться с сервером обновлений. Проверьте соединение и повторите.';
+  else if (/signature|digest|signed release|portable artifact|trust|oversized|redirect/i.test(raw)) message = 'Проверка безопасности обновления не пройдена. Установка отменена, повторите проверку позже.';
+  else message = stage === 'install' ? 'Не удалось установить обновление. Проверьте обновления и попробуйте снова.' : 'Не удалось проверить обновления. Попробуйте снова.';
+  updSetMessage(message, 'error'); toast(message);
+}
+async function updRefresh() {
+  if (!window.lnApp || !window.lnApp.updState) { $('verTxt').textContent = 'Версия: браузерная'; $('updChk').hidden = true; return; }
+  const isRust = !!window.lnApp.tauriPreview;
+  // Opening About while a request is pending must not erase a visible phase
+  // or repaint an older result after a new check/install has started.
+  if (updOperation) return;
+  const seq = ++updRefreshSeq;
+  try {
+    const st = await window.lnApp.updState();
+    if (updOperation || seq !== updRefreshSeq) return;
+    updRenderState(st);
+  } catch (e) {
+    if (!updOperation && seq === updRefreshSeq && !$('updStatus').textContent) {
+      updSetMessage('Не удалось получить статус обновления. Проверьте ещё раз.', 'error');
+    }
+  }
+}
+function updShow(v) {
+  if (window.lnApp?.tauriPreview) updShownVersion = String(v);
+  $('updTxt').textContent = 'Вышло обновление Linea ' + v; $('updBar').hidden = false;
+}
 if (window.lnApp && window.lnApp.onUpd) window.lnApp.onUpd(updShow);
-$('updGo').addEventListener('click', () => window.lnApp && window.lnApp.updInstall && window.lnApp.updInstall());
-$('updLater').addEventListener('click', () => { $('updBar').hidden = true; toast('Обновление поставится, когда выйдешь из Linea'); });
-$('updChk').addEventListener('click', async () => { toast('Проверяю обновления…'); await window.lnApp.updCheck().catch(() => {}); setTimeout(updRefresh, 4000); });
+$('updGo').addEventListener('click', async () => {
+  if (!window.lnApp?.updInstall) return;
+  if (!window.lnApp.tauriPreview) { if (!updOperation && !$('updBar').hidden) window.lnApp.updInstall(); return; }
+  if (updOperation || !updShownVersion || $('updBar').hidden) return;
+  // User approved exactly the version shown on the banner. Native install
+  // consumes its checked token, so a stale banner cannot authorize a later
+  // installation. Refresh the signed approval before installing. Never
+  // install a changed version without another explicit click.
+  const approvedVersion = updShownVersion;
+  ++updRefreshSeq; updSetPhase('verifying');
+  const verifying = 'Проверяем подпись Linea ' + approvedVersion + '…';
+  $('updTxt').textContent = verifying; updSetMessage(verifying, 'busy');
+  let restart = false;
+  try {
+    const st = await window.lnApp.updCheck();
+    updRenderState(st);
+    if (!st.ready) {
+      const message = st.can ? 'У вас уже последняя версия Linea.' : 'Подписанные обновления не настроены.';
+      updSetMessage(message, st.can ? 'success' : 'error'); toast(message); return;
+    }
+    if (String(st.ready) !== approvedVersion) {
+      const message = 'Доступна новая версия ' + st.ready + '. Нажмите «Обновить» ещё раз, чтобы подтвердить.';
+      updSetMessage(message, 'success'); toast(message); return;
+    }
+    updSetPhase('downloading');
+    const downloading = 'Загружаем и проверяем Linea ' + approvedVersion + '…';
+    $('updTxt').textContent = downloading; updSetMessage(downloading, 'busy');
+    trayPosition(); saveSettings();
+    await window.lnApp.updInstall();
+    // Native success spawns the verified installer then exits the app.
+    // Keep controls locked until this process closes.
+    restart = true; updSetPhase('restarting');
+    const message = 'Обновление проверено. Перезапускаем Linea…';
+    $('updTxt').textContent = message; updSetMessage(message, 'busy');
+  } catch (e) { updReportFailure(e, 'install'); }
+  finally { if (!restart) updSetPhase(''); }
+});
+$('updLater').addEventListener('click', () => {
+  if (updOperation) return;
+  $('updBar').hidden = true;
+  toast(window.lnApp?.tauriPreview || window.lnApp?.mobile ? 'Обновление отложено' : 'Обновление будет установлено при выходе');
+});
+$('updChk').addEventListener('click', async () => {
+  if (window.lnApp?.tauriPreview) {
+    if (updOperation) return;
+    ++updRefreshSeq; updClearRustReady(); updSetPhase('checking');
+    updSetMessage('Проверяем наличие подписанных обновлений…', 'busy');
+    try {
+      const st = await window.lnApp.updCheck(); updRenderState(st);
+      updSetMessage(st.ready ? 'Найдена подписанная версия ' + st.ready + '. Готова к загрузке.' :
+        st.can ? 'У вас уже последняя версия Linea.' : 'Подписанные обновления не настроены.', st.can ? 'success' : 'error');
+    } catch (e) { updReportFailure(e, 'check'); }
+    finally { updSetPhase(''); }
+  } else if (window.lnApp?.updCheck) {
+    if (updOperation) return;
+    ++updRefreshSeq; updSetPhase('checking');
+    updSetMessage('Проверяем обновления Linea…', 'busy');
+    try {
+      const result = await window.lnApp.updCheck();
+      const st = result && typeof result === 'object' ? result : await window.lnApp.updState();
+      updRenderState(st);
+      const msg = st.ready ? (window.lnApp.mobile?'Доступна версия ':'Скачана версия ') + st.ready :
+        st.available ? 'Найдена версия ' + st.available + '. Загружается автоматически.' :
+        st.can ? 'У вас уже последняя версия Linea.' : 'Обновления недоступны для этой сборки.';
+      updSetMessage(msg,st.can?'success':'error');
+    } catch(e){updSetMessage('Не удалось проверить обновления. Проверьте соединение и попробуйте снова.', 'error');}
+    finally{updSetPhase('');}
+  }
+});
 updRefresh();
 
 // ==================== о Linea ====================
@@ -2571,7 +2809,7 @@ function frame(now) {
   const settingsOpen=!$('bgDlg').hidden; if(settingsOpen){fpsW.t=fpsW.n=fpsW.s=fpsW.bad=0;fxLast=0;}
   if (!settingsOpen && lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
   const scStatic = !!window.scDesktopActive?.() || (document.documentElement.classList.contains('mobile') && settings.uiStyle==='soundcloud');
-  if((!scStatic||currentFxMode()==='cabbitfall'||fxCv.classList.contains('ln-cat-overlay'))&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
+  if((!scStatic||isCatFx(currentFxMode())||fxCv.classList.contains('ln-cat-overlay'))&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
   const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic || settingsOpen ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
@@ -2871,6 +3109,19 @@ $('fmBtn').addEventListener('click', () => {
 addEventListener('online', fmFlush);
 setTimeout(fmFlush, 15000);
 
+
+// Keep local playback position across all three editions. No autoplay on restart.
+const trayPosition=()=>{try{
+  if(!cur||cur.kind||document.body.classList.contains('ln-colonized'))return;
+  const t=Number(audio.currentTime);if(Number.isFinite(t)&&t>=0)store.set('ln.trayPosition',{id:cur.id,time:t});
+}catch{}};
+{
+ let lastSave=0;
+ onDeck('timeupdate',()=>{if(performance.now()-lastSave>2000){lastSave=performance.now();trayPosition();}});
+ onDeck('seeked',trayPosition);onDeck('pause',trayPosition);
+ addEventListener('pagehide',trayPosition);
+ window.lnApp?.onTrayExit?.(()=>{lnStats.flush();trayPosition();saveSettings();window.lnApp.trayExitReady?.().catch(()=>{});});
+}
 // ==================== старт ====================
 (async () => {
   setVolume(settings.volume);
@@ -2879,11 +3130,20 @@ setTimeout(fmFlush, 15000);
   ovApply();
   bgImgs = (await DB.bgs.all()).sort((a, b) => a.added - b.added).map((r) => ({ ...r, url: URL.createObjectURL(r.blob) }));
   applyBg();
-  songs.push(...(await DB.all()).sort((a, b) => b.added - a.added));
+  songs.push(...(await DB.all()).filter(r=>!songs.some(s=>s.id===r.id)).sort((a, b) => b.added - a.added));
+  resolveLibraryReady();
   renderPls();
   renderSongs();
   const playable = window.lnApp?.bridgeUrl ? songs : songs.filter((s) => !s.kind);
   const last = playable.find((s) => s.id === store.get('ln.last', '')) || playable[0];
-  if (last) load(last, false); else showSong();
+  if (last) {
+    const resume=store.get('ln.trayPosition',null);
+    load(last,false).then(()=>{
+      if(!resume||resume.id!==last.id||last.kind||cur!==last||!Number.isFinite(resume.time)||resume.time<=0)return;
+      const deck=audio,generation=loadGeneration;
+      const restore=()=>{if(cur===last&&audio===deck&&loadGeneration===generation&&Number.isFinite(deck.duration)&&deck.duration>0){deck.currentTime=Math.min(resume.time,Math.max(0,deck.duration-0.15));}};
+      if(deck.readyState>=1)restore();else deck.addEventListener('loadedmetadata',restore,{once:true});
+    }).catch(console.warn);
+  } else showSong();
   requestAnimationFrame(frame);
 })();

@@ -1,0 +1,19 @@
+/* Nunito (SIL OFL 1.1). Three locally bundled weights reproduce the
+   rounded, bold type of the reference without network traffic. */
+@font-face{font-family:"Linea Rounded";src:url("fonts/nunito-700.ttf") format("truetype");font-style:normal;font-weight:100 549;font-display:swap}
+@font-face{font-family:"Linea Rounded";src:url("fonts/nunito-800.ttf") format("truetype");font-style:normal;font-weight:550 699;font-display:swap}
+@font-face{font-family:"Linea Rounded";src:url("fonts/nunito-900.ttf") format("truetype");font-style:normal;font-weight:700 1000;font-display:swap}
+:root[data-ui-font="rounded"] {
+  --ui:"Linea Rounded","Onest","Segoe UI",system-ui,sans-serif!important;
+  --display:var(--ui)!important;
+}
+:root[data-lyric-font="rounded"] {
+  --lyric-font:"Linea Rounded","Onest","Segoe UI",system-ui,sans-serif;
+  --lyric-weight:800;--lyric-spacing:-.012em;--lyric-leading:1.28;
+}
+:root[data-ui-font="rounded"] :is(button,input,select,textarea,option){font-family:var(--ui)}
+:root[data-ui-font="rounded"] :is(.brandBtn,.brand,.sideTop,.settingsTitle h3,.settingsHeader h3,.meta h1){font-weight:800;letter-spacing:-.02em}
+:root[data-ui-font="rounded"].sc-desktop :is(.topbar .brandBtn span,.meta h1,#scHeroActions button){font-family:var(--ui)!important}
+:root[data-lyric-font="rounded"].sc-desktop .stage .lyr .ln{font-family:var(--lyric-font)!important;font-weight:var(--lyric-weight)!important}
+:root.mobile[data-lyric-font="rounded"][data-ui-style="soundcloud"] .ln{font-family:var(--lyric-font);font-weight:var(--lyric-weight)}
+:root[data-ui-font="rounded"] :is(.lnsp-top,.lnsp-title,.lnsp-value,.lnsp-label,.lnsp-desc,#lnColonialIntro,.lc-seal){font-family:var(--ui)!important}

@@ -37,9 +37,6 @@
   const seek=q('scFooterSeek');
   seek.addEventListener('input',()=>{q('seek').value=seek.value;q('seek').dispatchEvent(new Event('input',{bubbles:true}));});
   seek.addEventListener('change',()=>{q('seek').dispatchEvent(new Event('change',{bubbles:true}));});
-  const lens=document.createElementNS('http://www.w3.org/2000/svg','svg');lens.setAttribute('width','0');lens.setAttribute('height','0');lens.style.cssText='position:fixed;left:-20px;top:-20px;pointer-events:none';
-  lens.innerHTML='<defs><filter id="lnLiquidLens" x="-5%" y="-20%" width="110%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.045" numOctaves="1" seed="11" result="lens"/><feDisplacementMap in="SourceGraphic" in2="lens" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></defs>';
-  document.body.appendChild(lens);
   let lastState=false,heroCache=null,prevTime=-1,prevPlaying=null,prevCur=null;
   const cachedPaths=new WeakMap();
   function magnitude(w,i,n){const at=i*(w.length-1)/Math.max(1,n-1),p=Math.floor(at),v=Number(w[p])||0,next=Number(w[Math.min(p+1,w.length-1)])||0;return Math.min(1,Math.max(0,Math.abs(v+(next-v)*(at-p))));}

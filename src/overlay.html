@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'">
 <title>Linea — слова</title>
+<link rel="stylesheet" href="rounded-typography.css">
 <style>
 @font-face{font-family:"Onest";font-weight:800;src:url(fonts/onest-cyrillic-800-normal.woff2) format("woff2");unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:"Onest";font-weight:800;src:url(fonts/onest-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:"Onest";font-weight:600;src:url(fonts/onest-cyrillic-600-normal.woff2) format("woff2");unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:"Onest";font-weight:600;src:url(fonts/onest-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
 /* поверх игры: маленькая плашка по размеру строки, без лишнего */
-html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;font-family:Onest,"Segoe UI",sans-serif;--a1:#D4D4DA}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;font-family:"Linea Rounded",Onest,"Segoe UI",sans-serif;--a1:#D4D4DA}
 body{display:grid;place-items:center}
 .box{display:inline-flex;flex-direction:column;align-items:center;gap:1px;max-width:calc(100vw - 16px);padding:7px 18px 8px;border-radius:14px;background:rgba(12,12,16,.66);transition:opacity .3s}
 .box.hide{opacity:0}
@@ -27,7 +28,7 @@ body.grad .line .w.sung,body.grad .line.fill{background:linear-gradient(90deg,va
 body.grad .line.fill{background-image:linear-gradient(90deg,var(--t1),var(--t2) calc(var(--p,0)*100%),rgba(255,255,255,.5) calc(var(--p,0)*100% + 4%));background-size:100% 100%;animation:none}
 /* режим «подвинуть»: видно рамку, окно тащится мышью */
 body.move .box{outline:1.5px dashed rgba(255,255,255,.6);-webkit-app-region:drag;cursor:move}
-.tip{display:none;font:600 11px Onest,sans-serif;color:rgba(255,255,255,.6)}
+.tip{display:none;font:600 11px "Linea Rounded",Onest,sans-serif;color:rgba(255,255,255,.6)}
 body.move .tip{display:block}
 </style>
 </head>

@@ -354,22 +354,26 @@ ipcMain.on('browse:add', (e, url) => {
 
 // ==================== обновления по воздуху ====================
 // установленная Linea сама проверяет релизы на GitHub, тихо качает новую версию и предлагает перезапуститься
-let updReady = null;
+let updReady = null, updAvailable = null;
+const updateState = () => ({ version: app.getVersion(), ready: updReady, available: updAvailable, can: app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE });
 function setupUpdates() {
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return; // портативную обновлять некуда
   let au;
   try { ({ autoUpdater: au } = require('electron-updater')); } catch (e) { logLine('обновления:', String(e)); return; }
   au.autoDownload = true;
   au.autoInstallOnAppQuit = true; // если не нажал «Обновить», поставится при выходе
+  au.on('update-available', i => { updAvailable = i.version; });
+  au.on('update-not-available', () => { updAvailable = null; });
   au.on('update-downloaded', (i) => { updReady = i.version; logLine('обновление скачано', i.version); if (win) win.webContents.send('upd:ready', i.version); });
   au.on('error', (e) => logLine('обновления: ошибка', String((e && e.message) || e)));
-  const check = () => au.checkForUpdates().catch((e) => logLine('обновления: не проверилось', String(e)));
-  setTimeout(check, 5000);
-  setInterval(check, 2 * 60 * 60 * 1000);
-  ipcMain.handle('upd:check', () => check().then(() => true));
+  const check = () => au.checkForUpdates().then(updateState);
+  const autoCheck = () => check().catch(e => logLine('обновления: не проверилось',String(e)));
+  setTimeout(autoCheck, 5000);
+  setInterval(autoCheck, 2 * 60 * 60 * 1000);
+  ipcMain.handle('upd:check', check);
   ipcMain.on('upd:install', () => { quitting = true; au.quitAndInstall(true, true); });
 }
-ipcMain.handle('upd:state', () => ({ version: app.getVersion(), ready: updReady, can: app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE }));
+ipcMain.handle('upd:state', updateState);
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => app.quit());
