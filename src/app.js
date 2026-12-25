@@ -745,6 +745,7 @@ function renderSongs() {
     }
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-linea-song', s.id); e.dataTransfer.effectAllowed = 'copy'; });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s, e.clientX, e.clientY); });
+    el.addEventListener('keydown',e=>{if(e.target===el&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();const r=el.getBoundingClientRect();songMenu(s,r.left,r.bottom);document.getElementById('menu').querySelector('button')?.focus();}});
     const img = el.querySelector('img');
     img.loading = 'lazy'; img.decoding = 'async';
     { const disc=document.createElement('span'); disc.className='vinyl-thumb'; img.before(disc); disc.appendChild(img); }
@@ -940,8 +941,25 @@ function showMenu(items, x, y) {
 function hideMenu() { $('menu').hidden = true; }
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target)) hideMenu(); });
 addEventListener('blur', hideMenu);
+let trackRevealBusy=false;
+async function revealSong(s){
+  if(trackRevealBusy)return toast('Уже открываю файл в папке');
+  if(!window.lnApp?.trackReveal||s.kind||s.feed||!songs.some(x=>x.id===s.id&&!x.kind))return toast('Файл доступен только для местных песен из медиатеки.');
+  trackRevealBusy=true;
+  try{
+    // The committed IndexedDB copy, not a stale File from Downloads.
+    const stored=await DB.get(s.id);
+    if(!stored||stored.id!==s.id||!songs.some(x=>x.id===s.id&&!x.kind))throw Error('Местный файл не найден в медиатеке.');
+    toast('Подготавливаю читаемую копию из медиатеки…');
+    const result=await LineaTrackReveal.run(stored,window.lnApp.trackReveal);
+    toast(result?.reused?'Открыта ранее сохранённая копия из медиатеки':'Открыта копия из медиатеки Linea (не исходная папка)');
+  }catch(e){toast(e instanceof Error?e.message:'Не удалось открыть файл из медиатеки.');}
+  finally{trackRevealBusy=false;}
+}
+
 function songMenu(s, x, y) {
   const actions = [{ text: 'Играть следующей', act: () => enqueue(s, true) }, { text: 'В очередь', act: () => enqueue(s, false) }];
+  if (window.lnApp?.trackReveal && !s.kind && !s.feed) actions.unshift({ text: 'Показать в папке', act: () => revealSong(s) });
   if (s.feed) { showMenu([{ text: 'Сохранить в Мои песни', act: () => like(s) }, ...actions], x, y); return; }
   const items = [{ text: 'Играть', act: () => { ctx = view; pushHist(); load(s, true); } }, ...actions, { label: 'Добавить в плейлист' }];
   playlists.forEach((p) => items.push({ text: p.name, act: () => addToPl(p, s.id) }));

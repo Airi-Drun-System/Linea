@@ -12,6 +12,11 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|linea)\/\S+/gi, '');
 
 let win = null;
+const trackReveal=require('./track-reveal-native.js').createTrackReveal({root:()=>app.getPath('userData'),reveal:p=>shell.showItemInFolder(p)});
+for(const action of ['begin','chunk','finish','cancel'])ipcMain.handle('track-reveal:'+action,(e,...args)=>{
+  if(process.platform!=='win32'||!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Unsupported track request');
+  return trackReveal[action](...args);
+});
 // Optional local-only Whisper engine; runtime is installed separately in userData.
 const voice=require("./whisper-bridge").createWhisperBridge({ipcMain,app,getWindow:()=>win,appPath:__dirname,runtimeRoot:path.join(app.getPath("userData"),"voice-runtime")});
 // журнал для разбора проблем: рядом с портативным .exe (или в папке данных программы)
@@ -47,6 +52,8 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('blur',voice.cancel);win.webContents.on('did-start-navigation',(_e,_url,_inPlace,main)=>{if(main)voice.cancel();});
+  win.webContents.on('render-process-gone',()=>trackReveal.cancel());
+  win.webContents.on('did-start-navigation',(_e,_url,_inPlace,main)=>{if(main)trackReveal.cancel();});
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   // портативная Linea запускается из временной папки, которая удаляется после выхода; чтобы значок,
   // закреплённый на панели задач, не ломался, говорим Windows запускать сам портативный .exe
@@ -61,7 +68,7 @@ function createWindow() {
     win.hide();
     if (!prefs.trayTold && tray) { tray.displayBalloon({ title: 'Linea играет в трее', content: 'Чтобы выйти совсем: правый клик по значку → «Выйти из Linea».' }); prefs.trayTold = true; win.webContents.send('keys:step', 'trayTold'); }
   });
-  win.on('closed', () => { win = null; app.quit(); }); // окно закрылось — закрываем и оверлей, фоновых процессов не остаётся
+  win.on('closed', () => { trackReveal.cancel(); win = null; app.quit(); }); // окно закрылось — закрываем и оверлей, фоновых процессов не остаётся
 }
 
 // слова с таймингами: бесплатная база lrclib.net, без ключей

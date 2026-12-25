@@ -38,6 +38,7 @@
       button.addEventListener('click',()=>{if(Date.now()<ignoreClick||!enabled||!canSelect())return;
         select(entry.song);
       });
+      button.addEventListener('keydown',e=>{if(enabled&&canSelect()&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();const r=button.getBoundingClientRect();menu(entry.song,r.left,r.bottom);document.querySelector('#menu button')?.focus();}});
       button.addEventListener('contextmenu',e=>{e.preventDefault();if(enabled&&canSelect())menu(entry.song,e.clientX,e.clientY);});
       return entry;
     }

@@ -9,6 +9,12 @@ contextBridge.exposeInMainWorld('lnApp', {
   voiceCancel:t=>ipcRenderer.invoke('voice:cancel',typeof t==='string'&&t.length===36?t:null),
   voiceTranscribe:(t,b)=>typeof t==='string'&&t.length===36&&ArrayBuffer.isView(b)&&b.byteLength<=192044?ipcRenderer.invoke('voice:transcribe',t,b):Promise.resolve({ok:false,code:'size'}),
 
+  trackReveal:process.platform==='win32'?Object.freeze({
+    begin:meta=>ipcRenderer.invoke('track-reveal:begin',meta),
+    chunk:(id,offset,bytes)=>ipcRenderer.invoke('track-reveal:chunk',id,offset,bytes),
+    finish:id=>ipcRenderer.invoke('track-reveal:finish',id),
+    cancel:id=>ipcRenderer.invoke('track-reveal:cancel',id)
+  }):undefined,
   catalogJson: (url) => ipcRenderer.invoke('catalog:json', url),
   findLyrics: (q) => ipcRenderer.invoke('lyrics:find', q),
   colonizationTrack: () => ipcRenderer.invoke('colonization:track'),
