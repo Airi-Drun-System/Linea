@@ -5,7 +5,7 @@
   const root = document.documentElement;
   if(root.classList.contains('mobile'))return;
   const q = id => document.getElementById(id);
-  const desktop = () => !root.classList.contains('mobile') && settings.uiStyle==='soundcloud' && innerWidth>=920 && innerHeight>=620;
+  const desktop = () => !root.classList.contains('mobile') && settings.uiStyle==='soundcloud' && settings.playerLayout!=='coverflow' && innerWidth>=920 && innerHeight>=620;
   const nav=document.createElement('div'); nav.id='scNav';nav.className='sc-only';
   nav.innerHTML='<button type="button" data-sc-view="home">Медиатека</button><button type="button" data-sc-view="discover">Рекомендации</button>';
   const search=document.createElement('input');search.className='sc-only sc-top-find';search.type='search';search.placeholder='Поиск по медиатеке';search.ariaLabel='Поиск по медиатеке';
