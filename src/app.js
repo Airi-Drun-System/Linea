@@ -1176,6 +1176,7 @@ function soundFx(tc = 0.1) {
 }
 const PATH = LN_ICON_PATHS;
 function play(fadeIn) {
+  if(window.lnRustPlaybackActive)return;
   if(document.body.classList.contains("ln-colonized"))return;
   if (!cur) { const first = manualQueue.shift() || playableSongs(songs)[0]; if (first) load(first, true); return; }
   if(cur.kind==='yt'&&!cur.vid){if(!settings.ytKey){toast('Для этой записи нужен ключ YouTube API');return;}load(cur,true);return;}
@@ -1283,7 +1284,14 @@ function upText() {
   $('up').append('Дальше: ', b);
 }
 let loadGeneration=0, localRecoveryGeneration=-1, localPlayRequested=false;
+window.lnPrepareRustPlaybackLab = () => {
+  if(!window.lnApp?.mobile||audio===net||document.body.classList.contains('ln-colonized'))return false;
+  localPlayRequested=false;
+  decks.forEach(d=>d.pause());
+  return true;
+};
 async function load(song, autoplay) {
+  if(window.lnRustPlaybackActive)return;
   lnStats.invalidate();lnStats.flush();
   const generation=++loadGeneration;
   localPlayRequested=!!autoplay;
@@ -1355,6 +1363,7 @@ const hist = [];
 let slideDir = 0;
 function pushHist() { if (cur) { hist.push(cur); if (hist.length > 100) hist.shift(); } }
 function step(d) {
+  if(window.lnRustPlaybackActive)return;
   if(document.body.classList.contains("ln-colonized"))return;
   const activeQueue = queue();
   const q = activeQueue.length ? activeQueue : playableSongs(songs);

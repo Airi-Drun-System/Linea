@@ -7,3 +7,4 @@ dist/
 /src-tauri/gen/
 /android-rust-lab/target/
 /Linea-Rust-Lab-debug.apk
+/android-rust-playback/target/

@@ -3,12 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test -f android-rust-lab/Cargo.toml
+test -f android-rust-playback/Cargo.toml
 test ! -e android || { echo 'Refusing to modify existing Android project; use a fresh lab checkout.' >&2; exit 1; }
 : "${ANDROID_HOME:?Android SDK required}"
 : "${ANDROID_NDK_HOME:?Android NDK required}"
 command -v cargo >/dev/null; command -v rustup >/dev/null
 unset LN_KEYSTORE
-export LN_VERSION=0.0.1-rustlab LN_BUILD=1 LN_PREVIEW=true
+export LN_VERSION=0.0.2-rustlab LN_BUILD=2 LN_PREVIEW=true
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) host=linux-x86_64;;
   Darwin-x86_64|Darwin-arm64) host=darwin-x86_64;;
@@ -25,9 +26,11 @@ for linker in "$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER" "$CARGO_TARGET_ARMV7_
   test -x "$linker"
 done
 cargo test --locked --manifest-path android-rust-lab/Cargo.toml --features jni-host-test
+cargo test --locked --manifest-path android-rust-playback/Cargo.toml --features jni-host-test
 npm ci --ignore-scripts
 npm test
 node test/rust-android-lab.test.js
+node test/rust-playback-entry.test.js
 node scripts/mobile-build.js
 npx --no-install cap add android
 node mobile/patch.js
@@ -53,8 +56,10 @@ npx --no-install cap sync android
 for entry in 'aarch64-linux-android:arm64-v8a' 'armv7-linux-androideabi:armeabi-v7a' 'x86_64-linux-android:x86_64'; do
   target="${entry%:*}"; abi="${entry#*:}"
   cargo build --locked --manifest-path android-rust-lab/Cargo.toml --release --target "$target"
+  cargo build --locked --manifest-path android-rust-playback/Cargo.toml --release --target "$target"
   mkdir -p "android/app/src/main/jniLibs/$abi"
   cp "android-rust-lab/target/$target/release/liblinea_rust_core.so" "android/app/src/main/jniLibs/$abi/"
+  cp "android-rust-playback/target/$target/release/liblinea_playback.so" "android/app/src/main/jniLibs/$abi/"
 done
 (cd android && ./gradlew assembleDebug --no-daemon)
 apk=android/app/build/outputs/apk/debug/app-debug.apk
@@ -64,5 +69,9 @@ test -x "$aapt"
 unzip -l "$apk" | grep -F 'lib/arm64-v8a/liblinea_rust_core.so'
 unzip -l "$apk" | grep -F 'lib/armeabi-v7a/liblinea_rust_core.so'
 unzip -l "$apk" | grep -F 'lib/x86_64/liblinea_rust_core.so'
+"$aapt" dump badging "$apk" | grep -F 'application-debuggable'
+for abi in arm64-v8a armeabi-v7a x86_64; do
+  unzip -l "$apk" | grep -F "lib/$abi/liblinea_playback.so"
+done
 cp "$apk" Linea-Rust-Lab-debug.apk
 echo 'Preview APK built. No stable signing key. No install or publish performed.'

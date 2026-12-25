@@ -31,14 +31,52 @@
   syncSystemBars(true);
   const BUILD = window.LN_BUILD || 0; // номер сборки, его вписывает сборка APK (build.js)
   const PREVIEW = window.LN_PREVIEW === true;
-  let rustStatusMarker = null, rustRuns = 0;
-  if (PREVIEW && window.LN_VERSION === '0.0.1-rustlab') {
+  const RUST_PLAYBACK = PREVIEW && window.LN_VERSION === '0.0.2-rustlab';
+  let rustStatusMarker = null, rustRuns = 0, rustPlaybackOpening = false;
+  if (PREVIEW && /^0[.]0[.][12]-rustlab$/.test(window.LN_VERSION || '')) {
     const identity = document.getElementById?.('verTxt')?.parentElement;
     if (identity) {
       rustStatusMarker = document.createElement('div');
       rustStatusMarker.className = 'small';
       rustStatusMarker.textContent = 'Rust Lab · проверка ядра…';
       identity.append(rustStatusMarker);
+      if (RUST_PLAYBACK) {
+        const btn=document.createElement('button');
+        btn.type='button';btn.className='chipB';btn.id='rustPlaybackLab';
+        btn.textContent='Открыть Rust Playback Lab';btn.disabled=true;
+        const note=document.createElement('div');note.className='small';
+        note.textContent='Локальный тест WAV · не заменяет обычный плеер';
+        identity.append(note,btn);
+        Promise.resolve(L.rustPlaybackState?.()).then(s=>{
+          btn.disabled=!(s?.available===true);
+          if(btn.disabled)note.textContent='Native playback недоступен';
+        }).catch(()=>{note.textContent='Native playback недоступен';});
+        btn.addEventListener('click',async()=>{
+          if(rustPlaybackOpening||window.lnRustPlaybackActive)return;
+          rustPlaybackOpening=true;window.lnRustPlaybackActive=true;btn.disabled=true;
+          try{
+            if(typeof window.lnPrepareRustPlaybackLab!=='function'||!window.lnPrepareRustPlaybackLab()){
+              throw Error('Останови онлайн-трек: для теста выбери локальную песню или пустой плеер');
+            }
+            await L.openRustPlayback();
+            note.textContent='Native Playback: тестовый WAV';
+          }catch(error){
+            window.lnRustPlaybackActive=false;
+            note.textContent=String(error?.message||'Не удалось открыть Rust Playback Lab');
+            btn.disabled=false;
+          }finally{rustPlaybackOpening=false;}
+        });
+        L.addListener?.('rustPlaybackClosed',()=>{
+          window.lnRustPlaybackActive=false;btn.disabled=false;
+          note.textContent='Локальный тест WAV · не заменяет обычный плеер';
+        });
+        document.addEventListener('visibilitychange',()=>{
+          if(document.hidden||rustPlaybackOpening||!window.lnRustPlaybackActive)return;
+          Promise.resolve(L.rustPlaybackState?.()).then(s=>{
+            if(s&&s.active===false){window.lnRustPlaybackActive=false;btn.disabled=!s.available;}
+          }).catch(()=>{});
+        });
+      }
       Promise.resolve(L.rustStatus?.()).then(result => {
         if (!rustRuns) rustStatusMarker.textContent = result?.available ? 'Rust Lab · native DSP готов' : 'Rust Lab · JavaScript fallback';
       }).catch(() => { if (!rustRuns) rustStatusMarker.textContent = 'Rust Lab · JavaScript fallback'; });
@@ -140,6 +178,7 @@
     }),
     // уведомление с кнопками и работа в фоне, пока что-то играет
     media: (st) => {
+      if(RUST_PLAYBACK && window.lnRustPlaybackActive)return Promise.resolve();
       // обложка для шторки и экрана блокировки: квадрат 256×256, считаем один раз на песню
       if (st.img && st.id !== artId) {
         try {

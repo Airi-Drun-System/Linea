@@ -42,6 +42,41 @@ public class LineaPlugin extends Plugin {
         return true;
     }
 
+    static void rustPlaybackClosed() {
+        if (inst != null) inst.notifyListeners("rustPlaybackClosed", new JSObject(), true);
+    }
+    private boolean isRustLab() {
+        return getContext()!=null && "com.vegasdev.linea.rustlab".equals(getContext().getPackageName());
+    }
+    @PluginMethod
+    public void rustPlaybackState(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("available", isRustLab() && Build.VERSION.SDK_INT>=23 && RustPlayback.AVAILABLE);
+        out.put("active", isRustLab() && RustPlaybackLabActivity.isActive());
+        call.resolve(out);
+    }
+    @PluginMethod
+    public void openRustPlayback(PluginCall call) {
+        if (!isRustLab() || Build.VERSION.SDK_INT<23 || !RustPlayback.AVAILABLE || getActivity()==null) {
+            call.reject("Rust native playback unavailable"); return;
+        }
+        Activity activity=getActivity();
+        activity.runOnUiThread(()->{
+            if (activity.isFinishing() || RustPlaybackLabActivity.isActive()) {
+                call.reject("Rust playback already open or activity closed"); return;
+            }
+            RustPlaybackLabActivity.setActive(true);
+            try {
+                getContext().stopService(new Intent(getContext(), PlayService.class));
+                activity.startActivity(new Intent(activity, RustPlaybackLabActivity.class));
+                call.resolve();
+            } catch (RuntimeException e) {
+                RustPlaybackLabActivity.setActive(false);
+                call.reject("Could not open native playback lab");
+            }
+        });
+    }
+
     @PluginMethod
     public void rustStatus(PluginCall call) {
         JSObject out = new JSObject();
@@ -78,6 +113,7 @@ public class LineaPlugin extends Plugin {
 
     @PluginMethod
     public void playing(PluginCall call) {
+        if (isRustLab() && RustPlaybackLabActivity.isActive()) { call.resolve(); return; }
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && getActivity() != null) {
             ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7);
         }

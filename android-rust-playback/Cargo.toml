@@ -1,0 +1,10 @@
+[package]
+name = "linea_playback"
+version = "0.2.0"
+edition = "2021"
+[lib]
+crate-type=["cdylib","rlib"]
+[features]
+jni-host-test=[]
+[dependencies]
+jni="0.21.1"

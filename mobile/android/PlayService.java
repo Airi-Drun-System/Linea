@@ -45,6 +45,7 @@ public class PlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (RustPlaybackLabActivity.isActive()) { stopSelf(); return START_NOT_STICKY; }
         String act = intent == null ? null : intent.getAction();
         if (act != null) { // нажали кнопку в уведомлении
             LineaPlugin.cmd(act);
