@@ -695,6 +695,7 @@ function observeSongImage(img, song) {
 }
 let songRows = [], songRowsView = '', songRowsMeta = [], songRowsActive = null;
 function renderSongs() {
+  refreshCoverFlow();
   const box = $('songs');
   const keep = box.scrollTop;
   const list = listOf(view);
@@ -1229,6 +1230,15 @@ function applyPalette(song) {
   const relative = rgb.reduce((sum,v,i) => sum + [0.2126,0.7152,0.0722][i] * (v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4),0);
   r.setProperty('--on-a1', settings.uiStyle === 'md3' ? (relative > .179 ? '#000000' : '#FFFFFF') : lum > 0.62 ? '#16070C' : '#FFFFFF');
 }
+function refreshCoverFlow(){
+  if(!window.lnCoverFlow)return;
+  let q=queue();if(!q.length)q=playableSongs(songs);
+  if(cur&&manualQueue.length){
+    const i=q.findIndex(s=>s.id===cur.id);
+    q=i>=0?[...q.slice(0,i+1),...manualQueue,...q.slice(i+1)]:[cur,...manualQueue,...q];
+  }
+  window.lnCoverFlow.render(cur,q,settings.playerLayout==='coverflow'&&cur?.kind!=='yt');
+}
 function showSong() {
   const meta = $('meta');
   meta.classList.remove('swap'); void meta.offsetWidth; meta.classList.add('swap');
@@ -1240,8 +1250,10 @@ function showSong() {
   document.title = cur ? `${cur.name} — Linea` : 'Linea';
   netLook(cur);
   renderLines();
+  refreshCoverFlow();
 }
 function upText() {
+  refreshCoverFlow();
   const q = queue(), nx = manualQueue[0] || (ctx==='radio'?radioSongs[radioIndex+1]:(cur && q.length && q[(q.indexOf(cur) + 1) % q.length]));
   $('queueBtn').title = manualQueue.length ? 'Очередь: ' + manualQueue.length : 'Очередь воспроизведения';
   if (!$('queueDlg').hidden) renderManualQueue();
@@ -1314,6 +1326,7 @@ async function load(song, autoplay) {
   applyPalette(song);
   waveDirty = true;
   $('coverImg').src = song.imgUrl;
+  refreshCoverFlow();
   mediaPush(); // теперь есть обложка (и у плашки Windows тоже)
   applyBg();
   applyTx();
@@ -2456,6 +2469,7 @@ function applyAppearance() {
   root.dataset.vinylCovers = String(settings.vinylCovers !== false);
   root.dataset.vinyl3d = String(settings.vinyl3d !== false);
   root.dataset.playerLayout = settings.playerLayout;
+  $('coverFlowToggle').setAttribute('aria-pressed',String(settings.playerLayout==='coverflow'));
   root.dataset.density = settings.uiDensity;
   root.dataset.lyricAlign = settings.lyricAlign;
   root.dataset.uiFont = ['rounded','neo','system','onest','classic','custom'].includes(settings.uiFont) ? settings.uiFont : 'rounded';
@@ -2472,8 +2486,14 @@ function applyAppearance() {
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
   waveDirty = true; lineIdx = -2;
   window.scDesktopApply?.();
+  refreshCoverFlow();
   syncCatFxLayer();
 }
+$('coverFlowToggle').addEventListener('click',()=>{
+  if(settings.playerLayout==='coverflow')settings.playerLayout=settings.previousPlayerLayout==='classic'?'classic':'split';
+  else {settings.previousPlayerLayout=settings.playerLayout;settings.playerLayout='coverflow';}
+  saveSettings();applyAppearance();renderAppearanceControls();
+});
 for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
   settings.uiStyle = b.dataset.styleChoice;
@@ -3108,6 +3128,18 @@ if(window.lnApp?.tauriPreview){
  addEventListener('pagehide',trayPosition);
  window.lnApp.onTrayExit?.(()=>{lnStats.flush();trayPosition();saveSettings();window.lnApp.trayExitReady?.().catch(()=>{});});
 }
+// Optional 3D view uses the existing playback engine; it never starts a second audio stream.
+window.lnCoverFlow=LnCoverFlow.create({
+  stage:$('stage'),host:$('coverFlow'),art:songImage,
+  canSelect:()=>!sync&&!document.body.classList.contains('ln-colonized'),
+  toggle,
+  select:song=>{
+    if(!song||song===cur)return;
+    const n=manualQueue.findIndex(s=>s.id===song.id);if(n>=0)manualQueue.splice(n,1);
+    pushHist();load(song,true);
+  }
+});
+refreshCoverFlow();
 // ==================== старт ====================
 (async () => {
   setVolume(settings.volume);
