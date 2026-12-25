@@ -94,3 +94,34 @@
  box-shadow:inset 0 1px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.09),0 5px 24px var(--lnlg-under);
  -webkit-backdrop-filter:var(--lnlg-filter,none);backdrop-filter:var(--lnlg-filter,none);
 }
+
+/* Material 3 nested settings surfaces should reveal the same clear scene as
+   their glass shell. Keep semantic controls (selected tabs, fields, buttons,
+   switches, slider tracks and the actual preview canvas) on their own M3
+   surfaces for legibility; only broad structural backgrounds are translucent. */
+:root:not(.mobile)[data-ui-style="md3"][data-liquid-glass="true"] #bgDlg :is(.settingsNav,.ln-setting-preview){
+ background:color-mix(in srgb,var(--m3-surface-container) 12%,transparent)!important;
+ border-color:color-mix(in srgb,var(--m3-outline-variant) 45%,transparent)!important;
+}
+:root:not(.mobile)[data-ui-style="md3"][data-liquid-glass="true"] #bgDlg .settingsGroup{
+ background:color-mix(in srgb,var(--m3-surface-container) 26%,transparent)!important;
+ border:1px solid color-mix(in srgb,var(--m3-outline-variant) 55%,transparent)!important;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--lnlg-rim) 36%,transparent)!important;
+}
+/* In a light theme, clear surfaces over a colorful cover need slightly more
+   luminance and stronger ink; preserve M3 accent identity without dark slabs. */
+:root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] #bgDlg .settingsShell{
+ background:color-mix(in srgb,var(--m3-surface-container-high) 18%,transparent)!important;
+}
+:root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] #bgDlg :is(.settingsNav,.ln-setting-preview){
+ background:color-mix(in srgb,var(--m3-surface-container) 24%,transparent)!important;
+}
+:root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] #bgDlg .settingsGroup{
+ background:color-mix(in srgb,var(--m3-surface-container) 34%,transparent)!important;
+}
+:root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] #bgDlg :is(.settingsTab:not(.on),.settingsTitle p,.settingsGroup .small,.lnsp-top,.lnsp-desc){
+ color:var(--m3-on-surface)!important;
+}
+:root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] #bgDlg :is(.settingsGroup h4,.lnsp-value,.settingsKicker){
+ color:color-mix(in srgb,var(--m3-on-surface) 42%,var(--m3-primary))!important;
+}

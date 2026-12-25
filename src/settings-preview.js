@@ -99,7 +99,7 @@
       const pulse=(active==='coverPulse'&&id('coverPulse')?.checked&&!reduced())?Math.pow(Math.max(0,Math.sin(t*5)),8)*.065:0;
       const scale=get('coverScale',85)/100+pulse,ax=get('coverAngle',0)*Math.PI/180;
       const s=Math.min(height*.70,width*.43)*scale,sceneX=(id('playerLayout')?.value==='split'?width*.39:width*.50);
-      const y=height*.46,square=id('uiStyle')?.value==='soundcloud',vinyl=!!id('vinylCovers')?.checked&&!square;
+      const y=height*.46,square=id('uiStyle')?.value==='soundcloud',vinyl=window.LNSettingsNavigation?.vinylContext(document)??(!!id('vinylCovers')?.checked&&!square);
       g.save();g.translate(sceneX,y);g.transform(square?1:Math.cos(ax),Math.sin(ax)*.25,0,1,0,0);
       g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=10;g.shadowOffsetY=5;
       if(vinyl){
@@ -239,7 +239,7 @@
     function isAnimated(){
       if(reduced())return false;
       const sc=scene();
-      return ['fx','slideshow','crossfade','winter'].includes(sc)||(sc==='cover'&&((id('vinylCovers')?.checked&&id('uiStyle')?.value!=='soundcloud')||(active==='coverPulse'&&id('coverPulse')?.checked)))||
+      return ['fx','slideshow','crossfade','winter'].includes(sc)||(sc==='cover'&&((window.LNSettingsNavigation?.vinylContext(document)??(id('vinylCovers')?.checked&&id('uiStyle')?.value!=='soundcloud'))||(active==='coverPulse'&&id('coverPulse')?.checked)))||
         (sc==='background'&&((active==='gAnim'&&id('gAnim')?.checked)||(active==='bgReact'&&id('bgReact')?.checked)))||(active==='lyricMotion'&&id('lyricMotion')?.value==='flow');
     }
     function draw(t){
@@ -283,8 +283,8 @@
     function show(key){
       if(!map[key]||aside.hidden||!open())return;
       active=key;serial++;
-      const m=map[key];title.textContent=m[0];value.textContent=label(key);
-      let description=m[2];
+      const m=map[key],vinyl=window.LNSettingsNavigation?.vinylContext(document),recordTitle=vinyl&&({coverAngle:'Наклон пластинки',coverScale:'Масштаб пластинки'}[key]);title.textContent=recordTitle||m[0];value.textContent=label(key);
+      let description=recordTitle?(key==='coverAngle'?'Наклоняет пластинку в пространстве.':'Увеличивает или уменьшает пластинку относительно окна.'):m[2];
       if(m[1]==='fx'&&id('fxSel')?.value==='off')description+=' Эффект выключен; пример на снежинках.';
       if(m[1]==='cover'&&id('uiStyle')?.value==='soundcloud')description+=' SoundCloud сохраняет оригинальную обложку.';
       desc.textContent=description;
@@ -330,6 +330,7 @@
     new MutationObserver(()=>{if(open()&&!aside.hidden)run();}).observe(root,{attributes:true,attributeFilter:['data-motion']});
     new MutationObserver(()=>{if(open()&&!aside.hidden)run();}).observe(document.body,{attributes:true,attributeFilter:['data-lite']});
     new ResizeObserver(resize).observe(cv);
+    document.addEventListener('lnsettingscontext',()=>{if(open()&&!aside.hidden)show(active==='coverRound'&&window.LNSettingsNavigation?.vinylContext(document)?'coverScale':active)});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();else if(open()&&!aside.hidden)run();});
     motion.addEventListener?.('change',()=>{if(open()&&!aside.hidden)run();});
     Object.defineProperty(window,'lnSettingPreviewStats',{configurable:true,value:()=>({open:open(),tab,active,value:value.textContent,visible:!aside.hidden,rendering,frames,serial,mapped:Object.keys(map),width,height})});

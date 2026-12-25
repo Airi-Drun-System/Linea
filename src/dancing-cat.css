@@ -1,30 +1,13 @@
-/* A single companion, independent from falling particles, never intercepts a click. */
-#lnDanceCat{position:fixed;z-index:5;pointer-events:none!important;user-select:none;isolation:isolate;contain:layout style;--ln-dance-pulse:0}
+/* One desktop companion. The viewport crops the pinned lower part of its textured mesh. */
+#lnDanceCat{position:fixed;z-index:5;pointer-events:none!important;user-select:none;isolation:isolate;contain:layout style;overflow:hidden}
 #lnDanceCat[hidden]{display:none!important}
 #lnDanceCat *{pointer-events:none!important}
-#lnDanceCat .ln-dance-ground{position:absolute;inset:auto 22% 6% 22%;height:8%;border-radius:50%;background:rgba(0,0,0,.36);filter:blur(7px);transform:scaleX(calc(1 + var(--ln-dance-pulse) * .2));opacity:.65}
-#lnDanceCat .ln-dance-beat{position:absolute;inset:13% 14% 9%;transform:translateY(calc(var(--ln-dance-pulse) * -5%)) scale(calc(1 + var(--ln-dance-pulse) * .16));transform-origin:50% 88%}
-#lnDanceCat img{width:100%;height:100%;object-fit:contain;object-position:center bottom;transform-origin:50% 82%;animation:lnCatDance 1.6s infinite both;animation-play-state:paused;filter:drop-shadow(0 3px 5px #0005)}
-#lnDanceCat[data-playing="true"] img{animation-play-state:running}
-/* Photo-cutout dance: brisk elastic head/body nods, alternating tilts, quick zoom accents. */
-@keyframes lnCatDance{
- 0%,100%{transform:translate(0,0) rotate(0) scale(1);animation-timing-function:cubic-bezier(.13,.75,.27,1)}
- 7%{transform:translate(-5%,-9%) rotate(-10deg) scale(.97,1.09);animation-timing-function:cubic-bezier(.28,.1,.62,1)}
- 16%{transform:translate(-7%,2%) rotate(-5deg) scale(1.12,.90);animation-timing-function:cubic-bezier(.15,.75,.35,1)}
- 25%{transform:translate(-2%,-3%) rotate(3deg) scale(.98,1.03);animation-timing-function:ease-out}
- 32%{transform:translate(6%,-10%) rotate(11deg) scale(1.06,1.12);animation-timing-function:ease-in}
- 41%{transform:translate(8%,2%) rotate(5deg) scale(1.1,.92);animation-timing-function:cubic-bezier(.1,.75,.35,1)}
- 50%{transform:translate(2%,-2%) rotate(-3deg) scale(1.01,1.03);animation-timing-function:ease-out}
- 58%{transform:translate(-6%,-12%) rotate(-9deg) scale(1.10,1.14);animation-timing-function:ease-in}
- 67%{transform:translate(-4%,1%) rotate(-4deg) scale(1.12,.91);animation-timing-function:ease-out}
- 75%{transform:translate(2%,-5%) rotate(5deg) scale(.98,1.05);animation-timing-function:ease-out}
- 83%{transform:translate(5%,-13%) rotate(9deg) scale(1.08,1.12);animation-timing-function:ease-in}
- 92%{transform:translate(3%,1%) rotate(-3deg) scale(1.08,.93);animation-timing-function:ease-out}
-}
-#lnDanceCat[data-reduced="true"] img{animation:none;transform:none}
-#lnDanceCat[data-reduced="true"] .ln-dance-beat{transform:none}
+#lnDanceCat .ln-dance-ground{display:none}
+#lnDanceCat .ln-dance-beat{position:absolute;inset:0}
+#lnDanceCat img{display:block;position:absolute;width:84%;height:96%;left:8%;bottom:-3.5%;object-fit:contain;object-position:center bottom}
+#lnDanceCat .ln-dance-mesh{display:none;position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 2px 3px #0004)}
+#lnDanceCat[data-mesh="true"] .ln-dance-mesh{display:block}
+#lnDanceCat[data-mesh="true"] img{visibility:hidden}
 html.mobile #lnDanceCat,body[data-lite="2"] #lnDanceCat,:root[data-ui-style="soundcloud"] #lnDanceCat,body:has(.over:not([hidden])) #lnDanceCat{display:none!important}
 @media(max-width:899px),(max-height:619px){#lnDanceCat{display:none!important}}
-@media(prefers-reduced-motion:reduce){#lnDanceCat img{animation:none;transform:none}#lnDanceCat .ln-dance-beat{transform:none}}
-
-html.mobile .ln-dance-settings,#dancingCatSettings[hidden]{display:none!important}
+html.mobile .ln-dance-settings{display:none!important}

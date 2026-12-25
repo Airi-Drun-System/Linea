@@ -1109,9 +1109,11 @@ function renderBgDlg() {
   add.addEventListener('click', () => $('bgFile').click());
   box.appendChild(add);
 }
+const settingsNavigation=window.LNSettingsNavigation?.init(document,name=>openSettingsTab(name));
 const settingsTabs = [...document.querySelectorAll('[data-settings-tab]')];
 const settingsPanels = [...document.querySelectorAll('[data-settings-panel]')];
 function openSettingsTab(name) {
+  settingsNavigation?.onTab(name);
   if (!settingsPanels.some((p) => p.dataset.settingsPanel === name)) return;
   for (const tab of settingsTabs) {
     const active = tab.dataset.settingsTab === name;
