@@ -17,3 +17,15 @@
 :root[data-lyric-font="rounded"].sc-desktop .stage .lyr .ln{font-family:var(--lyric-font)!important;font-weight:var(--lyric-weight)!important}
 :root.mobile[data-lyric-font="rounded"][data-ui-style="soundcloud"] .ln{font-family:var(--lyric-font);font-weight:var(--lyric-weight)}
 :root[data-ui-font="rounded"] :is(.lnsp-top,.lnsp-title,.lnsp-value,.lnsp-label,.lnsp-desc,#lnColonialIntro,.lc-seal){font-family:var(--ui)!important}
+
+/* User font choices win over theme typography; UI and lyrics remain independent. */
+:root[data-ui-font="system"]{--ui:"Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif!important;--display:var(--ui)!important}
+:root[data-ui-font="onest"]{--ui:"Onest","Segoe UI",system-ui,sans-serif!important;--display:var(--ui)!important}
+:root[data-ui-font="neo"]{--ui:"Linea Imported Neo","Linea Neo","Onest","Segoe UI",sans-serif!important;--display:var(--ui)!important}
+:root[data-ui-font="custom"]{--ui:"Linea Local UI","Segoe UI",Roboto,system-ui,sans-serif!important;--display:var(--ui)!important}
+:root[data-ui-font="classic"]{--ui:"Onest","Segoe UI",system-ui,sans-serif!important;--display:"Dela Gothic One","Arial Black",system-ui,sans-serif!important}
+:root[data-ui-font] :is(button,input,select,textarea,option){font-family:var(--ui)}
+:root[data-ui-font].sc-desktop :is(.topbar .brandBtn span,.meta h1,#scHeroActions button){font-family:var(--display)!important}
+:root[data-lyric-font].sc-desktop .stage .lyr .ln{font-family:var(--lyric-font)!important;font-weight:var(--lyric-weight)!important;letter-spacing:var(--lyric-spacing)}
+:root.mobile[data-lyric-font][data-ui-style="soundcloud"] .ln{font-family:var(--lyric-font);font-weight:var(--lyric-weight);letter-spacing:var(--lyric-spacing)}
+:root[data-ui-font] :is(.lnsp-top,.lnsp-title,.lnsp-value,.lnsp-label,.lnsp-desc,#lnColonialIntro,.lc-seal){font-family:var(--ui)!important}

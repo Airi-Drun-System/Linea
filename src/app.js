@@ -825,6 +825,7 @@ $('queueDlg').addEventListener('click', (e) => { if (e.target === $('queueDlg'))
 const plural = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'песня' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'песни' : 'песен'}`;
 
 function renderPls() {
+  if(window.lnCoverFlow){cfSyncPlaylists();refreshCoverFlow();}
   const box = $('pls');
   box.textContent = '';
   const discover = view === 'feed';
@@ -1230,14 +1231,32 @@ function applyPalette(song) {
   const relative = rgb.reduce((sum,v,i) => sum + [0.2126,0.7152,0.0722][i] * (v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4),0);
   r.setProperty('--on-a1', settings.uiStyle === 'md3' ? (relative > .179 ? '#000000' : '#FFFFFF') : lum > 0.62 ? '#16070C' : '#FFFFFF');
 }
+let cfFocus=null,cfLastPlaying=null,cfPlaylistKey='';
+function cfCollection(){
+  const id=$('cfLibrary').value||'all';
+  const text=$('cfFind').value.trim().toLocaleLowerCase();
+  return playableSongs(listOf(id)).filter(song=>!text||((song.name||'')+' '+(song.artist||'')).toLocaleLowerCase().includes(text));
+}
+function cfSyncPlaylists(){
+  const options=[{id:'all',name:'Все песни'},...playlists];
+  const key=JSON.stringify(options.map(p=>[p.id,p.name]));
+  if(cfPlaylistKey!==key){
+    const el=$('cfLibrary'),selected=options.some(p=>p.id===settings.cfLibrary)?settings.cfLibrary:'all';
+    el.replaceChildren(...options.map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;return o;}));
+    el.value=selected;cfPlaylistKey=key;
+  }
+}
 function refreshCoverFlow(){
   if(!window.lnCoverFlow)return;
-  let q=queue();if(!q.length)q=playableSongs(songs);
-  if(cur&&manualQueue.length){
-    const i=q.findIndex(s=>s.id===cur.id);
-    q=i>=0?[...q.slice(0,i+1),...manualQueue,...q.slice(i+1)]:[cur,...manualQueue,...q];
-  }
-  window.lnCoverFlow.render(cur,q,settings.playerLayout==='coverflow'&&cur?.kind!=='yt');
+  const on=settings.playerLayout==='coverflow';
+  cfSyncPlaylists();
+  const q=on?cfCollection():[];
+  if(cur!==cfLastPlaying){cfLastPlaying=cur;if(q.some(s=>s.id===cur?.id))cfFocus=cur;}
+  if(!q.some(s=>s.id===cfFocus?.id))cfFocus=q.find(s=>s.id===cur?.id)||q[0]||null;
+  const active=on&&cur?.kind!=='yt';
+  window.lnCoverFlow.render(cfFocus,q,active,cur);
+  document.documentElement.dataset.cfBrowsing=String(!!(active&&cfFocus&&cur&&cfFocus.id!==cur.id));
+  document.documentElement.dataset.cfEmpty=String(on&&!q.length);
 }
 function showSong() {
   const meta = $('meta');
@@ -2491,7 +2510,7 @@ function applyAppearance() {
 }
 $('coverFlowToggle').addEventListener('click',()=>{
   if(settings.playerLayout==='coverflow')settings.playerLayout=settings.previousPlayerLayout==='classic'?'classic':'split';
-  else {settings.previousPlayerLayout=settings.playerLayout;settings.playerLayout='coverflow';}
+  else {settings.previousPlayerLayout=settings.playerLayout;settings.playerLayout='coverflow';libOpen(false);}
   saveSettings();applyAppearance();renderAppearanceControls();
 });
 for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
@@ -2603,7 +2622,11 @@ async function refreshPackStatus(extra=''){
   }));
   if(version!==packCheckVersion)return;
   const missing=Object.entries(fontPack).filter(([k])=>!packReady.has(k)).map(([,v])=>v.name);
-  $('fontPackStatus').textContent=(missing.length?'Доступно '+packReady.size+' из 5. Не найдено: '+missing.join(', ')+'. Выбери исходные файлы кнопкой выше.':'Все пять шрифтов доступны.')+(extra?' '+extra:'');
+  for(const id of ['uiFont','lyricFont'])for(const option of $(id).options){
+    const spec=fontPack[option.value];if(!spec)continue;
+    option.textContent=spec.name+(packReady.has(option.value)?'':' · нужен файл');
+  }
+  $('fontPackStatus').textContent='Nunito, Onest и классические шрифты уже встроены. Дополнительный набор: '+packReady.size+' из 5. '+(missing.length?'Не найдено: '+missing.join(', ')+'. Без исходных файлов используется Onest. Загрузи свои файлы кнопкой выше.':'Все пять дополнительных шрифтов доступны.')+(extra?' '+extra:'');
 }
 function encodePackBytes(bytes){
   const u=new Uint8Array(bytes);let raw='';
@@ -2902,7 +2925,7 @@ $('seek').addEventListener('change', () => { if (audio.duration) audio.currentTi
 const libOpen = (on) => document.body.classList.toggle('lib', on);
 const wide = () => matchMedia('(min-width:1200px)').matches;
 // в широком окне список закреплён, кнопка его прячет и показывает; в узком — выдвигает поверх
-$('libBtn').addEventListener('click', () => { if (wide()) { settings.libHide = document.body.classList.toggle('libHide'); saveSettings(); } else libOpen(!document.body.classList.contains('lib')); });
+$('libBtn').addEventListener('click', () => { if(settings.playerLayout==='coverflow'){$('coverFlowToggle').click();return;} if (wide()) { settings.libHide = document.body.classList.toggle('libHide'); saveSettings(); } else libOpen(!document.body.classList.contains('lib')); });
 document.body.classList.toggle('libHide', !!settings.libHide);
 $('libClose').addEventListener('click', () => libOpen(false));
 $('scrim').addEventListener('click', () => libOpen(false));
@@ -3132,13 +3155,20 @@ if(window.lnApp?.tauriPreview){
 window.lnCoverFlow=LnCoverFlow.create({
   stage:$('stage'),host:$('coverFlow'),art:songImage,
   canSelect:()=>!sync&&!document.body.classList.contains('ln-colonized'),
-  toggle,
+  browse:song=>{cfFocus=song;refreshCoverFlow();},
   select:song=>{
-    if(!song||song===cur)return;
+    if(!song)return;
+    if(song===cur){toggle();return;}
+    ctx=$('cfLibrary').value||'all';
     const n=manualQueue.findIndex(s=>s.id===song.id);if(n>=0)manualQueue.splice(n,1);
     pushHist();load(song,true);
-  }
+  },
+  menu:(song,x,y)=>songMenu(song,x,y)
 });
+$('cfLibrary').addEventListener('change',()=>{settings.cfLibrary=$('cfLibrary').value;saveSettings();cfFocus=null;refreshCoverFlow();});
+$('cfFind').addEventListener('input',()=>{cfFocus=null;refreshCoverFlow();});
+$('cfAdd').addEventListener('click',()=>$('file').click());
+$('cfLink').addEventListener('click',()=>$('urlBtn').click());
 refreshCoverFlow();
 // ==================== старт ====================
 (async () => {
