@@ -657,6 +657,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="coverflow.css">
 <link rel="stylesheet" href="mobile-responsive.css">
 <link rel="stylesheet" href="motion-craft.css">
+<link rel="stylesheet" href="dancing-cat.css">
 <link rel="stylesheet" href="liquid-glass.css">
 </head>
 <body>
@@ -732,6 +733,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
   </main>
 </div>
 
+<div id="lnDanceCat" hidden aria-hidden="true"><div class="ln-dance-ground"></div><div class="ln-dance-beat"><img alt="" draggable="false"></div></div>
 <div class="over" id="lyricsToolsDlg" hidden><div class="card"><h3>Текст песни</h3><div class="settingsGroup"><h4>Слова</h4><div class="acts"><button id="findLrc">Найти слова</button><button id="editLrc">Разметить вручную</button><button id="fileLrc">Файл .lrc</button></div>
     <div class="ovRow" id="offs" hidden><span>Слова спешат или опаздывают</span><span class="offs"><button id="offM" aria-label="Слова раньше">−</button><b id="offV">0.0 с</b><button id="offP" aria-label="Слова позже">+</button></span></div></div><div class="acts"><button id="lyricsToolsClose">Закрыть</button></div></div></div>
 <input type="file" id="lrcFile" accept=".lrc,.txt,text/plain" hidden>
@@ -834,6 +836,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
 <label class="field">Полоса перемотки<select id="waveStyle"><option value="wave">Живая волна</option><option value="bars">Столбики</option><option value="line">Прямая линия</option></select></label>
+<div class="ln-dance-settings" id="dancingCatSettings"><label class="chk"><input type="checkbox" id="dancingCat"><span></span>Танцующий кот в плеере</label><label class="field">Кто танцует<select id="dancingCatChoice"><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Серость</option><option value="cabbit">Котокролик</option></select></label><p class="small">Один кот, танец под музыку. В тесной раскладке кот скрывается автоматически.</p></div>
 <label class="chk"><input type="checkbox" id="mascot"><span></span>Кот на полосе перемотки</label><label class="field">Персонаж<select id="mascotChoice"><option value="mix">Все коты (случайно)</option><option value="cabbit">Котокролик</option><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Серость</option></select></label>
 <label class="field">Анимации<select id="motion"><option value="system">Как в системе</option><option value="reduced">Минимум анимаций</option></select></label>
 <div class="acts"><button id="appearanceReset">Сбросить параметры вида</button></div><div class="settingsGroup"><h4>Пасхалка: колонизация</h4><p class="small">Обратимый режим «Серость». Песни и плейлисты не меняются.</p><label class="field">Секретная команда<input class="find" id="lnColonizeCommand" type="text" placeholder="Линеа колонизировать"></label><div class="acts"><button id="lnColonizeNow" type="button">Колонизировать</button><button id="lnColonizePick" type="button">Выбрать гимн</button></div><input id="lnColonizeFile" type="file" accept="audio/*,video/mp4,.mp4,.m4a" hidden><p id="lnColonizeInfo" class="small" role="status">Звук остаётся только на этом устройстве.</p></div>
@@ -938,6 +941,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="material-color-utilities.js"></script>
 <script src="material3-theme.js"></script>
 <script src="motion-craft.js"></script>
+<script src="dancing-cat.js"></script>
 <script src="liquid-glass.js"></script>
 <script src="listening-stats.js"></script>
 <script src="coverflow.js"></script>

@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', motionCraft:true, coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', dancingCat:false, dancingCatChoice:'komaru', motion: 'system', motionCraft:true, coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -1478,6 +1478,9 @@ function keepSync(soon) {
   }
 }
 const onDeck = (ev, fn) => [...decks, net].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
+const danceCat=window.lnApp?.mobile||document.documentElement.classList.contains('mobile')?null:window.LNDancingCat?.makeController(document,window.LNCats?.entries||[]);
+onDeck('play',()=>danceCat?.setPlaying(true));
+for(const event of ['pause','ended','error'])onDeck(event,()=>danceCat?.setPlaying(false));
 // Listening statistics use observable active progress, not UI animation or track openings.
 const lnStats = LNListeningStats.create({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 let lnStatsPeriod=30, lnStatsCycle=0;
@@ -2530,16 +2533,17 @@ const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeNow = () => (settings.theme === 'auto' ? (sysLight.matches ? 'light' : 'dark') : settings.theme || 'dark');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
-const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion','lyricColor','lyricTiming','mascotChoice'];
+const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion','lyricColor','lyricTiming','mascotChoice','dancingCatChoice'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
-const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers','vinyl3d','motionCraft'];
+const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers','vinyl3d','motionCraft','dancingCat'];
 const glassAvailable = () => !window.lnApp?.mobile && !document.documentElement.classList.contains('mobile');
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
   Object.entries(APPEARANCE_RANGES).forEach(([id, suffix]) => { $(id).value = settings[id]; $(id+'V').textContent = settings[id]+suffix; });
-  APPEARANCE_CHECKS.forEach(id => { $(id).checked = id==='liquidGlass'?glassAvailable() && !!settings[id]:settings[id] !== false; });
+  APPEARANCE_CHECKS.forEach(id => { $(id).checked = id==='liquidGlass'?glassAvailable() && !!settings[id]:id==='dancingCat'?!!danceCat&&!!settings[id]:settings[id] !== false; });
   $('liquidGlass').disabled = !glassAvailable();
   $('liquidGlassChoice').hidden = $('liquidGlassNote').hidden = !glassAvailable();
+  $('dancingCatSettings').hidden = $('dancingCat').disabled = $('dancingCatChoice').disabled = !danceCat;
   document.querySelectorAll('[data-style-choice]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.styleChoice === settings.uiStyle)));
 }
 function applyAppearance() {
@@ -2559,6 +2563,7 @@ function applyAppearance() {
   root.dataset.lyricTiming = ['auto','line','estimate'].includes(settings.lyricTiming)?settings.lyricTiming:'auto';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   root.dataset.motionCraft=String(settings.motionCraft!==false);
+  danceCat?.configure({enabled:settings.dancingCat===true,id:settings.dancingCatChoice,reduced:reducedMotion(),lite});
   window.LNMotionCraft?.sync(document);
   window.LNClearGlass?.sync(document);
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
@@ -2577,7 +2582,7 @@ $('coverFlowToggle').addEventListener('click',()=>{
   else {settings.previousPlayerLayout=settings.playerLayout;settings.playerLayout='coverflow';libOpen(false);}
   saveSettings();applyAppearance();renderAppearanceControls();
 });
-for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
+for (const id of APPEARANCE_SELECTS) $(id).addEventListener('change', () => { if(id==='dancingCatChoice'&&!danceCat)return; settings[id] = $(id).value; saveSettings(); applyAppearance(); if(id==='lyricTiming')renderLines();if(id==='mascotChoice')waveDirty=true; });
 document.querySelectorAll('[data-style-choice]').forEach(b => b.addEventListener('click', () => {
   settings.uiStyle = b.dataset.styleChoice;
   $('uiStyle').value = settings.uiStyle;
@@ -2587,7 +2592,7 @@ for (const [id,suffix] of Object.entries(APPEARANCE_RANGES)) {
   $(id).addEventListener('input', () => { $(id+'V').textContent = $(id).value+suffix; });
   $(id).addEventListener('change', () => { settings[id] = Number($(id).value); saveSettings(); applyAppearance(); });
 }
-for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { if(id==='liquidGlass'&&!glassAvailable())return; settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
+for (const id of APPEARANCE_CHECKS) $(id).addEventListener('change', () => { if((id==='liquidGlass'&&!glassAvailable())||(id==='dancingCat'&&!danceCat))return; settings[id] = $(id).checked; saveSettings(); applyAppearance(); });
 $('appearanceReset').addEventListener('click', () => { Object.assign(settings, APPEARANCE_DEFAULTS); saveSettings(); applyAppearance(); renderAppearanceControls(); renderLines();fxResize(); });
 
 const localFontSlots = {
@@ -2934,7 +2939,7 @@ function frame(now) {
     if (c !== lastCur) $('cur').textContent = lastCur = c;
   }
   // обложка подпрыгивает на ударах: бас сравниваем с недавним средним, а не с порогом
-  if (!scStatic && analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || (settings.fx !== 'off' && settings.fxBeat !== false))) {
+  if (!scStatic && analyser && !audio.paused && !reducedMotion() && (BG.react || settings.coverPulse !== false || (settings.fx !== 'off' && settings.fxBeat !== false) || danceCat?.needsBeat())) {
     analyser.getByteFrequencyData(freq);
     const b = (freq[0] + freq[1] + freq[2]) / 765;
     bassAvg += (b - bassAvg) * 0.04;
@@ -2943,6 +2948,7 @@ function frame(now) {
   // бас — только обложке и фону: переменная на всём документе пересчитывала бы стили всей страницы каждый кадр
   const k = kick.toFixed(3);
   if (k !== kickS) { kickS = k; $('backdrop').style.setProperty('--kick', k); }
+  if(danceCat&&settings.dancingCat===true)danceCat.tick(now,{playing:!!cur&&!audio.paused&&!audio.ended,hasTrack:!!cur,kick});
   const coverKick = settings.coverPulse !== false && !reducedMotion() ? k : '0';
   const cover = document.querySelector('.cover'); if (cover.style.getPropertyValue('--kick') !== coverKick) cover.style.setProperty('--kick', coverKick);
 

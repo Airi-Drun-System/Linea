@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "main": "main.js",
   "scripts": {
-    "test": "node --check src/bridge/player.js && node test/bridge.test.js && node --check src/app.js && node --check src/tauri-preview.js && node --check src/mobile.js && node test/lib.test.js && node test/bass-fx.test.js && node test/cat-particles.test.js && node test/listening-stats.test.js && node test/loudness-v2.test.js && node test/updater-feedback.test.js && node test/vinyl-videos.test.js && node test/rounded-typography.test.js && node test/coverflow.test.js && node test/track-reveal.test.js && node test/track-reveal-native.test.js && node test/motion-craft.test.js && node test/liquid-glass.test.js",
+    "test": "node --check src/bridge/player.js && node test/bridge.test.js && node --check src/app.js && node --check src/tauri-preview.js && node --check src/mobile.js && node test/lib.test.js && node test/bass-fx.test.js && node test/cat-particles.test.js && node test/listening-stats.test.js && node test/loudness-v2.test.js && node test/updater-feedback.test.js && node test/vinyl-videos.test.js && node test/rounded-typography.test.js && node test/coverflow.test.js && node test/track-reveal.test.js && node test/track-reveal-native.test.js && node test/motion-craft.test.js && node test/liquid-glass.test.js && node test/dancing-cat.test.js",
     "start": "electron .",
     "dist": "electron-builder --win nsis portable --publish never"
   },
