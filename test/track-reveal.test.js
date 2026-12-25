@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict'),{File}=require('node:buffer');
+global.File??=File;
+const {run,identify,CHUNK}=require('../src/track-reveal.js');
+(async()=>{
+ const bytes=new Uint8Array(CHUNK+39);bytes[0]=82;bytes[bytes.length-1]=91;
+ const song={id:'f123',name:'Тест title',blob:new File([bytes],' Музыка с пробелом.wav',{type:'audio/wav'})};
+ const calls=[],chunks=[];
+ const bridge={begin:async m=>calls.push(m),chunk:async(id,offset,b)=>{calls.push({id,offset});chunks.push(b)},finish:async id=>({id,reused:false}),cancel:async id=>calls.push('cancel:'+id)};
+ assert.equal((await run(song,bridge)).id,'f123');
+ assert.deepEqual(calls[0],{id:'f123',name:' Музыка с пробелом',ext:'wav',mime:'audio/wav',size:bytes.length});
+ assert.deepEqual(calls.slice(1),[{id:'f123',offset:0},{id:'f123',offset:CHUNK}]);
+ assert.deepEqual(Buffer.concat(chunks.map(b=>Buffer.from(b))),Buffer.from(bytes));
+ const migrated={id:'f124',name:'Только копия (оригинал перемещён)',blob:new Blob([bytes],{type:'audio/wav'})};
+ assert.equal(identify(migrated).name,migrated.name);assert.equal(identify(migrated).ext,'wav');
+ assert.throws(()=>identify({...song,kind:'sc'}));assert.throws(()=>identify({...song,blob:null}));
+ assert.throws(()=>identify({...song,id:'../outside'}));assert.throws(()=>identify({...song,blob:new Blob([bytes],{type:'text/html'})}));
+ await assert.rejects(run(song,{...bridge,chunk:async()=>{throw Error('bad')} }));assert(calls.includes('cancel:f123'));
+ console.log('track reveal: exact committed bytes, migrated blob, Cyrillic, chunks, local-only and cancellation PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});

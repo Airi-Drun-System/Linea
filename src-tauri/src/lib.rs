@@ -1,4 +1,5 @@
 mod rust_update;
+mod track_reveal;
 mod portable_apply;
 mod migration;
 mod tray;
@@ -292,6 +293,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(client)
         .manage(BridgeServer::default())
+        .manage(track_reveal::TrackReveal::default())
         .manage(migration::MigrationState::default())
         .manage(tray::TrayState::default())
         .manage(global_keys::GlobalKeysState::default())
@@ -306,7 +308,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(tray::window_event)
-        .invoke_handler(tauri::generate_handler![preview_info, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, migration::migration_probe, migration::migration_open, migration::migration_read, migration::migration_close, migration::migration_receipt, migration::migration_confirm, migration::pin_identity, migration::colonization_track, tray::tray_prefs, tray::tray_action, tray::tray_exit_ready, tray::tray_state, global_keys::global_keys_set, rust_update::rust_update_state, rust_update::rust_update_check, rust_update::rust_update_install, portable_apply::update_startup_ready])
+        .invoke_handler(tauri::generate_handler![preview_info, track_reveal::track_reveal_begin, track_reveal::track_reveal_chunk, track_reveal::track_reveal_finish, track_reveal::track_reveal_cancel, lyrics_json, open_music, bridge_url, net_oembed, net_img, net_final, open_site, open_track, open_lyrics_search, catalog_json, migration::migration_probe, migration::migration_open, migration::migration_read, migration::migration_close, migration::migration_receipt, migration::migration_confirm, migration::pin_identity, migration::colonization_track, tray::tray_prefs, tray::tray_action, tray::tray_exit_ready, tray::tray_state, global_keys::global_keys_set, rust_update::rust_update_state, rust_update::rust_update_check, rust_update::rust_update_install, portable_apply::update_startup_ready])
         .run(tauri::generate_context!())
         .expect("failed to start Linea Tauri preview");
     drop(instance);

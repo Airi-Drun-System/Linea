@@ -11,7 +11,7 @@ struct Manifest{
 pub struct MigrationState(Mutex<Option<(Manifest,File)>>);
 #[derive(Deserialize)]
 struct StoragePointer {schema:u32,root:PathBuf}
-fn selected_storage()->Result<Option<PathBuf>,String>{
+pub(crate) fn selected_storage()->Result<Option<PathBuf>,String>{
     if std::env::var_os("LINEA_MIGRATION_QA_DIR").is_some(){return Ok(None)}
     let p=std::env::var_os("APPDATA").ok_or("No application-data directory")?;
     let pointer=PathBuf::from(p).join("Linea-Rust-Storage.json");

@@ -52,6 +52,12 @@
       if(!data||data.byteLength<2||data.byteLength>32*1024*1024+1||![1,2].includes(data[0]))return null;
       return {bytes:data.subarray(1),type:data[0]===1?'audio/mpeg':'video/mp4'};
     },
+    trackReveal:Object.freeze({
+      begin:meta=>native.invoke('track_reveal_begin',meta),
+      chunk:(id,offset,bytes)=>native.invoke('track_reveal_chunk',{id,offset,bytes:Array.from(bytes)}),
+      finish:id=>native.invoke('track_reveal_finish',{id}),
+      cancel:id=>native.invoke('track_reveal_cancel',{id})
+    }),
     tauriPreview: true,
     win:winAction,
     prefs:q=>native.invoke('tray_prefs',{enabled:q.tray!==false}).catch(console.warn),
