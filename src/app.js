@@ -2086,7 +2086,11 @@ async function analyze(song, blob, active) {
     if (!active()) return;
     if (buf) {
       const ch=buf.getChannelData(0), ch2=buf.numberOfChannels>1 ? buf.getChannelData(1) : null;
-      if (!song.wave) { song.wave=peaks(ch,200); changed=true; }
+      if (!song.wave) {
+        const nativePeaks=await window.lnApp?.rustWaveform?.(ch);
+        if (!active()) return;
+        song.wave=nativePeaks || peaks(ch,200); changed=true;
+      }
       if (!song.loud) { song.loud=loudness(ch,ch2,8000); changed=true; }
       if (auto && autoNeed(song)) {
         const lines=autoLyrics(voiceEnv(ch,ch2,8000),song.plain);

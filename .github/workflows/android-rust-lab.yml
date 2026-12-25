@@ -1,0 +1,44 @@
+name: Android Rust Lab (debug only)
+on:
+  push:
+    branches: [android-rust-lab]
+permissions:
+  contents: read
+concurrency:
+  group: android-rust-lab
+  cancel-in-progress: true
+jobs:
+  debug:
+    if: github.ref == 'refs/heads/android-rust-lab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android SDK and pinned NDK
+        run: |
+          set -euo pipefail
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Rust stable and Android targets
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: Compile isolated preview (no release signing)
+        run: bash scripts/build-rust-android-lab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linea-Rust-Lab-debug
+          path: Linea-Rust-Lab-debug.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -31,6 +31,19 @@
   syncSystemBars(true);
   const BUILD = window.LN_BUILD || 0; // номер сборки, его вписывает сборка APK (build.js)
   const PREVIEW = window.LN_PREVIEW === true;
+  let rustStatusMarker = null, rustRuns = 0;
+  if (PREVIEW && window.LN_VERSION === '0.0.1-rustlab') {
+    const identity = document.getElementById?.('verTxt')?.parentElement;
+    if (identity) {
+      rustStatusMarker = document.createElement('div');
+      rustStatusMarker.className = 'small';
+      rustStatusMarker.textContent = 'Rust Lab · проверка ядра…';
+      identity.append(rustStatusMarker);
+      Promise.resolve(L.rustStatus?.()).then(result => {
+        if (!rustRuns) rustStatusMarker.textContent = result?.available ? 'Rust Lab · native DSP готов' : 'Rust Lab · JavaScript fallback';
+      }).catch(() => { if (!rustRuns) rustStatusMarker.textContent = 'Rust Lab · JavaScript fallback'; });
+    }
+  }
   const REL = 'https://github.com/Airi-Drun-System/Linea/releases/download/android/';
   const getJson = async (url) => {
     const r = await fetch(url);
@@ -53,6 +66,34 @@
   }
   window.lnApp = {
     mobile: true,
+    rustWaveform: async data => {
+      if (!PREVIEW || typeof L.rustWaveform !== 'function' || !(data instanceof Float32Array)) return null;
+      try {
+        const groups=200, step=data.length/groups, ranges=[];
+        let bytes=groups*4;
+        for(let k=0;k<groups;k++){
+          const begin=Math.floor(k*step), end=Math.min(data.length,Math.floor((k+1)*step));
+          const count=Math.ceil(Math.max(0,end-begin)/4);
+          ranges.push([begin,count]); bytes+=count*4;
+        }
+        if(bytes>2*1024*1024)return null;
+        const buffer=new ArrayBuffer(bytes), view=new DataView(buffer);
+        let at=0;
+        for(const [begin,count] of ranges){
+          view.setUint32(at,count,true); at+=4;
+          for(let j=0;j<count;j++){view.setFloat32(at,data[begin+j*4],true);at+=4;}
+        }
+        const b64=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');
+          reader.onerror=reject; reader.readAsDataURL(new Blob([buffer]));
+        });
+        const result=await L.rustWaveform({b64}), peaks=result?.peaks;
+        if(!Array.isArray(peaks)||peaks.length!==groups||!peaks.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return null;
+        if(rustStatusMarker)rustStatusMarker.textContent='Rust Lab · native DSP: '+(++rustRuns);
+        return peaks;
+      } catch { return null; }
+    },
     catalogJson: async url=>{
       if(!catalogAllowed(url))throw new Error('Unsupported catalog request');
       const http=window.Capacitor?.Plugins?.CapacitorHttp;
@@ -126,7 +167,7 @@
     },
     updState: async () => ({ version: window.LN_VERSION || 'Android', ready: updReady, can: !PREVIEW }),
     updCheck,
-    updInstall: () => window.open(REL + 'Linea-android.apk', '_blank'),
+    updInstall: () => { if (!PREVIEW) window.open(REL + 'Linea-android.apk', '_blank'); },
     onUpd: (fn) => updListeners.push(fn),
   };
   // «Назад» закрывает окна и список песен; если закрывать нечего — сворачивает, музыка играет дальше

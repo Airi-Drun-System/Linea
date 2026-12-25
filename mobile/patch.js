@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), app = path.join(root, 'android', 'app');
 const src = path.join(__dirname, 'android'), java = path.join(app, 'src', 'main', 'java', 'com', 'vegasdev', 'linea');
-for (const f of ['MainActivity.java', 'LineaPlugin.java', 'PlayService.java', 'LineaWidget.java']) fs.copyFileSync(path.join(src, f), path.join(java, f));
+for (const f of ['MainActivity.java', 'LineaPlugin.java', 'PlayService.java', 'LineaWidget.java', 'RustAudioCore.java']) fs.copyFileSync(path.join(src, f), path.join(java, f));
 // значок для шторки и виджет: mobile/android/res ложится поверх res проекта
 fs.cpSync(path.join(src, 'res'), path.join(app, 'src', 'main', 'res'), { recursive: true });
 

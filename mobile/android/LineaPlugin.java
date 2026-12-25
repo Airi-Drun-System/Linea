@@ -43,6 +43,29 @@ public class LineaPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void rustStatus(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("available", RustAudioCore.AVAILABLE);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void rustWaveform(PluginCall call) {
+        String encoded = call.getString("b64", "");
+        if (!RustAudioCore.AVAILABLE || encoded.length() > 2796204) { call.resolve(); return; }
+        try {
+            double[] result = RustAudioCore.waveform(Base64.decode(encoded, Base64.NO_WRAP));
+            JSObject out = new JSObject();
+            if (result != null && result.length == 200) {
+                org.json.JSONArray peaks = new org.json.JSONArray();
+                for (double value : result) peaks.put(value);
+                out.put("peaks", peaks);
+            }
+            call.resolve(out);
+        } catch (Exception ex) { call.resolve(); }
+    }
+
+    @PluginMethod
     public void systemBars(PluginCall call) {
         Activity activity = getActivity();
         if (!(activity instanceof MainActivity)) { call.resolve(); return; }
