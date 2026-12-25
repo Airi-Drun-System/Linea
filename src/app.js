@@ -2118,18 +2118,37 @@ const crImg = new Image();
 crImg.src = 'cr.png';
 window.addEventListener('ln-cat-ready',()=>{waveDirty=true;});
 function mascotImage(id){return window.LNCats?.image(id)||(crImg.complete&&crImg.naturalWidth?crImg:null);}
-function drawCatRabbit(x, cx, gy, t, run) {
+// Draw the mascot separately so only its pixels feather at the timeline edges.
+let catWaveLayer=null;
+function drawCatRabbit(x, cx, gy, t, run, width, height) {
   const cat=window.LNCats?.choose(settings.mascotChoice||'mix',cur?.id||'linea'),img=mascotImage(cat?.id);
-  if(!img)return;
-  const H = 30, W = (H * img.naturalWidth) / img.naturalHeight;
-  const ph = (t * 3.2) % 1, hop = run ? Math.sin(ph * Math.PI) : 0; // один прыжок за ~0.3 с
-  const squash = run ? 1 - 0.12 * Math.max(0, 1 - hop * 4) : 1;
-  x.save();
-  x.translate(cx, gy - hop * 7);
-  x.rotate(run ? (hop - 0.5) * -0.12 : 0);
-  x.scale(1 / squash, squash);
-  x.drawImage(img, -W / 2, -H, W, H);
-  x.restore();
+  if(!img||!(width>0&&height>0))return;
+  const H=30,W=(H*img.naturalWidth)/img.naturalHeight;
+  const ph=(t*3.2)%1,hop=run?Math.sin(ph*Math.PI):0;
+  const squash=run?1-.12*Math.max(0,1-hop*4):1;
+  const dpr=Math.min(1.5,Math.max(1,x.getTransform().a));
+  const ww=Math.round(width*dpr),hh=Math.round(height*dpr);
+  if(!catWaveLayer)catWaveLayer=document.createElement('canvas');
+  if(catWaveLayer.width!==ww||catWaveLayer.height!==hh){catWaveLayer.width=ww;catWaveLayer.height=hh;}
+  const g=catWaveLayer.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  g.clearRect(0,0,width,height);
+  g.save();g.translate(cx,gy-hop*7);g.rotate(run?(hop-.5)*-.12:0);g.scale(1/squash,squash);
+  g.drawImage(img,-W/2,-H,W,H);g.restore();
+  // A smooth per-pixel alpha gradient, with an independently feathered upper edge.
+  function feather(horizontal,depth){
+    const length=horizontal?width:height,edge=Math.min(.47,depth/length);
+    if(!(edge>0))return;
+    const gradient=horizontal?g.createLinearGradient(0,0,width,0):g.createLinearGradient(0,0,0,height);
+    gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(edge*.25,'rgba(0,0,0,.16)');
+    gradient.addColorStop(edge*.66,'rgba(0,0,0,.74)');gradient.addColorStop(edge,'#000');
+    gradient.addColorStop(1-edge,'#000');gradient.addColorStop(1-edge*.66,'rgba(0,0,0,.74)');
+    gradient.addColorStop(1-edge*.25,'rgba(0,0,0,.16)');gradient.addColorStop(1,'rgba(0,0,0,0)');
+    g.globalCompositeOperation='destination-in';g.fillStyle=gradient;g.fillRect(0,0,width,height);
+  }
+  feather(true,Math.max(18,W*.65));feather(false,9);
+  g.globalCompositeOperation='source-over';
+  x.drawImage(catWaveLayer,0,0,width,height);
 }
 function drawWave() {
   if(window.scDesktopWave?.())return;
@@ -2182,7 +2201,7 @@ function drawWave() {
     const markerX=Math.max(2,Math.min(w-2,px)), markerH=m<.03?10:Math.max(10,mid-ground+4);
     x.strokeStyle=a1;x.lineWidth=3;x.lineCap='round';
     x.beginPath();x.moveTo(markerX,mid-markerH/2);x.lineTo(markerX,mid+markerH/2);x.stroke();
-    if(settings.mascot!==false)drawCatRabbit(x,Math.max(10,Math.min(w-16,px)),Math.min(ground,mid-markerH/2),now/1000,playing&&!still);
+    if(settings.mascot!==false)drawCatRabbit(x,px,Math.min(ground,mid-markerH/2),now/1000,playing&&!still,w,h);
   }
 }
 $('seek').parentElement.addEventListener('pointerenter', () => { waveHover = true; waveDirty = true; });

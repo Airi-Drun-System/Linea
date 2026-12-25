@@ -117,7 +117,7 @@
     x.fillStyle='#aaa';x.fill(heroCache.path);
     const progress=cur&&audio.duration?Math.max(0,Math.min(1,seeking?Number(q('seek').value)/1000:audio.currentTime/audio.duration)):0;
     if(progress>0){x.save();x.beginPath();x.rect(0,0,width*progress,height);x.clip();x.fillStyle='#ff5500';x.fill(heroCache.path);x.restore();}
-    if(cur&&settings.mascot!==false)drawCatRabbit(x,Math.max(16,Math.min(width-16,width*progress)),Math.max(30,height*.24),performance.now()/1000,!audio.paused&&!reducedMotion());
+    if(cur&&settings.mascot!==false)drawCatRabbit(x,width*progress,Math.max(30,height*.24),performance.now()/1000,!audio.paused&&!reducedMotion(),width,height);
     uiSync();return true;
   }
   let waveJob=false;const triedWave=new WeakSet();

@@ -18,4 +18,12 @@ for(let n=1;n<=100;n++){
   assert.equal(out.find(s=>s.offset===0).song,current);
  }
 }
+const fs=require('node:fs'),path=require('node:path');
+const css=fs.readFileSync(path.join(__dirname,'../src/coverflow.css'),'utf8');
+const app=fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8');
+assert.match(css,/\.cf-scene\{\s*--cf-feather:linear-gradient/);
+assert.match(css,/#fx\{\s*mask-image:linear-gradient/);
+assert.match(app,/g\.globalCompositeOperation='destination-in';g\.fillStyle=gradient/);
+assert.match(app,/x\.drawImage\(catWaveLayer,0,0,width,height\)/);
+assert.doesNotMatch(css,/#waveCv\s*\{[^}]*mask-image/);
 console.log('Cover Flow: bounded windows, wrap, small queues, deduplication and current track PASS');
