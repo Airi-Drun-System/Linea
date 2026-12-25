@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
-const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', coverPulse: true, libraryWidth: 340 });
+const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', motion: 'system', motionCraft:true, coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
 const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
@@ -271,7 +271,7 @@ function toast(text) {
   const t = document.createElement('div');
   t.className = 'toast'; t.textContent = text;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2600);
+  setTimeout(() => { const a=window.LNMotionCraft?.toastExit(t); if(a)setTimeout(()=>t.remove(),200);else t.remove(); }, 2400);
 }
 let loadingCancel = null;
 $('loadCancel').addEventListener('click',()=>loadingCancel?.());
@@ -937,6 +937,7 @@ function showMenu(items, x, y) {
     m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
     m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
   }
+  window.LNMotionCraft?.menuOpen(m,x,y);
 }
 function hideMenu() { $('menu').hidden = true; }
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target)) hideMenu(); });
@@ -1113,14 +1114,17 @@ function openSettingsTab(name) {
     tab.classList.toggle('on', active);
     tab.setAttribute('aria-pressed', String(active));
   }
+  const nextPanel=settingsPanels.find(p=>p.dataset.settingsPanel===name),panelChanged=nextPanel?.hidden;
+  if(name!=='stats')window.LNMotionCraft?.statsLeave(document);
   for (const panel of settingsPanels) panel.hidden = panel.dataset.settingsPanel !== name;
+  if(panelChanged)window.LNMotionCraft?.panelEnter(nextPanel);
   document.querySelector('.settingsBody').scrollTop = 0;
   renderBgDlg();
 }
 for (const tab of settingsTabs) tab.addEventListener('click', () => openSettingsTab(tab.dataset.settingsTab));
 $('bgBtn').addEventListener('click', () => { $('bgDlg').hidden = false; renderBgDlg(); });
 new MutationObserver(() => {
-  if ($('bgDlg').hidden) { waveDirty = true; vSync(true); }
+  if ($('bgDlg').hidden) { window.LNMotionCraft?.statsLeave(document); waveDirty = true; vSync(true); }
 }).observe($('bgDlg'), { attributes: true, attributeFilter: ['hidden'] });
 $('bgClose').addEventListener('click', () => { $('bgDlg').hidden = true; });
 $('bgDlg').addEventListener('click', (e) => { if (e.target === $('bgDlg')) $('bgDlg').hidden = true; });
@@ -1278,8 +1282,8 @@ function refreshCoverFlow(){
   document.documentElement.dataset.cfEmpty=String(on&&!q.length);
 }
 function showSong() {
-  const meta = $('meta');
-  meta.classList.remove('swap'); void meta.offsetWidth; meta.classList.add('swap');
+  const meta = $('meta'),metaKey=String(cur?.id??'')+'\0'+String(cur?.name??'')+'\0'+String(cur?.artist??'');
+  if(meta.dataset.motionSong!==metaKey){meta.dataset.motionSong=metaKey;meta.classList.remove('swap'); void meta.offsetWidth; meta.classList.add('swap');}
   $('title').textContent = cur ? cur.name : 'Linea';
   if (!cur) $('coverImg').src = `icons/${settings.icon || 'grey'}.png`;
   $('artist').textContent = cur ? cur.artist || 'Неизвестный исполнитель' : 'Добавь песни слева';
@@ -1495,10 +1499,10 @@ $('lnStatsClearNo').addEventListener('click',()=>$('lnStatsConfirm').hidden=true
 $('lnStatsClearYes').addEventListener('click',()=>{if(lnStats.clear()){toast('Статистика очищена');$('lnStatsConfirm').hidden=true;}else toast('Не удалось очистить статистику');lnStatsRender();});
 
 let xfading = false;
-onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; });
+onDeck('play', () => { vSync(true); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.pause); $('play').ariaLabel = 'Пауза'; window.LNMotionCraft?.playIcon($('play')); });
 onDeck('seeked', () => { vSync(true); mediaPush(); });
 onDeck('ratechange', () => { vSync(false); msPush(); });
-onDeck('pause', () => { if(audio!==net && !audio.error && audio.readyState>0) localPlayRequested=false; vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; });
+onDeck('pause', () => { if(audio!==net && !audio.error && audio.readyState>0) localPlayRequested=false; vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; window.LNMotionCraft?.playIcon($('play')); });
 // за несколько секунд до конца начинаем следующую — получается переход без тишины
 onDeck('timeupdate', () => {
   if (!settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net) return;
@@ -2523,7 +2527,7 @@ const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function reducedMotion() { return settings.motion === 'reduced' || systemMotion.matches; }
 const APPEARANCE_SELECTS = ['uiStyle','playerLayout','lyricAlign','waveStyle','motion','uiDensity','uiFont','lyricFont','lyricMotion','lyricColor','lyricTiming','mascotChoice'];
 const APPEARANCE_RANGES = { coverAngle: '°', coverScale: '%', coverRound: ' px', lyricBlur: ' px', lyricDim: '%', libraryWidth: ' px' };
-const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers','vinyl3d'];
+const APPEARANCE_CHECKS = ['mascot','coverPulse','liquidGlass','vinylCovers','vinyl3d','motionCraft'];
 function renderAppearanceControls() {
   APPEARANCE_SELECTS.forEach(id => { $(id).value = settings[id]; });
   Object.entries(APPEARANCE_RANGES).forEach(([id, suffix]) => { $(id).value = settings[id]; $(id+'V').textContent = settings[id]+suffix; });
@@ -2546,6 +2550,8 @@ function applyAppearance() {
   root.dataset.lyricColor = ['accent','gradient','plain'].includes(settings.lyricColor)?settings.lyricColor:'accent';
   root.dataset.lyricTiming = ['auto','line','estimate'].includes(settings.lyricTiming)?settings.lyricTiming:'auto';
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
+  root.dataset.motionCraft=String(settings.motionCraft!==false);
+  window.LNMotionCraft?.sync(document);
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
   const base = cur || { id: 'linea', pal: ['#b3a5e8','#8b8b95','#b9b9c2'] };
@@ -2716,6 +2722,8 @@ Promise.all(Object.keys(fontPack).map(async key=>{
 })).then(()=>{applyAppearance();refreshPackStatus();});
 
 systemMotion.addEventListener('change', applyAppearance);
+function syncMotionVisibility(){document.documentElement.dataset.motionHidden=String(document.hidden);if(document.hidden)window.LNMotionCraft?.sync(document);}
+document.addEventListener('visibilitychange',syncMotionVisibility);syncMotionVisibility();
 const fgRGB = () => getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb').trim() || '246,245,250';
 function applyTheme() {
   document.documentElement.dataset.theme = themeNow();
@@ -2874,6 +2882,7 @@ const fpsW = { t: 0, n: 0, s: 0, bad: 0 };
 let frameLast = 0, visualLast = 0, kickS = '', lastSeekValue = -1, lastSeekPos = '';
 function liteSet(v) {
   lite = v; store.set('ln.lite', v); document.body.dataset.lite = v;
+  window.LNMotionCraft?.sync(document);
   fxResize(); applyBg();
 }
 function frame(now) {

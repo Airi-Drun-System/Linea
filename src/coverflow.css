@@ -15,7 +15,7 @@
  margin:0;padding:0;appearance:none;background:color-mix(in srgb,var(--a1) 16%,#191b21);border:1px solid rgba(255,255,255,.24);border-radius:clamp(12px,1.5cqw,23px);
  overflow:hidden;box-shadow:0 20px 42px #0007,0 0 0 1px #0003;transform-origin:center;
  transform:translate(-50%,-50%) translateX(calc(var(--cf-x)*var(--cf-gap))) translateZ(calc(var(--cf-abs)*-100px)) rotateY(calc(var(--cf-turn)*1deg)) scale(calc(1 - .08*var(--cf-abs)));
- opacity:calc(1 - .12*var(--cf-abs));transition:transform .58s cubic-bezier(.19,.9,.22,1),opacity .4s,box-shadow .35s;backface-visibility:hidden;will-change:transform;
+ opacity:calc(1 - .12*var(--cf-abs));transition:transform .58s cubic-bezier(.19,.9,.22,1),opacity .4s,box-shadow .35s;backface-visibility:hidden;
 }
 .cf-card>img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .cf-card:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(160deg,#fff2,transparent 35%,#0002);box-shadow:inset 0 1px #fff4}
