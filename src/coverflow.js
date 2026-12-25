@@ -28,6 +28,7 @@
     const scene=host.querySelector('.cf-scene'), track=host.querySelector('.cf-track');
     const name=host.querySelector('.cf-name'), artist=host.querySelector('.cf-artist');
     const count=host.querySelector('.cf-count'), prev=host.querySelector('.cf-prev'), next=host.querySelector('.cf-next');
+    globalThis.LNMotionCraft?.bindCardScene(scene);
     const nodes=new Map();let slots=[],enabled=false,current=null,gesture=null,ignoreClick=0,lastWheel=0,serial=0;
     const find=d=>slots.find(s=>s.offset===d)||slots.filter(s=>Math.sign(s.offset)===d).sort((a,b)=>Math.abs(a.offset)-Math.abs(b.offset))[0]||(slots.length===2?slots.find(s=>s.offset!==0):null);
     const pick=d=>{if(!enabled||!canSelect())return;const s=find(d);if(s)browse(s.song);};
@@ -53,8 +54,9 @@
     function render(song,queue,on,playing) {
       enabled=!!(on&&song);
       stage.classList.toggle('cf-active',enabled);host.hidden=!enabled;
-      if(!enabled){for(const entry of nodes.values())entry.button.remove();nodes.clear();slots=[];current=null;return;}
+      if(!enabled){globalThis.LNMotionCraft?.resetCard(scene.ownerDocument);for(const entry of nodes.values())entry.button.remove();nodes.clear();slots=[];current=null;return;}
       const activeChanged=current?.id!==song.id;current=song;
+      if(activeChanged)globalThis.LNMotionCraft?.resetCard(scene.ownerDocument);
       slots=windowFor(song,queue);
       const keep=new Set(slots.map(s=>s.song.id));
       for(const [id,entry] of nodes)if(!keep.has(id)){entry.button.remove();nodes.delete(id);}
@@ -75,11 +77,12 @@
         if(d===0)entry.button.setAttribute('title',s.song.name+' — '+(s.song.artist||''));
         else entry.button.title=s.song.name;
         ensureArt(entry);
-        if(fresh&&activeChanged){entry.button.classList.add('cf-enter');const ver=++serial;
+        if(fresh&&activeChanged&&!document.hidden&&document.documentElement.dataset.motion!=='reduced'&&!matchMedia('(prefers-reduced-motion:reduce)').matches){entry.button.classList.add('cf-enter');const ver=++serial;
           requestAnimationFrame(()=>{if(nodes.get(s.song.id)===entry&&ver<=serial)entry.button.classList.remove('cf-enter');});
         }
       }
-      name.textContent=song.name||'Без названия';artist.textContent=song.artist||'Неизвестный исполнитель';
+      const motion=globalThis.LNMotionCraft;
+      if(motion){motion.setText(name,song.name||'Без названия',activeChanged);motion.setText(artist,song.artist||'Неизвестный исполнитель',activeChanged);}else{name.textContent=song.name||'Без названия';artist.textContent=song.artist||'Неизвестный исполнитель';}
       count.textContent=queue.length+' '+(queue.length===1?'песня':'треков')+' · нажми на обложку';
       prev.disabled=!find(-1);next.disabled=!find(1);
     }

@@ -100,18 +100,18 @@ const shortDay=d=>d.slice(8,10)+'.'+d.slice(5,7);
 function render(doc,stats,period){
  const el=id=>doc.getElementById(id),data=summary(stats.snapshot(),period);
  const add=(parent,tag,cls,value)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=String(value);parent.appendChild(n);return n;};
- el('lnStatsTotal').textContent=fmt(data.total);
- el('lnStatsTracks').textContent=String(data.trackCount);
- el('lnStatsArtists').textContent=String(data.artistCount);
- el('lnStatsDays').textContent=String(data.activeDays);
+ const motion=globalThis.LNMotionCraft&&doc.defaultView?.requestAnimationFrame?globalThis.LNMotionCraft:null;
+ const entrance=motion?motion.statsPaint(doc,data,period,fmt):false;
+ if(!motion){el('lnStatsTotal').textContent=fmt(data.total);el('lnStatsTracks').textContent=String(data.trackCount);el('lnStatsArtists').textContent=String(data.artistCount);el('lnStatsDays').textContent=String(data.activeDays);}
  el('lnStatsChartLabel').textContent=Number(period)===365?'Последние 30 дней':'Дни выбранного периода';
- const chart=el('lnStatsChart');chart.replaceChildren();
+ const chart=el('lnStatsChart'),chartKey=data.chart.map(x=>x.d+':'+x.ms).join('|');
+ if(entrance||chart.dataset.chartKey!==chartKey){chart.dataset.chartKey=chartKey;chart.dataset.motionEnter=String(entrance);chart.replaceChildren();
  const max=Math.max(1,...data.chart.map(x=>x.ms));
  for(const [i,row] of data.chart.entries()){
    const col=add(chart,'div','lnStatsDay'),bar=add(col,'div','lnStatsDayBar');
-   bar.style.height=(row.ms?Math.max(4,100*row.ms/max):2)+'%';col.title=shortDay(row.d)+' — '+fmt(row.ms);col.setAttribute('aria-label',col.title);
-   if(data.chart.length===7||i===0||i===data.chart.length-1||i%7===0)add(col,'small','lnStatsDayDate',shortDay(row.d));
- }
+   bar.style.height=(row.ms?Math.max(4,100*row.ms/max):2)+'%';if(entrance)bar.style.setProperty('--ln-chart-delay',Math.min(150,18*i)+'ms');col.title=shortDay(row.d)+' — '+fmt(row.ms);col.setAttribute('aria-label',col.title);
+   if(data.chart.length===7||i===0||i===data.chart.length-1||(i%7===0&&i<data.chart.length-3))add(col,'small','lnStatsDayDate',shortDay(row.d));
+ }}
  const makeRank=(id,rows,track)=>{const list=el(id);list.replaceChildren();if(!rows.length){add(list,'p','small','Пока нет данных');return;}
    for(const [i,row] of rows.entries()){
      const item=add(list,'li','lnStatsRank');add(item,'span','lnStatsRankN',i+1);

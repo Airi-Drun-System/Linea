@@ -1,0 +1,88 @@
+/* Micro-interactions, intentionally kept on compositor-friendly properties or small regions. */
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) {
+ --ln-craft-ease:cubic-bezier(.2,.74,.22,1);
+ --ln-craft-spring:cubic-bezier(.18,.89,.32,1.14);
+}
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) .lnStatsTile strong{
+ font-variant-numeric:tabular-nums;
+ font-feature-settings:"tnum";
+}
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) .lnStatsChart[data-motion-enter="true"] .lnStatsDayBar{
+ transform-origin:center bottom;animation:lnCraftBar .55s var(--ln-craft-ease) both;animation-delay:var(--ln-chart-delay,0ms);
+}
+@keyframes lnCraftBar{from{transform:scaleY(.03);opacity:.12}to{transform:scaleY(1);opacity:.8}}
+/* The fixed toast is centred even in its first/last frame. */
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) .toast{
+ animation:lnCraftToast .3s var(--ln-craft-spring) both;
+ max-width:min(calc(100vw - 34px),540px);text-align:center;
+}
+@keyframes lnCraftToast{from{transform:translate(-50%,10px) scale(.96);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
+/* Pointer feedback has no layout effect: no additional DOM layers and no render loop. */
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) :is(.btns,.modes,.cf-library-tools) button{
+ transition:transform .24s var(--ln-craft-spring),background .2s,color .2s,border-color .2s,box-shadow .22s,opacity .2s;
+}
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) :is(.btns,.modes,.cf-library-tools) button:active:not(:disabled){
+ transform:scale(.93);
+}
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) .meta.swap .trackInfo{
+ animation:lnCraftTrack .32s var(--ln-craft-ease) both;
+}
+@keyframes lnCraftTrack{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+/* Preserve actual 3D displacement and feathered viewport from CoverFlow. */
+:root[data-motion-craft="true"]:not([data-motion="reduced"]) body:not([data-lite="2"]) .cf-card{
+ transition:transform .56s cubic-bezier(.18,.88,.26,1.035),opacity .36s var(--ln-craft-ease),box-shadow .25s var(--ln-craft-ease);
+}
+@media (hover:hover) and (pointer:fine){
+ :root:not(.mobile)[data-motion-craft="true"]:not([data-motion="reduced"]) body[data-lite="0"] .cf-card[aria-current="true"]{
+  transform:translate(-50%,-50%) translateX(calc(var(--cf-x)*var(--cf-gap))) translateZ(calc(var(--cf-abs)*-100px)) rotateY(calc(var(--cf-turn)*1deg)) scale(calc(1 - .08*var(--cf-abs))) rotateX(var(--cf-hover-rx,0deg)) rotateY(var(--cf-hover-ry,0deg));
+ }
+ :root:not(.mobile)[data-motion-craft="true"]:not([data-motion="reduced"]) body[data-lite="0"] .cf-card[aria-current="true"].ln-cf-tilt{
+  transition:transform .16s ease-out,opacity .36s,box-shadow .25s;
+ }
+ :root:not(.mobile)[data-motion-craft="true"] .cf-card:before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(ellipse at var(--cf-glare-x,50%) var(--cf-glare-y,30%),rgba(255,255,255,.22),transparent 65%);
+  opacity:0;transition:opacity .22s;
+ }
+ :root:not(.mobile)[data-motion-craft="true"]:not([data-motion="reduced"]) body[data-lite="0"] .cf-card[aria-current="true"].ln-cf-tilt:before{opacity:1}
+}
+/* Existing gradient mode becomes a richer art-colour ambience. No WebGL dependency,
+   no additional live capture, no extra perpetual animation. Only the existing layer moves. */
+:root[data-motion-craft="true"] .backdrop .grad{
+ background:
+ radial-gradient(ellipse 55% 62% at 19% 27%,color-mix(in srgb,var(--g1) 77%,#14151b) 0%,transparent 78%),
+ radial-gradient(ellipse 66% 57% at 78% 30%,color-mix(in srgb,var(--g2) 82%,#25232b) 0%,transparent 84%),
+ radial-gradient(ellipse 55% 66% at 72% 90%,color-mix(in srgb,var(--g3) 78%,#161822) 0%,transparent 82%),
+ linear-gradient(135deg,color-mix(in srgb,var(--g3) 65%,#16171c),#0b0b12 95%);
+}
+:root:not(.mobile)[data-motion-craft="true"]:not([data-motion="reduced"]) body[data-lite="0"] .backdrop.grad-on.anim .grad{animation:lnCraftDrift 31s ease-in-out infinite alternate}
+@keyframes lnCraftDrift{0%{transform:translate(-2%,0) scale(1.025) rotate(-4deg)}50%{transform:translate(4%,3%) scale(1.12) rotate(9deg)}100%{transform:translate(0,-4%) scale(1.08) rotate(-7deg)}}
+/* Existing Liquid Glass toggle still owns optical treatment. Real SVG displacement is
+   used on bounded controls AND the contextual menu (not on each row); text stays sharp. */
+:root:not(.mobile)[data-motion-craft="true"][data-liquid-glass="true"] body :is(.topbar,.seek,.btns,.modes,#scFooter){
+ background:linear-gradient(160deg,rgba(255,255,255,.085),transparent 34%,rgba(0,0,0,.028)),var(--lnlg-tint)!important;
+ box-shadow:inset 0 1.5px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.12),0 9px 28px rgba(0,0,0,.13)!important;
+}
+@supports(backdrop-filter:url("#lnGlassCompact")){
+ :root:not(.mobile)[data-motion-craft="true"][data-liquid-glass="true"]:not([data-motion="reduced"]) body[data-lite="0"] .menu{
+  background:linear-gradient(150deg,rgba(255,255,255,.08),transparent 36%),var(--lnlg-tint-strong);
+  -webkit-backdrop-filter:blur(3px) url("#lnGlassCompact") saturate(1.23);backdrop-filter:blur(3px) url("#lnGlassCompact") saturate(1.23);
+ }
+}
+:root[data-motion-craft="true"] .menu button{transition:background .17s var(--ease),transform .19s var(--ease)}
+:root[data-motion-craft="true"] .menu button:active{transform:scale(.985)}
+/* Honor both explicit and OS accessibility reduction, adaptive Lite 2. Hidden windows
+   cannot keep a new animation running; the existing gradient is paused as well. */
+:root[data-motion="reduced"] :is(.toast,.lnStatsDayBar,.cf-card,.trackInfo,.menu,.grad),body[data-lite="2"] :is(.toast,.lnStatsDayBar,.cf-card,.trackInfo,.menu){
+ animation:none!important;transition:none!important;
+}
+:root[data-motion="reduced"] .cf-card:before{opacity:0!important}
+:root[data-motion-hidden="true"] .backdrop .grad{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.lnStatsDayBar,.cf-card,.toast,.trackInfo,.menu,.grad{animation:none!important;transition:none!important}.cf-card:before{opacity:0!important}}
+
+@media(hover:none){:root[data-motion-craft="true"] .cf-card:hover{filter:none}}
+
+/* Give the three secondary stats a real row on desktop. On compact phones,
+   the last tile spans the blank grid track instead of leaving a hole. */
+:root[data-motion-craft="true"] .lnStatsTiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){:root[data-motion-craft="true"] .lnStatsTiles{grid-template-columns:repeat(2,minmax(0,1fr))}:root[data-motion-craft="true"] .lnStatsTile:last-child{grid-column:1/-1}}
