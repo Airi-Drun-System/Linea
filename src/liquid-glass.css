@@ -79,3 +79,18 @@
 /* Avoid an appearance-control flash while the native mobile bridge starts. */
 :root.mobile :is(#liquidGlassChoice,#liquidGlassNote),
 :is(#liquidGlassChoice,#liquidGlassNote)[hidden]{display:none!important}
+
+/* SoundCloud's playlist and list children are viewport-positioned. Applying
+   optical backdrop-filter to #side itself makes it their containing block.
+   Keep the material on a non-interactive rounded sibling layer instead. */
+:root.sc-desktop[data-liquid-glass="true"] body #side{
+ border-radius:22px!important;padding:10px 12px 12px!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible;
+}
+:root.sc-desktop[data-liquid-glass="true"] body #side::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;box-sizing:border-box;
+ border-radius:inherit;background:var(--lnlg-fill);border:1px solid var(--lnlg-rim);
+ box-shadow:inset 0 1px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.09),0 5px 24px var(--lnlg-under);
+ -webkit-backdrop-filter:var(--lnlg-filter,none);backdrop-filter:var(--lnlg-filter,none);
+}
