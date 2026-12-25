@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {place,normalizeChoice}=require('../src/dancing-cat.js');
+const a={left:340,top:0,right:1440,bottom:900};
+const vp={width:1440,height:900};
+const b=place(a,[],vp); assert(b&&b.left===358&&b.top>450&&b.size===176);
+const blocker={left:350,top:440,right:800,bottom:900};
+assert.equal(place(a,[blocker],vp),null);
+assert.equal(place(a,[],{width:390,height:844}),null);
+assert.equal(place(a,[],{width:1440,height:600}),null);
+assert.equal(place({...a,right:790},[],vp),null);
+const cats=[{id:'cabbit',src:'cr.png'},{id:'komaru',src:'cat-pack/komaru.png'},{id:'folk',src:'cat-pack/folk.png'}];
+assert.equal(normalizeChoice('folk',cats),cats[2]);
+assert.equal(normalizeChoice('unknown',cats),cats[1]);
+assert.equal(normalizeChoice('unknown',cats.slice(0,1)),cats[0]);
+assert.equal(normalizeChoice('unknown',[]),null);
+console.log('Dancing cat: 9 geometry and selection assertions PASS');
