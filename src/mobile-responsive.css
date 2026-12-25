@@ -82,3 +82,22 @@
 :root.mobile .backdrop.grad-on.anim .grad{animation:none}
 :root.mobile .stage .ln:not(.on):not(.next):not(.ln-near){filter:none}
 :root.mobile .stage .ln.ln-near:not(.on):not(.next){filter:blur(min(1px,var(--lyric-blur,1.5px)))}
+
+/* All viewports: the cover can only fit inside its own scene, never its caption.
+   Wheel/drag/swipe or click an album; transport remains the only arrow pair. */
+:root[data-player-layout="coverflow"] .cf-host{padding:clamp(3px,1cqh,10px) 0 4px;gap:clamp(6px,1.5cqh,14px);grid-template-rows:minmax(0,1fr) auto}
+:root[data-player-layout="coverflow"] .cf-scene{container-type:size;min-width:0;min-height:0}
+:root[data-player-layout="coverflow"] .cf-track,
+:root[data-player-layout="coverflow"] .stage.cf-active.lyrOn .cf-track{
+ --cf-card-size:min(55cqw,83cqh,430px);
+ --cf-gap:calc(var(--cf-card-size)*.53);
+}
+:root[data-player-layout="coverflow"] .cf-card{top:50%}
+:root[data-player-layout="coverflow"] .stage.cf-active .cf-caption{grid-template-columns:minmax(0,1fr);transform:none;width:min(90%,550px);margin:0 auto;padding:0 4px;box-sizing:border-box}
+:root[data-player-layout="coverflow"] .cf-caption :is(.cf-prev,.cf-next){display:none!important}
+:root[data-player-layout="coverflow"] .cf-caption :is(.cf-name,.cf-artist){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .stage .lyricsEmpty{display:none!important}
+@media(max-width:760px) and (orientation:portrait){
+ :root.mobile[data-player-layout="coverflow"] .cf-track,
+ :root.mobile[data-player-layout="coverflow"] .stage.cf-active.lyrOn .cf-track{--cf-card-size:min(48cqw,82cqh,300px);--cf-gap:calc(var(--cf-card-size)*.54)}
+}

@@ -36,3 +36,11 @@ assert.match(app,/!e.target.closest\('#coverFlow'\)/);
 assert.match(app,/const fps=isMobileVisual\(\)\?20:/);
 assert.match(mobileCss,/\:root.mobile #fx\{mask-image:none!important\}/);
 console.log('Cover Flow: bounded windows, wrap, small queues, deduplication and current track PASS');
+
+assert.match(app,/const lyricsVisible=s=>!!s&&settings\.lyricsEnabled!==false/);
+assert.match(app,/settings\.lyricsEnabled=settings\.lyricsEnabled===false;saveSettings\(\)/);
+assert.match(app,/classList\.remove\('noLyrics'\)/);
+assert.match(mobileCss,/stage \.lyricsEmpty\{display:none!important\}/);
+assert.match(mobileCss,/cf-caption :is\(\.cf-prev,\.cf-next\)\{display:none!important\}/);
+assert.match(mobileCss,/\.cf-scene\{container-type:size;min-width:0;min-height:0\}/);
+console.log('Cover Flow: global lyrics switch, hidden empty pane, single transport controls');
