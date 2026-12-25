@@ -2113,6 +2113,7 @@ async function analyze(song, blob, active) {
 // полоса перемотки: сыгранная часть — живая волна (как загрузка в Google Play), по ней бежит котокролик;
 // под мышкой полоса плавно «вырастает» в столбики битов
 let waveMorph = 0, waveHover = false, waveAmp = 0, waveLast = performance.now(), wavePhase = 0;
+const isMobileVisual=()=>document.documentElement.classList.contains("mobile");
 // котокролик — та самая фотка, вырезанная из фона; на бегу подпрыгивает и чуть сплющивается при приземлении
 const crImg = new Image();
 crImg.src = 'cr.png';
@@ -2152,7 +2153,7 @@ function drawCatRabbit(x, cx, gy, t, run, width, height) {
 }
 function drawWave() {
   if(window.scDesktopWave?.())return;
-  const cv = $('waveCv'), w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const cv = $('waveCv'), w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, isMobileVisual()?1:1.5);
   if (!w) return;
   const now = performance.now(), dt = Math.min(0.05, (now - waveLast) / 1000);
   waveLast = now;
@@ -2228,9 +2229,9 @@ $('rep').addEventListener('click', () => { settings.repeat = !settings.repeat; s
 
 // свайп пальцем по обложке или словам: вверх или влево — следующая, вниз или вправо — предыдущая
 let swipe = null;
-$('stage').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') swipe = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+$('stage').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch'&&!e.target.closest('#coverFlow')) swipe = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 $('stage').addEventListener('pointerup', (e) => {
-  if (!swipe || e.pointerType !== 'touch') return;
+  if (!swipe || e.pointerType !== 'touch'||e.target.closest('#coverFlow')) {swipe=null;return;}
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, fast = performance.now() - swipe.t < 600;
   swipe = null;
   const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
@@ -2303,7 +2304,7 @@ const isCatFx=mode=>window.LNCats?.isFallMode(mode)??mode==='cabbitfall';
 const fxCatChoice=mode=>window.LNCats?.fallChoice(mode)||'mix';
 if(window.LNCats?.migrateFallMode(settings))saveSettings();
 const currentFxMode=()=>document.body.classList.contains('ln-colonized')?'catfall-folk':settings.fx;
-function syncCatFxLayer(mode=currentFxMode()){const active=isCatFx(mode)&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);fxCv.classList.remove('ln-cat-overlay');}}
+function syncCatFxLayer(mode=currentFxMode()){const active=isCatFx(mode)&&(document.documentElement.dataset.uiStyle==='soundcloud'||document.body.classList.contains('ln-colonized'));if(active){if(fxCv.parentElement!==document.body)document.body.append(fxCv);if(!fxCv.classList.contains('ln-cat-overlay'))fxCv.classList.add('ln-cat-overlay');}else{if(fxCv.parentElement!==$('backdrop'))$('backdrop').append(fxCv);if(fxCv.classList.contains('ln-cat-overlay'))fxCv.classList.remove('ln-cat-overlay');}}
 const FX_RANGES = {fxDensity:'%',fxSpeed:'%',fxSize:'%',fxOpacity:'%',fxWind:'%'};
 let fxParts = [], fxW = 0, fxH = 0, fxLast = 0, fxCleared = false, fxPaletteAt = -Infinity, fxAccent = '#ffffff', fxFg = '#ffffff';
 const fxLimit=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
@@ -2324,7 +2325,7 @@ function fxNew(anywhere,mode=currentFxMode()){
   return {x:Math.random()*fxW,y:anywhere?Math.random()*fxH:(mode==='dust'||mode==='embers'||mode==='bubbles'?fxH+margin:-margin),z,r,vy:14+z*46,ph:Math.random()*6.283,sw:8+Math.random()*22,a:.25+z*.6,rot:Math.random()*6.283,hue:Math.floor(Math.random()*360),cat:isCatFx(mode)?window.LNCats?.choose(fxCatChoice(mode))?.id:null};
 }
 function fxResize(){
-  const dpr=Math.min(devicePixelRatio||1,lite?1:1.25);
+  const dpr=Math.min(devicePixelRatio||1,isMobileVisual()?.75:lite?1:1.25);
   fxW=innerWidth;fxH=innerHeight;
   const w=Math.round(fxW*dpr),h=Math.round(fxH*dpr);
   if(fxCv.width!==w||fxCv.height!==h){fxCv.width=w;fxCv.height=h;}
@@ -2333,10 +2334,18 @@ function fxResize(){
   const mode=currentFxMode();syncCatFxLayer(mode);
   const cats=isCatFx(mode);
   const catScale=fxLimit(settings.fxCatSize,50,1000,100)/100;
-  const catBudget=Math.max(2,Math.floor((lite?16:40)/Math.max(1,catScale*catScale/8)));
-  const n=lite>1||mode==='off'?0:Math.max(1,Math.round(Math.min(cats?catBudget:(lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1))));
+  const catBudget=Math.max(2,Math.floor((isMobileVisual()?8:lite?16:40)/Math.max(1,catScale*catScale/8)));
+  const n=lite>1||mode==='off'?0:Math.max(1,Math.round(Math.min(cats?catBudget:(isMobileVisual()?40:lite?90:260),fxW*fxH/(cats?45000:9000)*density/(lite?2:1))));
   fxParts=Array.from({length:n},()=>fxNew(true));
   fxCleared=false;fxLast=0;fxPaletteAt=-Infinity;
+}
+const mobileCatTextures=new WeakMap();
+function fxCatTexture(img){
+  if(!isMobileVisual()||Math.max(img.naturalWidth,img.naturalHeight)<=512)return img;
+  if(mobileCatTextures.has(img))return mobileCatTextures.get(img);
+  const c=document.createElement('canvas'),scale=512/Math.max(img.naturalWidth,img.naturalHeight);
+  c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);mobileCatTextures.set(img,c);return c;
 }
 function fxFrame(now){
   const mode=reducedMotion()||lite>1?'off':currentFxMode();
@@ -2345,7 +2354,7 @@ function fxFrame(now){
     if(!fxCleared){fxG.clearRect(0,0,fxW,fxH);fxCleared=true;}
     fxLast=0;return;
   }
-  const fps=lite||settings.fxRate==='30'?30:60;
+  const fps=isMobileVisual()?20:lite||settings.fxRate==='30'?30:60;
   const elapsed=fxLast?now-fxLast:1000/fps;
   if(fxLast&&elapsed<1000/fps-1)return;
   // Real elapsed time, not the audio UI's 10 Hz idle clock.
@@ -2372,23 +2381,24 @@ function fxFrame(now){
     p.x+=(sway*(mode==='rain'?.08:mode==='stars'?.08:1)+wind)*dt*speed;
     if(p.y>fxH+margin||p.y<-margin){Object.assign(p,fxNew(false,mode));}
     if(p.x<-margin)p.x=fxW+margin;else if(p.x>fxW+margin)p.x=-margin;
+    const edgeFade=isMobileVisual()?Math.max(0,Math.min(1,Math.min(p.x,fxW-p.x,p.y,fxH-p.y)/Math.max(18,Math.min(fxW,fxH)*.06))):1;
     if(isCatFx(mode)){
       // Reuse the existing transparent mascot asset; no per-particle canvases or images.
       const catId=document.body.classList.contains('ln-colonized')?'folk':p.cat;
       const img=window.LNCats?window.LNCats.image(catId):mascotImage(catId);
       if(img){
         const hh=(16+p.z*18)*fxLimit(settings.fxCatSize,50,1000,100)/100,ww=hh*img.naturalWidth/img.naturalHeight;
-        fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity);
+        fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity)*edgeFade;
         fxG.save();
         fxG.translate(p.x,p.y);fxG.rotate(Math.sin(p.ph+p.rot)*.38);
-        fxG.drawImage(img,-ww/2,-hh/2,ww,hh);
+        fxG.drawImage(fxCatTexture(img),-ww/2,-hh/2,ww,hh);
         fxG.restore();
       }
       continue;
     }
     const r=p.r*size;
     const twinkle=mode==='stars'||mode==='dust'||mode==='embers'?.6+.4*Math.sin(p.ph*3):1;
-    fxG.globalAlpha=Math.min(1,p.a*opacity*twinkle*(1+pulse*.2));
+    fxG.globalAlpha=Math.min(1,p.a*opacity*twinkle*(1+pulse*.2))*edgeFade;
     const paint=mode==='confetti'&&settings.fxColorMode==='auto'?'hsl('+p.hue+' 75% 65%)':col;
     fxG.fillStyle=paint;fxG.strokeStyle=paint;
     fxG.beginPath();
@@ -2872,7 +2882,7 @@ function frame(now) {
   if (!settingsOpen && lite < 2 && now > 8000 && document.hasFocus() && fpsSlow(fpsW, dt)) { liteSet(lite + 1); toast('Упрощаю эффекты, чтобы не тормозило'); }
   const scStatic = !!window.scDesktopActive?.() || (document.documentElement.classList.contains('mobile') && settings.uiStyle==='soundcloud');
   if((!scStatic||isCatFx(currentFxMode())||fxCv.classList.contains('ln-cat-overlay'))&&!settingsOpen)fxFrame(now); // independent cadence even while the music is paused
-  const interval = audio.paused && !seeking && !waveHover ? 100 : (lite > 0 || scStatic || settingsOpen ? 33 : 1000 / 60);
+  const interval = audio.paused && !seeking && !waveHover ? 100 : isMobileVisual()&&!seeking&&!waveHover?45:(lite > 0 || scStatic || settingsOpen ? 33 : 1000 / 60);
   if (now - visualLast < interval - 1) return;
   visualLast = now;
   const t = audio.currentTime * 1000;
@@ -2910,6 +2920,7 @@ function frame(now) {
     for (let k=0;k<els.length;k++){
       const active=k===i&&!sync;
       els[k].classList.toggle('past',k<i);
+      els[k].classList.toggle('ln-near',Math.abs(k-i)<=2);
       els[k].classList.toggle('on',active);
       els[k].classList.toggle('next',!!sync&&k===i);
       if(!active&&els[k].classList.contains('wl')){

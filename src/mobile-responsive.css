@@ -1,0 +1,84 @@
+
+/* Mobile: prevent WebView text autosizing and content-box modal overflow.
+   Preserve system insets and user-selected typefaces; scrolling replaces clipping. */
+:root.mobile{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root.mobile .over:not(#bgDlg){
+ grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ box-sizing:border-box;max-width:100%;overflow:auto;overscroll-behavior:contain;
+}
+:root.mobile .over:not(#bgDlg)>.card{
+ box-sizing:border-box;min-width:0;width:min(560px,100%);max-width:100%;
+ max-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ padding:clamp(14px,4.5vw,22px);gap:12px;border-radius:22px;
+}
+:root.mobile .over:not(#bgDlg)>.card>*{flex-shrink:0;min-width:0;max-width:100%;box-sizing:border-box}
+:root.mobile .over:not(#bgDlg) .card :is(input:not([type=checkbox]):not([type=radio]),textarea,select){box-sizing:border-box;max-width:100%;min-width:0}
+:root.mobile .over:not(#bgDlg) .card h3{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+:root.mobile .over:not(#bgDlg) .card p{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+:root.mobile .over:not(#bgDlg) .acts{gap:8px;max-width:100%}
+:root.mobile .over:not(#bgDlg) .acts button{font-size:14px;line-height:1.3;max-width:100%;min-height:44px;padding:9px 14px;white-space:normal;overflow-wrap:anywhere}
+:root.mobile #findDlg .find{width:100%;font-size:14px}
+:root.mobile #findDlg .lyricSources{gap:7px}
+:root.mobile #findDlg .lyricSources button{min-height:38px;font-size:12px;padding:7px 10px}
+:root.mobile #findDlg .card textarea{min-height:110px}
+@media (max-width:760px) and (orientation:portrait){
+ :root.mobile .app{box-sizing:border-box;padding-inline:14px;padding-bottom:12px}
+ :root.mobile .topbar{gap:4px}
+ :root.mobile .brandBtn{padding-inline:4px;gap:5px;font-size:18px}
+ :root.mobile .brandBtn img{width:30px;height:30px}
+ :root.mobile .topbar .iconBtn{width:40px;height:40px;flex:0 0 40px;padding:9px}
+ :root.mobile .center{min-height:0;gap:8px}
+ :root.mobile .center>.stage{min-height:0}
+ :root.mobile .center>.modes{flex-wrap:wrap;justify-content:center;gap:5px}
+ :root.mobile .center>.modes .mode{max-width:100%;font-size:12px}
+ :root.mobile .center>.up{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+ :root.mobile .center>.meta{max-width:100%;min-width:0}
+ :root.mobile .center>.meta h1{font-size:clamp(17px,5vw,22px);overflow-wrap:anywhere}
+ :root.mobile #play{width:62px;height:62px}
+ :root.mobile .step{width:46px;height:46px}
+ :root.mobile .seek{width:100%;box-sizing:border-box;min-width:0}
+ /* Size the actual cards from the remaining scene height, not the full song/lyrics stage. */
+ :root.mobile[data-player-layout="coverflow"] .cf-host{padding:0 0 4px;gap:4px;grid-template-rows:minmax(0,1fr) auto}
+ :root.mobile[data-player-layout="coverflow"] .cf-scene{container-type:size;min-height:0}
+ :root.mobile[data-player-layout="coverflow"] .cf-track,:root.mobile[data-player-layout="coverflow"] .stage.cf-active:is(.lyrOn,.noLyrics) .cf-track{
+  --cf-card-size:min(48cqw,82cqh,300px);
+  --cf-gap:calc(var(--cf-card-size)*.54);
+ }
+ :root.mobile[data-player-layout="coverflow"] .cf-card{top:50%}
+ :root.mobile[data-player-layout="coverflow"] .cf-caption{width:min(96%,420px);gap:5px;grid-template-columns:34px minmax(0,1fr) 34px;transform:none}
+ :root.mobile[data-player-layout="coverflow"] .cf-caption button{width:34px;height:34px}
+ :root.mobile[data-player-layout="coverflow"] .cf-name{font-size:clamp(13px,4vw,17px);line-height:1.2}
+ :root.mobile[data-player-layout="coverflow"] .cf-artist{font-size:11px}
+ :root.mobile[data-player-layout="coverflow"] .cf-count{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ :root.mobile[data-player-layout="coverflow"] .cf-library-tools{gap:5px;margin-top:2px}
+ :root.mobile[data-player-layout="coverflow"] .cf-library-tools select{flex:0 0 100px;max-width:38%;font-size:12px;padding-inline:7px}
+ :root.mobile[data-player-layout="coverflow"] .cf-library-tools input{font-size:12px;padding-inline:8px}
+ :root.mobile[data-player-layout="coverflow"] .cf-library-tools :is(input,select,button){height:36px}
+ :root.mobile[data-player-layout="coverflow"] .cf-library-tools button{width:36px}
+}
+:root.mobile.ln-edge .over:not(#bgDlg){
+ padding-left:calc(var(--ln-safe-left) + 14px)!important;
+ padding-right:calc(var(--ln-safe-right) + 14px)!important;
+ padding-top:calc(var(--ln-safe-top) + 12px)!important;
+ padding-bottom:calc(var(--ln-safe-bottom) + 12px)!important;
+}
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){
+ :root.mobile[data-player-layout="coverflow"] .stage.cf-active:is(.lyrOn,.noLyrics)>.cf-host{bottom:34%}
+ :root.mobile[data-player-layout="coverflow"] .stage.cf-active.lyrOn>.lyr{top:66%}
+ :root.mobile[data-player-layout="coverflow"] .stage.cf-active.noLyrics>.lyricsEmpty{inset:68% 8% 0;gap:3px}
+ :root.mobile[data-player-layout="coverflow"] .cf-count{display:none}
+ :root.mobile[data-player-layout="coverflow"] .cf-caption{padding:0;gap:3px}
+}
+/* On touch devices the carousel is browsed with a swipe, not duplicate transport controls. */
+:root.mobile[data-player-layout="coverflow"] .cf-caption{grid-template-columns:minmax(0,1fr)}
+:root.mobile[data-player-layout="coverflow"] .cf-caption :is(.cf-prev,.cf-next){display:none}
+
+/* Mobile compositor budget: no full-screen alpha-mask pass for particles.
+   Particle alpha is feathered in the existing canvas, without an extra pass. */
+:root.mobile #fx{mask-image:none!important}
+:root.mobile .cf-card{will-change:auto;box-shadow:0 11px 22px #0006}
+:root.mobile .cf-card[aria-current=true]{box-shadow:0 16px 30px #0007,0 0 0 1px #fff3}
+:root.mobile .backdrop:not(.solid-on) .img.show{filter:blur(min(var(--bg-blur,70px),34px)) saturate(1.1) brightness(var(--bg-bright,1))}
+:root.mobile .backdrop.grad-on.anim .grad{animation:none}
+:root.mobile .stage .ln:not(.on):not(.next):not(.ln-near){filter:none}
+:root.mobile .stage .ln.ln-near:not(.on):not(.next){filter:blur(min(1px,var(--lyric-blur,1.5px)))}
