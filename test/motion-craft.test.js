@@ -28,5 +28,5 @@ const src=path.join(__dirname,'../src'),html=fs.readFileSync(path.join(src,'inde
 eq((html.match(/id="motionCraft"/g)||[]).length,1);eq(html.includes('href="motion-craft.css"'),true);eq(html.indexOf('src="motion-craft.js"')<html.indexOf('src="listening-stats.js"'),true);
 eq(app.includes("window.LNMotionCraft?.statsLeave(document)"),true);eq(app.includes("root.dataset.motionCraft=String(settings.motionCraft!==false)"),true);
 eq(stats.includes('chart.dataset.chartKey!==chartKey'),true);eq(stats.includes('i<data.chart.length-3'),true);
-eq(css.includes('url("#lnGlassCompact")'),true);eq(css.includes('data-motion-hidden="true"'),true);
+eq(css.includes('url("#lnGlassCompact")'),false);eq(css.includes('data-motion-hidden="true"'),true);
 console.log('Motion Craft: '+checks+' assertions PASS (500ms bounded counter, polling, period, reduced, mobile, integration)');

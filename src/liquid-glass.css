@@ -1,100 +1,77 @@
-/* Optional desktop Liquid Glass. The SVG maps bend the actual backdrop
-   near the glass edges; the flat centre preserves legibility. No video,
-   canvas, animation, frame loop or extra backdrop capture is involved. */
-:root:not(.mobile)[data-liquid-glass="true"]{
-  --lnlg-tint:rgba(var(--bg-rgb),.24);
-  --lnlg-tint-strong:rgba(var(--bg-rgb),.50);
-  --lnlg-edge:rgba(var(--fg-rgb),.30);
-  --lnlg-shine:rgba(255,255,255,.31);
-  --lnlg-shadow:0 6px 22px rgba(0,0,0,.14);
-  --lnlg-blur:blur(8px) saturate(1.28);
-  --lnlg-wide:var(--lnlg-blur);
-  --lnlg-compact:var(--lnlg-blur);
+/* Optional CLEAR Liquid Glass: the foreground is drawn normally. Real backdrop
+   displacement is assigned per rounded surface by liquid-glass.js. Without the
+   supported SVG filter (Android/Lite), the same material is clear, NEVER blurred. */
+:root[data-liquid-glass="true"]{
+ --lnlg-fill:rgba(255,255,255,.065);
+ --lnlg-rim:rgba(255,255,255,.24);
+ --lnlg-shine:rgba(255,255,255,.46);
+ --lnlg-under:rgba(0,0,0,.14);
+ --lnlg-text-shadow:0 1px 2px rgba(0,0,0,.58);
 }
-:root:not(.mobile)[data-theme="light"][data-liquid-glass="true"]{
-  --lnlg-tint:rgba(var(--bg-rgb),.42);
-  --lnlg-tint-strong:rgba(var(--bg-rgb),.62);
-  --lnlg-edge:rgba(var(--fg-rgb),.17);
-  --lnlg-shine:rgba(255,255,255,.80);
+:root[data-theme="light"][data-liquid-glass="true"]{
+ --lnlg-fill:rgba(255,255,255,.09);
+ --lnlg-rim:rgba(255,255,255,.42);
+ --lnlg-shine:rgba(255,255,255,.70);
+ --lnlg-under:rgba(0,0,0,.19);
+ --lnlg-text-shadow:0 1px 2px rgba(255,255,255,.48);
 }
-@supports (backdrop-filter:url("#lnGlassWide")){
-  :root:not(.mobile)[data-liquid-glass="true"]:not([data-motion="reduced"]):has(body[data-lite="0"]){
-    /* The short blur softens noise without hiding the lens displacement. */
-    --lnlg-wide:blur(1px) url("#lnGlassWide") saturate(1.30);
-    --lnlg-compact:blur(1px) url("#lnGlassCompact") saturate(1.24);
-  }
+:root[data-liquid-glass="true"] body :is(.topbar,.seek,.btns,.modes,#scFooter,.side,.menu,.card,.glass,.pill,.scm-player),
+:root[data-liquid-glass="true"] body #bgDlg .settingsShell{
+ background:var(--lnlg-fill)!important;
+ border:1px solid var(--lnlg-rim)!important;
+ box-shadow:inset 0 1px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.09),0 5px 24px var(--lnlg-under)!important;
+ -webkit-backdrop-filter:var(--lnlg-filter,none)!important;
+ backdrop-filter:var(--lnlg-filter,none)!important;
+ text-shadow:var(--lnlg-text-shadow);
 }
-/* Bounded, static lens areas rather than a filter on every song/button.
-   Existing active/primary color, text and icons stay unchanged. */
-:root:not(.mobile)[data-liquid-glass="true"] body :is(.topbar,.seek,.btns,.modes,#scFooter){
-  background:linear-gradient(155deg,rgba(255,255,255,.065),transparent 45%),var(--lnlg-tint)!important;
-  border:1px solid var(--lnlg-edge)!important;
-  box-shadow:inset 0 1.5px 0 var(--lnlg-shine),inset 0 -1px 0 rgba(255,255,255,.09),var(--lnlg-shadow)!important;
-  -webkit-backdrop-filter:var(--lnlg-wide);
-  backdrop-filter:var(--lnlg-wide);
-}
-:root:not(.mobile)[data-liquid-glass="true"] body .topbar{
-  border-radius:22px!important;
-  padding-left:10px;
-  padding-right:10px;
-}
-:root:not(.mobile)[data-liquid-glass="true"] body :is(.btns,.modes){
-  border-radius:999px!important;
-  -webkit-backdrop-filter:var(--lnlg-compact);
-  backdrop-filter:var(--lnlg-compact);
-}
+:root[data-liquid-glass="true"] body .topbar{border-radius:22px!important}
+:root:not(.mobile)[data-liquid-glass="true"] body .topbar{padding-inline:10px}
+:root[data-liquid-glass="true"] body :is(.btns,.modes){border-radius:999px!important}
 :root:not(.mobile)[data-liquid-glass="true"][data-ui-style="linea"] body :is(.btns,.modes){padding:4px 6px}
-:root:not(.mobile)[data-liquid-glass="true"] body .seek{
-  border-radius:22px!important;
-  box-sizing:border-box;
-  padding-inline:9px;
+:root[data-liquid-glass="true"] body .seek{border-radius:22px!important;box-sizing:border-box}
+:root:not(.mobile)[data-liquid-glass="true"] body .seek{padding-inline:9px}
+/* This is the backdrop of the dialog, not glass. A modest shade protects
+   contrast, without replacing the live image by an opaque or blurred layer. */
+:root[data-liquid-glass="true"] body .over,
+:root[data-liquid-glass="true"] body #bgDlg{
+ background:rgba(var(--shade-rgb),.27)!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
-:root:not(.mobile)[data-liquid-glass="true"] body :is(.side,.menu,.card:not(.settingsShell)){
-  background:var(--lnlg-tint-strong);
-  box-shadow:inset 0 1px 0 var(--lnlg-shine),0 10px 42px rgba(0,0,0,.16);
-  border-color:var(--lnlg-edge);
-  -webkit-backdrop-filter:blur(16px) saturate(1.24);
-  backdrop-filter:blur(16px) saturate(1.24);
+:root[data-liquid-glass="true"] body #bgDlg .settingsShell{
+ box-shadow:inset 0 1px 0 var(--lnlg-shine),0 20px 66px var(--lnlg-under)!important;
 }
-:root:not(.mobile)[data-liquid-glass="true"] body #bgDlg .settingsShell{
-  background:var(--lnlg-tint-strong);
-  box-shadow:inset 0 1px 0 var(--lnlg-shine),0 26px 76px rgba(0,0,0,.38);
-  border:1px solid var(--lnlg-edge);
-  /* Keep the settings legible and avoid layered distortions while editing. */
-  -webkit-backdrop-filter:blur(12px) saturate(1.15)!important;
-  backdrop-filter:blur(12px) saturate(1.15)!important;
+/* Controls retain their own accent/state, while dim labels have enough contrast.
+   Small text shadow is foreground paint, not a filter on text or its backdrop. */
+:root[data-liquid-glass="true"] body .settingsShell :is(.settingsTab,.small,.settingsGroup h4,.settingsGroup label,.settingsSub){text-shadow:var(--lnlg-text-shadow)}
+:root[data-liquid-glass="true"][data-ui-style="md3"] .app{background:color-mix(in srgb,var(--m3-surface) 16%,transparent)}
+:root[data-liquid-glass="true"][data-ui-style="md3"] .backdrop:not(.solid-on) .shade{
+ background:radial-gradient(120% 90% at 30% 40%,transparent,rgba(var(--shade-rgb),.20) 60%,rgba(var(--shade-rgb),.52)),rgba(var(--shade-rgb),.15)!important;opacity:1!important;
 }
-/* MD3 normally masks the track art almost completely with an opaque shade
-   and app surface. Restore a restrained adaptive background ONLY in glass. */
-:root:not(.mobile)[data-liquid-glass="true"][data-ui-style="md3"] .app{
-  background:color-mix(in srgb,var(--m3-surface) 28%,transparent);
-}
-:root:not(.mobile)[data-liquid-glass="true"][data-ui-style="md3"] .backdrop:not(.solid-on) .shade{
-  background:radial-gradient(120% 90% at 30% 40%,transparent,rgba(var(--shade-rgb),.24) 60%,rgba(var(--shade-rgb),.62)),rgba(var(--shade-rgb),.18)!important;
-  opacity:1!important;
-}
-:root:not(.mobile)[data-liquid-glass="true"][data-ui-style="md3"] body :is(.side,.menu,.card:not(.settingsShell)){
-  background:color-mix(in srgb,var(--m3-surface-container-low) 60%,transparent);
-}
-:root:not(.mobile)[data-liquid-glass="true"][data-ui-style="md3"] #bgDlg .settingsShell{
-  background:color-mix(in srgb,var(--m3-surface-container) 76%,transparent);
-}
-/* The widescreen SC layout normally hides the art layer altogether. */
 :root.sc-desktop[data-liquid-glass="true"] .backdrop{display:block!important;opacity:.38}
 :root.sc-desktop[data-liquid-glass="true"] body .topbar{inset:4px 8px auto;height:calc(var(--sc-head) - 4px);padding-inline:var(--sc-gutter)}
 :root.sc-desktop[data-liquid-glass="true"] body #scFooter{border-radius:18px 18px 0 0!important}
-/* SC's fixed transport controls overlap its footer, so applying a second
-   lens there would sample the footer instead of the scene. */
+/* Fixed SoundCloud transport controls overlap the footer: one material only. */
 :root.sc-desktop[data-liquid-glass="true"] body :is(.center,#scFooter)>:is(.btns,.modes,.seek){
-  background:transparent!important;border-color:transparent!important;box-shadow:none!important;
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
-/* Respect adaptive effects reduction: retain polished tinted surface and
-   rounded outline even when the GPU needs the refraction disabled. */
-:root:not(.mobile)[data-liquid-glass="true"] body[data-lite="2"] :is(.topbar,.seek,.btns,.modes,#scFooter,.side,.menu,.card){
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+/* Late, explicit fallback wins even against legacy style-specific blur rules.
+   Mobile/Lite keep clear tint and rim; the optical layer never spins up. */
+:root.mobile[data-liquid-glass="true"] body :is(.topbar,.seek,.btns,.modes,#scFooter,.side,.menu,.card,.glass,.pill,.scm-player),
+:root[data-liquid-glass="true"] body:is([data-lite="1"],[data-lite="2"]) :is(.topbar,.seek,.btns,.modes,#scFooter,.side,.menu,.card,.glass,.pill,.scm-player),
+:root.mobile[data-liquid-glass="true"] body #bgDlg .settingsShell,
+:root[data-liquid-glass="true"] body:is([data-lite="1"],[data-lite="2"]) #bgDlg .settingsShell{
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
 
-:root:not(.mobile)[data-liquid-glass="true"] body[data-lite="2"] #bgDlg .settingsShell{
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-}
+/* Opacity-animated ancestor layers retained with fill:both form backdrop roots.
+   Clear mode must sample the real scene rather than an isolated empty layer. */
+:root[data-liquid-glass="true"] body :is(.app,.over),
+:root[data-liquid-glass="true"] body #bgDlg .settingsShell{animation:none!important}
+
+/* SoundCloud's hero has a separate painted base underneath the waveform and
+   album. Round that base and only the matching outside album corners: the
+   waveform / controls remain unrestricted and the lower library is untouched. */
+:root.sc-desktop[data-liquid-glass="true"] .center::before{border-radius:22px}
+:root.sc-desktop[data-liquid-glass="true"] .center>.seek{border-radius:0 0 0 22px!important}
+:root.sc-desktop[data-liquid-glass="true"] .stage .cover{border-radius:0 22px 22px 0!important}

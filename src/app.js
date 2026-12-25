@@ -694,11 +694,7 @@ function observeSongImage(img, song) {
   songImageTargets.set(img, song); songImageObserver.observe(img);
 }
 let songRows = [], songRowsView = '', songRowsMeta = [], songRowsActive = null;
-function renderSongs() {
-  refreshCoverFlow();
-  const box = $('songs');
-  const keep = box.scrollTop;
-  const list = listOf(view);
+function visibleLibrarySongs(list = listOf(view)) {
   const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
   const shown = list.filter((s) => (!query || ((s.name || '') + ' ' + (s.artist || '')).toLowerCase().includes(query)) &&
     (source === 'all' || (source === 'local' ? !s.kind : !!s.kind)));
@@ -706,6 +702,15 @@ function renderSongs() {
     const key = settings.librarySort;
     shown.sort((a,b) => String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { numeric: true, sensitivity: 'base' }));
   }
+  return shown;
+}
+function renderSongs() {
+  refreshCoverFlow();
+  const box = $('songs');
+  const keep = box.scrollTop;
+  const list = listOf(view);
+  const source = view === 'feed' ? 'all' : (settings.librarySource || 'all');
+  const shown = visibleLibrarySongs(list);
   const meta = shown.map((s) => [s.name, s.artist, s.duration, !!s.feed, !!lyricsOf(s), !!s.lyrAuto].join('\u001f'));
   $('libraryListTitle').textContent = view === 'feed' ? 'Рекомендации' : (plById(view)?.name || 'Все песни');
   $('libraryCount').textContent = query || source !== 'all' ? shown.length + ' / ' + list.length : plural(list.length);
@@ -1256,6 +1261,7 @@ function applyPalette(song) {
 }
 let cfFocus=null,cfLastPlaying=null,cfPlaylistKey='';
 function cfCollection(){
+  if(window.scDesktopActive?.())return playableSongs(visibleLibrarySongs());
   const id=$('cfLibrary').value||'all';
   const text=$('cfFind').value.trim().toLocaleLowerCase();
   return playableSongs(listOf(id)).filter(song=>!text||((song.name||'')+' '+(song.artist||'')).toLocaleLowerCase().includes(text));
@@ -1276,7 +1282,7 @@ function refreshCoverFlow(){
   const q=on?cfCollection():[];
   if(cur!==cfLastPlaying){cfLastPlaying=cur;if(q.some(s=>s.id===cur?.id))cfFocus=cur;}
   if(!q.some(s=>s.id===cfFocus?.id))cfFocus=q.find(s=>s.id===cur?.id)||q[0]||null;
-  const active=on&&cur?.kind!=='yt';
+  const active=on&&(window.scDesktopActive?.()||cur?.kind!=='yt');
   window.lnCoverFlow.render(cfFocus,q,active,cur);
   document.documentElement.dataset.cfBrowsing=String(!!(active&&cfFocus&&cur&&cfFocus.id!==cur.id));
   document.documentElement.dataset.cfEmpty=String(on&&!q.length);
@@ -2552,6 +2558,7 @@ function applyAppearance() {
   root.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   root.dataset.motionCraft=String(settings.motionCraft!==false);
   window.LNMotionCraft?.sync(document);
+  window.LNClearGlass?.sync(document);
   const ranges = { '--cover-angle': settings.coverAngle+'deg', '--cover-scale': settings.coverScale/100, '--cover-radius': settings.coverRound+'px', '--lyric-blur': settings.lyricBlur+'px', '--lyric-dim': settings.lyricDim/100, '--library-width': settings.libraryWidth+'px' };
   for (const [k,v] of Object.entries(ranges)) root.style.setProperty(k,v);
   const base = cur || { id: 'linea', pal: ['#b3a5e8','#8b8b95','#b9b9c2'] };
@@ -2722,7 +2729,7 @@ Promise.all(Object.keys(fontPack).map(async key=>{
 })).then(()=>{applyAppearance();refreshPackStatus();});
 
 systemMotion.addEventListener('change', applyAppearance);
-function syncMotionVisibility(){document.documentElement.dataset.motionHidden=String(document.hidden);if(document.hidden)window.LNMotionCraft?.sync(document);}
+function syncMotionVisibility(){document.documentElement.dataset.motionHidden=String(document.hidden);if(document.hidden)window.LNMotionCraft?.sync(document);window.LNClearGlass?.sync(document);}
 document.addEventListener('visibilitychange',syncMotionVisibility);syncMotionVisibility();
 const fgRGB = () => getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb').trim() || '246,245,250';
 function applyTheme() {
@@ -2883,6 +2890,7 @@ let frameLast = 0, visualLast = 0, kickS = '', lastSeekValue = -1, lastSeekPos =
 function liteSet(v) {
   lite = v; store.set('ln.lite', v); document.body.dataset.lite = v;
   window.LNMotionCraft?.sync(document);
+  window.LNClearGlass?.sync(document);
   fxResize(); applyBg();
 }
 function frame(now) {
@@ -3218,7 +3226,7 @@ window.lnCoverFlow=LnCoverFlow.create({
   select:song=>{
     if(!song)return;
     if(song===cur){toggle();return;}
-    ctx=$('cfLibrary').value||'all';
+    ctx=window.scDesktopActive?.()?view:($('cfLibrary').value||'all');
     const n=manualQueue.findIndex(s=>s.id===song.id);if(n>=0)manualQueue.splice(n,1);
     pushHist();load(song,true);
   },

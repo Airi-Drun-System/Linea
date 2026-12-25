@@ -53,7 +53,9 @@
     }
     function render(song,queue,on,playing) {
       enabled=!!(on&&song);
-      stage.classList.toggle('cf-active',enabled);host.hidden=!enabled;
+      const inLibrary=host.parentElement!==stage;
+      stage.classList.toggle('cf-active',enabled&&!inLibrary);host.hidden=!(enabled||(on&&inLibrary));
+      host.classList.toggle('cf-empty',!enabled&&on&&inLibrary);
       if(!enabled){globalThis.LNMotionCraft?.resetCard(scene.ownerDocument);for(const entry of nodes.values())entry.button.remove();nodes.clear();slots=[];current=null;return;}
       const activeChanged=current?.id!==song.id;current=song;
       if(activeChanged)globalThis.LNMotionCraft?.resetCard(scene.ownerDocument);
