@@ -1,6 +1,6 @@
 //! Local, bounded-memory PCM transport. No network, no stable library writes.
 use std::{fs::File, io::{self, Read, Seek, SeekFrom}, path::{Path, PathBuf}};
-const MAX_FRAMES: usize=4096;
+pub(crate) const MAX_FRAMES: usize=4096;
 const MAX_TRACKS:usize=64;
 const MAX_CHUNKS:usize=4096;
 fn invalid(s:&'static str)->io::Error{io::Error::new(io::ErrorKind::InvalidData,s)}
@@ -85,20 +85,34 @@ impl<R:Read+Seek> Wav<R>{
 #[derive(Clone,Copy,Debug,Eq,PartialEq)]
 #[repr(i64)]
 pub enum State{Empty=0,Paused=1,Playing=2,Draining=3,Ended=4,Error=5}
-pub struct Player{queue:Vec<PathBuf>,index:usize,decoder:Option<Wav<File>>,state:State,rendered:u64}
+enum Backend{Wav(Wav<File>),Compressed(crate::compressed::Compressed)}
+impl Backend{
+    fn open(path:&Path)->io::Result<Self>{
+        let mut f=File::open(path)?;
+        let mut h=[0;12];f.read_exact(&mut h)?;f.seek(SeekFrom::Start(0))?;
+        if &h[..4]==b"RIFF"&&&h[8..]==b"WAVE"{return Ok(Self::Wav(Wav::new(f)?));}
+        drop(f);Ok(Self::Compressed(crate::compressed::Compressed::open(path)?))
+    }
+    fn format(&self)->Format{match self{Self::Wav(w)=>w.format(),Self::Compressed(c)=>c.format()}}
+    fn position(&self)->u64{match self{Self::Wav(w)=>w.position(),Self::Compressed(c)=>c.position()}}
+    fn is_eof(&self)->bool{match self{Self::Wav(w)=>w.position()==w.format().frames,Self::Compressed(c)=>c.is_eof()}}
+    fn seek_frame(&mut self,frame:u64)->io::Result<u64>{match self{Self::Wav(w)=>w.seek_frame(frame),Self::Compressed(c)=>c.seek_frame(frame)}}
+    fn read_pcm(&mut self,frames:usize)->io::Result<Vec<i16>>{match self{Self::Wav(w)=>w.read_pcm(frames),Self::Compressed(c)=>c.read_pcm(frames)}}
+}
+pub struct Player{queue:Vec<PathBuf>,index:usize,decoder:Option<Backend>,state:State,rendered:u64}
 impl Default for Player{fn default()->Self{Self{queue:vec![],index:0,decoder:None,state:State::Empty,rendered:0}}}
 impl Player{
     pub fn clear(&mut self){*self=Self::default();}
     pub fn append(&mut self,path:&Path)->io::Result<()>{
         if self.queue.len()>=MAX_TRACKS{return Err(invalid("queue limit"));}
-        let wav=Wav::new(File::open(path)?)?;
+        let wav=Backend::open(path)?;
         self.queue.push(path.to_owned());
         if self.decoder.is_none(){self.index=self.queue.len()-1;self.decoder=Some(wav);self.state=State::Paused;self.rendered=0;}
         Ok(())
     }
     pub fn select(&mut self,index:usize)->io::Result<()>{
         let p=self.queue.get(index).ok_or_else(||invalid("queue bounds"))?;
-        let wav=Wav::new(File::open(p)?)?;
+        let wav=Backend::open(p)?;
         self.decoder=Some(wav);self.state=State::Paused;self.index=index;self.rendered=0;Ok(())
     }
     pub fn step(&mut self,d:i32)->io::Result<bool>{
@@ -110,21 +124,21 @@ impl Player{
         let wav=self.decoder.as_mut().ok_or_else(||invalid("no local track"))?;
         if self.state==State::Error{return Err(invalid("decoder failed"));}
         if self.state==State::Ended{wav.seek_frame(0)?;self.rendered=0;}
-        self.state=if wav.position()==wav.format().frames{State::Draining}else{State::Playing};Ok(())
+        self.state=if wav.is_eof(){State::Draining}else{State::Playing};Ok(())
     }
     pub fn pause(&mut self){if matches!(self.state,State::Playing|State::Draining){self.state=State::Paused;}}
     pub fn seek(&mut self,frame:u64)->io::Result<u64>{
         let wav=self.decoder.as_mut().ok_or_else(||invalid("no local track"))?;
         let remain_playing=matches!(self.state,State::Playing|State::Draining);
         self.rendered=wav.seek_frame(frame)?;
-        self.state=if remain_playing{if self.rendered==wav.format().frames{State::Draining}else{State::Playing}}else{State::Paused};
+        self.state=if remain_playing{if wav.is_eof(){State::Draining}else{State::Playing}}else{State::Paused};
         Ok(self.rendered)
     }
     pub fn pull(&mut self,frames:usize)->io::Result<Vec<i16>>{
         if self.state!=State::Playing{return Ok(vec![]);}
         let wav=self.decoder.as_mut().ok_or_else(||invalid("no local track"))?;
         match wav.read_pcm(frames){
-            Ok(pcm)=>{if wav.position()==wav.format().frames{self.state=State::Draining;}Ok(pcm)}
+            Ok(pcm)=>{if wav.is_eof(){self.state=State::Draining;}Ok(pcm)}
             Err(e)=>{self.state=State::Error;Err(e)}
         }
     }
@@ -186,4 +200,19 @@ fn wave(rate:u32,ch:u16,bits:u16,tag:u16,data:&[u8])->Vec<u8>{
     assert!(p.step(1).unwrap());assert_eq!(p.snapshot(),[48000,2,2,0,0,1,1,2]);p.play().unwrap();assert_eq!(p.pull(1).unwrap(),[5,6]);assert!(!p.step(1).unwrap());
     p.clear();std::fs::remove_dir_all(root).unwrap();
 }
+#[test]fn mixed_queue_and_compressed_drain(){
+    let base=Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut p=Player::default();for n in ["probe.wav","probe.mp3","probe.flac","probe.m4a"]{p.append(&base.join(n)).unwrap();}
+    for i in 0..4{
+        p.select(i).unwrap();p.play().unwrap();
+        let mut frames=0u64;while p.snapshot()[5]==2{
+            let out=p.pull(MAX_FRAMES).unwrap();frames+=out.len() as u64;
+            assert!(frames<20000);
+        }
+        assert_eq!(p.snapshot()[5],3);assert_eq!(p.snapshot()[2],frames as i64);
+        p.report_rendered(frames-1);assert_eq!(p.snapshot()[5],3);
+        p.report_rendered(frames);assert_eq!(p.snapshot()[5],4);
+    }
+}
+
 }

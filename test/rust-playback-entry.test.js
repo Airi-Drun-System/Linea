@@ -1,7 +1,7 @@
 'use strict';
 const {readFileSync}=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const src=readFileSync('src/mobile.js','utf8'), appSrc=readFileSync('src/app.js','utf8');
-function setup({preview=true,version='0.0.2-rustlab',available=true,prepared=true,failed=false}={}){
+function setup({preview=true,version='0.0.3-rustlab',available=true,prepared=true,failed=false}={}){
   const counters={opens:0,prepares:0,media:0,updates:0},listeners={},domEvents={};
   const make=()=>({children:[],events:{},append(...x){this.children.push(...x)},addEventListener(n,f){this.events[n]=f},textContent:'',disabled:false});
   const identity=make();
@@ -19,6 +19,7 @@ function setup({preview=true,version='0.0.2-rustlab',available=true,prepared=tru
 async function main(){
   assert.equal(setup({preview:false}).btn,undefined);
   assert.equal(setup({version:'0.0.1-rustlab'}).btn,undefined);
+  assert(setup({version:'0.0.2-rustlab'}).btn);
   const missing=setup({available:false});await new Promise(setImmediate);assert.equal(missing.btn.disabled,true);
   const good=setup();await new Promise(setImmediate);assert.equal(good.btn.disabled,false);
   await good.btn.events.click();assert.equal(good.window.lnRustPlaybackActive,true);assert.equal(good.counters.prepares,1);assert.equal(good.counters.opens,1);

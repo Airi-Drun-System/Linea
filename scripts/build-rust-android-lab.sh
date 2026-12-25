@@ -9,7 +9,7 @@ test ! -e android || { echo 'Refusing to modify existing Android project; use a 
 : "${ANDROID_NDK_HOME:?Android NDK required}"
 command -v cargo >/dev/null; command -v rustup >/dev/null
 unset LN_KEYSTORE
-export LN_VERSION=0.0.2-rustlab LN_BUILD=2 LN_PREVIEW=true
+export LN_VERSION=0.0.3-rustlab LN_BUILD=3 LN_PREVIEW=true
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) host=linux-x86_64;;
   Darwin-x86_64|Darwin-arm64) host=darwin-x86_64;;

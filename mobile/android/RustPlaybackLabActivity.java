@@ -48,7 +48,7 @@ public class RustPlaybackLabActivity extends Activity {
         if(Build.VERSION.SDK_INT<23||!RustPlayback.AVAILABLE){state.setText("Rust library unavailable. Return to normal Linea.");setContentView(panel);return;}
         folder=new File(getCacheDir(),"rust_playback_lab");if(!folder.exists()&&!folder.mkdirs()){state.setText("Cannot create isolated scratch directory");setContentView(panel);return;}
         try{engine=new RustPlayback(this,this::update);}catch(LinkageError|RuntimeException ex){state.setText("Rust init: "+ex.getMessage());setContentView(panel);return;}
-        add(panel,"Добавить тестовый WAV",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE),PICK));
+        add(panel,"Добавить WAV / MP3 / FLAC / M4A",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE),PICK));
         add(panel,"Сгенерировать тестовый сигнал",()->enqueue(null));
         LinearLayout buttons=new LinearLayout(this);panel.addView(buttons);
         add(buttons,"Назад",()->engine.step(-1));add(buttons,"Играть",()->engine.play());add(buttons,"Пауза",()->engine.pause());add(buttons,"Дальше",()->engine.step(1));
@@ -76,7 +76,7 @@ public class RustPlaybackLabActivity extends Activity {
             if(files.size()>=MAX_FILES){runOnUiThread(()->state.setText("Лимит тестовой очереди"));return;}
             File f=null;
             try{
-                f=File.createTempFile("track-",".wav",folder);
+                f=File.createTempFile("track-",".audio",folder);
                 if(uri==null)tone(f);
                 else try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new BufferedOutputStream(new FileOutputStream(f))){
                     if(in==null)throw new IOException("No document stream");
@@ -85,7 +85,7 @@ public class RustPlaybackLabActivity extends Activity {
                     if(!alive)throw new IOException("Activity closed");
                 }
                 if(!alive){f.delete();return;}files.add(f);
-                engine.append(f,uri==null?"Synthetic tone 440 Hz":"Local test WAV "+files.size());
+                engine.append(f,uri==null?"Synthetic tone 440 Hz":"Local test audio "+files.size());
             }catch(Exception ex){if(f!=null)f.delete();runOnUiThread(()->{if(alive)state.setText(ex.getMessage());});}
         });
     }

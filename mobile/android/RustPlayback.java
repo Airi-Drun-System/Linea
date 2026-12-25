@@ -66,7 +66,7 @@ final class RustPlayback {
         session.setActive(true);work.post(()->refresh(""));
     }
     void append(File file,String title){if(!closed)work.post(()->{
-        if(nativeAppend(handle,file.getAbsolutePath())){titles.add(title);refresh("");}else refresh("Rust: неподдерживаемый или повреждённый WAV");
+        if(nativeAppend(handle,file.getAbsolutePath())){titles.add(title);refresh("");}else refresh("Rust: неподдерживаемый или повреждённый аудиофайл");
     });}
     void play(){if(!closed)work.post(this::playInternal);}
     void pause(){if(!closed)work.post(this::pauseInternal);}

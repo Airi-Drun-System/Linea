@@ -31,9 +31,10 @@
   syncSystemBars(true);
   const BUILD = window.LN_BUILD || 0; // номер сборки, его вписывает сборка APK (build.js)
   const PREVIEW = window.LN_PREVIEW === true;
-  const RUST_PLAYBACK = PREVIEW && window.LN_VERSION === '0.0.2-rustlab';
+  const RUST_PLAYBACK = PREVIEW && /^0[.]0[.][23]-rustlab$/.test(window.LN_VERSION || '');
+  const RUST_COMPRESSED = RUST_PLAYBACK && window.LN_VERSION === '0.0.3-rustlab';
   let rustStatusMarker = null, rustRuns = 0, rustPlaybackOpening = false;
-  if (PREVIEW && /^0[.]0[.][12]-rustlab$/.test(window.LN_VERSION || '')) {
+  if (PREVIEW && /^0[.]0[.][123]-rustlab$/.test(window.LN_VERSION || '')) {
     const identity = document.getElementById?.('verTxt')?.parentElement;
     if (identity) {
       rustStatusMarker = document.createElement('div');
@@ -45,7 +46,7 @@
         btn.type='button';btn.className='chipB';btn.id='rustPlaybackLab';
         btn.textContent='Открыть Rust Playback Lab';btn.disabled=true;
         const note=document.createElement('div');note.className='small';
-        note.textContent='Локальный тест WAV · не заменяет обычный плеер';
+        note.textContent=RUST_COMPRESSED ? 'Локальный тест WAV / MP3 / FLAC / M4A · отдельно от обычного плеера' : 'Локальный тест WAV · не заменяет обычный плеер';
         identity.append(note,btn);
         Promise.resolve(L.rustPlaybackState?.()).then(s=>{
           btn.disabled=!(s?.available===true);
@@ -59,7 +60,7 @@
               throw Error('Останови онлайн-трек: для теста выбери локальную песню или пустой плеер');
             }
             await L.openRustPlayback();
-            note.textContent='Native Playback: тестовый WAV';
+            note.textContent=RUST_COMPRESSED ? 'Native Playback: WAV / MP3 / FLAC / M4A' : 'Native Playback: тестовый WAV';
           }catch(error){
             window.lnRustPlaybackActive=false;
             note.textContent=String(error?.message||'Не удалось открыть Rust Playback Lab');
@@ -68,7 +69,7 @@
         });
         L.addListener?.('rustPlaybackClosed',()=>{
           window.lnRustPlaybackActive=false;btn.disabled=false;
-          note.textContent='Локальный тест WAV · не заменяет обычный плеер';
+          note.textContent=RUST_COMPRESSED ? 'Локальный тест WAV / MP3 / FLAC / M4A · отдельно от обычного плеера' : 'Локальный тест WAV · не заменяет обычный плеер';
         });
         document.addEventListener('visibilitychange',()=>{
           if(document.hidden||rustPlaybackOpening||!window.lnRustPlaybackActive)return;
