@@ -235,7 +235,7 @@ function netMeta(m) {
   if (s.noName && m.title) { Object.assign(s, splitTitle(m.title, m.artist)); delete s.noName; ch = true; showSong(); }
   if (ch) { saveSong(s); renderSongs(); msPush(); }
   // у треков из плейлиста слова ищем, когда они впервые заиграли, а не все сразу
-  if (!s.lyrBlocked && !lyricsOf(s) && (ch || !s.lyrTried)) { s.lyrTried = true; findLyrics(s, true); }
+  if (settings.lyricsEnabled!==false && !s.lyrBlocked && !lyricsOf(s) && (ch || !s.lyrTried)) { s.lyrTried = true; findLyrics(s, true); }
 }
 // список треков плейлиста через невидимый плеер в мостике. Мостик перезапускается, когда закрыли окно сайта, —
 // тогда запрос шлётся заново (onBrowseClosed); а если мостик так и не ответил, экран загрузки не должен висеть вечно
@@ -1529,7 +1529,7 @@ let lineIdx = -2, sungN = -1, lyricFillCache = [], editing = false, sync = null,
 let lyricLayoutDirty=true;
 const searching = new Map();
 let lyricDialogSong=null, lyricDialogGeneration=0;
-const lyricsVisible=s=>!!s&&!s.lyrHidden;
+const lyricsVisible=s=>!!s&&settings.lyricsEnabled!==false;
 function invalidateLyrics(song){searching.delete(song.id);}
 function resetLyrics(song){
   if(!song)return;
@@ -1547,14 +1547,15 @@ function renderLines() {
   $('lyr').classList.toggle('syncing', !!sync);
   // в центре либо слова, либо обложка; кнопка «Слова» переключает
   $('stage').classList.toggle('hasTrack', !!cur);
-  $('stage').classList.toggle('noLyrics', lyricsVisible(cur)&&!lines.length);
-  $('stage').classList.toggle('lyrOn', lines.length>0&&(!!sync||lyricsVisible(cur)));
-  $('lyr').hidden=!(lines.length>0&&(!!sync||lyricsVisible(cur)));
-  $('lyrFindEmpty').hidden=false;
+  const showLyrics=lines.some(l=>String(l.text||'').trim());
+  $('stage').classList.remove('noLyrics');
+  $('stage').classList.toggle('lyrOn', showLyrics);
+  $('lyr').hidden=!showLyrics;
+  $('lyrFindEmpty').hidden=true;
   $('lyrBtn').hidden=!cur;
   $('lyrTools').hidden=!cur;
-  $('lyrBtn').ariaPressed=String(lyricsVisible(cur)&&!!lyricsOf(cur));
-  $('lyrBtn').title=lyricsOf(cur)?(lyricsVisible(cur)?'Скрыть слова':'Показать слова'):'Найти или добавить слова';
+  $('lyrBtn').ariaPressed=String(settings.lyricsEnabled!==false);
+  $('lyrBtn').title=settings.lyricsEnabled!==false?'Выключить отображение слов для всех песен':'Включить отображение слов для всех песен';
   $('findLrc').hidden = !window.lnApp;
   $('offs').hidden = !lyricsOf(cur) || !!sync;
   $('lyrFix').hidden = !(cur && cur.lyrAuto && lyricsOf(cur)) || !!sync;
@@ -1618,7 +1619,7 @@ function editLine(el, l) {
 }
 // слова с таймингами — с lrclib.net (только в программе для Windows)
 async function findLyrics(song,quiet,q){
-  if(!song||!window.lnApp?.findLyrics||(quiet&&(song.lyrBlocked||searching.has(song.id))))return false;
+  if(!song||!window.lnApp?.findLyrics||(quiet&&(settings.lyricsEnabled===false||song.lyrBlocked||searching.has(song.id))))return false;
   const token={};searching.set(song.id,token);
   try{
     const r=await window.lnApp.findLyrics(Object.assign({title:song.name,artist:song.artist||'',duration:Math.round(song.duration/1000)},q));
@@ -2979,8 +2980,8 @@ document.querySelectorAll('[data-win]').forEach((b) => b.addEventListener('click
 if (!(window.lnApp && window.lnApp.win)) document.querySelector('.winBtns').hidden = true;
 $('lyrBtn').addEventListener('click',()=>{
   if(!cur)return;
-  if(!lyricsOf(cur)){findOpen();return;}
-  cur.lyrHidden=!cur.lyrHidden;saveSong(cur);renderLines();
+  settings.lyricsEnabled=settings.lyricsEnabled===false;saveSettings();
+  renderLines();
 });
 // кнопка, нажатая мышью, не держит фокус: пробел остаётся паузой
 addEventListener('mouseup', (e) => { const b = e.target.closest && e.target.closest('button,input[type=range]'); if (b) b.blur(); });
