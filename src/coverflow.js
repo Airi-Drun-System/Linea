@@ -24,20 +24,21 @@
     }
     return out.sort((a,b)=>a.offset-b.offset);
   }
-  function create({stage,host,art,select,canSelect,toggle}) {
+  function create({stage,host,art,select,browse,menu,canSelect}) {
     const scene=host.querySelector('.cf-scene'), track=host.querySelector('.cf-track');
     const name=host.querySelector('.cf-name'), artist=host.querySelector('.cf-artist');
     const count=host.querySelector('.cf-count'), prev=host.querySelector('.cf-prev'), next=host.querySelector('.cf-next');
     const nodes=new Map();let slots=[],enabled=false,current=null,gesture=null,ignoreClick=0,lastWheel=0,serial=0;
     const find=d=>slots.find(s=>s.offset===d)||slots.filter(s=>Math.sign(s.offset)===d).sort((a,b)=>Math.abs(a.offset)-Math.abs(b.offset))[0]||(slots.length===2?slots.find(s=>s.offset!==0):null);
-    const pick=d=>{if(!enabled||!canSelect())return;const s=find(d);if(s)select(s.song);};
+    const pick=d=>{if(!enabled||!canSelect())return;const s=find(d);if(s)browse(s.song);};
     function make(song) {
       const button=document.createElement('button');button.type='button';button.className='cf-card';
       const img=document.createElement('img');img.alt='';img.draggable=false;img.decoding='async';button.append(img);
       const entry={button,img,song,revision:0,artKey:''};
       button.addEventListener('click',()=>{if(Date.now()<ignoreClick||!enabled||!canSelect())return;
-        if(entry.song.id===current?.id)toggle();else select(entry.song);
+        select(entry.song);
       });
+      button.addEventListener('contextmenu',e=>{e.preventDefault();if(enabled&&canSelect())menu(entry.song,e.clientX,e.clientY);});
       return entry;
     }
     function ensureArt(entry) {
@@ -48,7 +49,7 @@
       if(song.imgUrl)set(song.imgUrl);
       else Promise.resolve(art(song)).then(()=>set(song.imgUrl)).catch(()=>{});
     }
-    function render(song,queue,on) {
+    function render(song,queue,on,playing) {
       enabled=!!(on&&song);
       stage.classList.toggle('cf-active',enabled);host.hidden=!enabled;
       if(!enabled){for(const entry of nodes.values())entry.button.remove();nodes.clear();slots=[];current=null;return;}
@@ -67,8 +68,9 @@
         entry.button.style.setProperty('--cf-abs',String(Math.abs(d)));
         entry.button.style.setProperty('--cf-turn',String(d===0?0:Math.sign(d)*-37));
         entry.button.style.zIndex=String(10-Math.abs(d));
-        entry.button.setAttribute('aria-label',(d===0?'Воспроизвести или поставить на паузу: ':'Включить: ')+s.song.name);
+        entry.button.setAttribute('aria-label',(s.song.id===playing?.id?'Воспроизвести или поставить на паузу: ':'Включить: ')+s.song.name);
         entry.button.setAttribute('aria-current',d===0?'true':'false');
+        entry.button.classList.toggle('cf-playing',s.song.id===playing?.id);
         if(d===0)entry.button.setAttribute('title',s.song.name+' — '+(s.song.artist||''));
         else entry.button.title=s.song.name;
         ensureArt(entry);
@@ -77,7 +79,7 @@
         }
       }
       name.textContent=song.name||'Без названия';artist.textContent=song.artist||'Неизвестный исполнитель';
-      count.textContent=slots.length>1?'Листай обложки':'Одна песня в очереди';
+      count.textContent=queue.length+' '+(queue.length===1?'песня':'треков')+' · нажми на обложку';
       prev.disabled=!find(-1);next.disabled=!find(1);
     }
     prev.addEventListener('click',()=>pick(-1));next.addEventListener('click',()=>pick(1));

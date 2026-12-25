@@ -81,7 +81,7 @@
     }
     function round(x,y,w,h,r,col){g.fillStyle=col;g.beginPath();g.roundRect(x,y,Math.max(.1,w),Math.max(.1,h),Math.max(0,Math.min(r,w/2,h/2)));g.fill();}
     function stroke(x1,y1,x2,y2,c,w=1){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();}
-    function text(s,x,y,c='#f3f5ff',size=11,align='left',weight='500'){g.font=weight+' '+size+'px "Segoe UI",sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;g.fillText(s,x,y);}
+    function text(s,x,y,c='#f3f5ff',size=11,align='left',weight='500',lyrics=false){const css=getComputedStyle(root),family=css.getPropertyValue(lyrics?'--lyric-font':'--ui').trim()||'system-ui,sans-serif';g.font=(lyrics?css.getPropertyValue('--lyric-weight').trim()||weight:weight)+' '+size+'px '+family;g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;g.fillText(s,x,y);}
     function artwork(x,y,w,h,r=7,phase=0){
       g.save();g.beginPath();g.roundRect(x,y,w,h,Math.min(r,w*.48,h*.48));g.clip();
       const a=g.createLinearGradient(x,y,x+w,y+h);a.addColorStop(0,'#22293e');a.addColorStop(.48,'#7765ad');a.addColorStop(1,'#eea76f');g.fillStyle=a;g.fillRect(x,y,w,h);
@@ -135,11 +135,11 @@
       const lines=['Предыдущая строка','Выбранная строка','Следующая строка','Текст ниже'];
       for(let i=0;i<4;i++){
         g.save();const y=height*.19+i*height*.205;
-        if(i!==1){g.filter='blur('+blur.toFixed(1)+'px)';text(lines[i],x,y,'rgba(237,239,250,'+clamp(dim+(i===0?.1:0),0,1)+')',size,alignMode);}
+        if(i!==1){g.filter='blur('+blur.toFixed(1)+'px)';text(lines[i],x,y,'rgba(237,239,250,'+clamp(dim+(i===0?.1:0),0,1)+')',size,alignMode,'500',true);}
         else{
           const color=id('tx1')?.value&&choice('#txMode button.on','t','plain')!=='plain'?cssColor(id('tx1').value,'#fff'):'#fff';
           const wave=active==='lyricMotion'&&!reduced()&&id('lyricMotion')?.value==='flow'?Math.sin(t*3)*.6:0;
-          text(lines[i],x,y+wave,color,size*1.22,alignMode,'700');round(width*.33,y+size*.9,width*.34,2,1,accent());
+          text(lines[i],x,y+wave,color,size*1.22,alignMode,'700',true);round(width*.33,y+size*.9,width*.34,2,1,accent());
         }g.restore();
       }
     }

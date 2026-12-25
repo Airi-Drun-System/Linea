@@ -616,8 +616,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 :root[data-motion="reduced"] .ln.on{transform:none}
 .typePreview{display:grid;gap:8px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--glass);overflow:hidden}
 .typePreview small{font:500 11px var(--ui);color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
-.typePreview strong{font-family:var(--lyric-font);font-weight:var(--lyric-weight);line-height:var(--lyric-leading);letter-spacing:var(--lyric-spacing);font-size:clamp(20px,3vw,30px);overflow-wrap:anywhere}
-.typePreview span{font-family:var(--lyric-font);font-weight:var(--lyric-weight);font-size:16px;opacity:.48;line-height:var(--lyric-leading)}
+.typePreview strong{font-family:var(--ui);font-weight:700;line-height:1.25;letter-spacing:-.02em;font-size:clamp(20px,3vw,30px);overflow-wrap:anywhere}
+.typePreview span{font-family:var(--lyric-font);font-weight:var(--lyric-weight);font-size:18px;color:var(--fg);line-height:var(--lyric-leading);letter-spacing:var(--lyric-spacing)}
+.typePreview small:not(:first-child){margin-top:7px}
 
 
 /* User font collection: bundled file if supplied by the owner, or installed local font. */
@@ -687,7 +688,12 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
   <header class="topbar">
     <button class="brandBtn" id="libBtn" title="Мои песни"><img src="sc-brand.png" alt=""><span>Linea</span></button>
     <div class="topContext"><span>Сейчас играет</span><small id="sourceText">Музыка и тексты</small></div>
-    <span class="grow"></span>
+    <div id="cfLibraryTools" class="cf-library-tools" aria-label="Медиатека 3D">
+      <select id="cfLibrary" aria-label="Плейлист"><option value="all">Все песни</option></select>
+      <input id="cfFind" type="search" placeholder="Поиск по медиатеке" aria-label="Поиск по медиатеке">
+      <button type="button" id="cfAdd" title="Добавить песни" aria-label="Добавить песни">+</button>
+      <button type="button" id="cfLink" title="Добавить по ссылке" aria-label="Добавить по ссылке"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6l2-2"/></svg></button>
+    </div><span class="grow"></span>
     <button class="iconBtn" id="coverFlowToggle" aria-label="3D-карусель" aria-pressed="false" title="3D-карусель обложек"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="5" width="10" height="14" rx="2"/><path d="M5 7 2 8v8l3 1m14-10 3 1v8l-3 1"/></svg></button>
     <button class="iconBtn" id="searchBtn" aria-label="Поиск" title="Найти песню (Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
     <button class="iconBtn" id="queueBtn" aria-label="Очередь" title="Очередь воспроизведения"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h13v2H3zm0 6h9v2H3zm12-3 7 4-7 4z"/></svg></button>
@@ -811,7 +817,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Ширина медиатеки<b id="libraryWidthV"></b></span><input type="range" id="libraryWidth" min="280" max="400" step="10"></label>
 <label class="chk"><input type="checkbox" id="coverPulse"><span></span>Обложка реагирует на бас</label><label class="chk"><input type="checkbox" id="vinylCovers"><span></span>Виниловые пластинки вместо обложек</label><label class="chk"><input type="checkbox" id="vinyl3d"><span></span>Настоящая 3D-пластинка (WebGL)</label><label class="chk"><input type="checkbox" id="liquidGlass"><span></span>Liquid Glass (преломление стекла)</label><p class="small">В полном режиме — оптическое преломление фона; при упрощении эффектов или без поддержки фильтра — матовое стекло.</p>
 </div><div class="settingsGroup"><h4>Текст и полоса воспроизведения</h4>
-<div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Предпросмотр</small><strong>Музыка меняет всё</strong><span>Пусть этот момент останется</span></div>
+<div class="typePreview" aria-label="Предпросмотр шрифтов"><small>Шрифт интерфейса</small><strong>Музыка меняет всё</strong><small>Шрифт текста песен</small><span>Пусть этот момент останется</span></div>
 <label class="field">Шрифт интерфейса<select id="uiFont"><option value="rounded">Nunito Black · округлый</option><option value="neo">Neo Sans Pro Medium</option><option value="system">Современный системный</option><option value="onest">Onest</option><option value="classic">Классический Linea</option><option value="custom">Свой шрифт</option></select></label>
 <label class="field">Шрифт текста песен<select id="lyricFont"><option value="rounded">Nunito Black · округлый</option><option value="code">Code Pro Bold</option><option value="rotonda">Rotonda Bold</option><option value="codeblack">Code Pro Black</option><option value="vag">VAG World Bold</option><option value="neo">Neo Sans Pro Medium</option><option value="onest">Onest · мягкий</option><option value="system">Системный · чистый</option><option value="serif">Georgia · кинематографичный</option><option value="bold">Onest · жирный</option><option value="custom">Свой шрифт</option></select></label>
 <div class="localFonts"><button class="chipB" id="importFontPack" type="button" style="grid-column:1/-1">Загрузить набор шрифтов</button><input id="fontPackFiles" type="file" accept=".ttf,.otf" multiple hidden><p id="fontPackStatus" class="small" role="status">Проверка наличия шрифтов…</p>

@@ -33,6 +33,13 @@ assert.match(html, /id="lyricFont"><option value="rounded"/);
 assert.match(html, /href="rounded-typography.css"/);
 assert.match(overlay, /href="rounded-typography.css"/);
 assert.match(css, /data-ui-font="rounded"/);
+assert.match(html, /\.typePreview strong\{font-family:var\(--ui\)/);
+assert.match(html, /\.typePreview span\{font-family:var\(--lyric-font\)/);
+assert.match(html, /<small>Шрифт интерфейса<\/small><strong>Музыка меняет всё<\/strong><small>Шрифт текста песен<\/small>/);
+assert.match(css, /data-ui-font="neo"\]\{--ui:"Linea Imported Neo"[^}]+!important/);
+assert.match(css, /data-lyric-font\]\.sc-desktop \.stage \.lyr \.ln\{font-family:var\(--lyric-font\)!important/);
+assert.match(app, /Дополнительный набор: /);
+assert.match(app, /Без исходных файлов используется Onest/);
 for (const w of [700,800,900]) {
   const file = fs.readFileSync(path.join(root, 'src/fonts', 'nunito-'+w+'.ttf'));
   assert.ok(file.length > 10000);
