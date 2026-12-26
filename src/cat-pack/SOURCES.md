@@ -12,3 +12,10 @@ All five final sprites are AI-assisted background removals of actual source imag
 Official family account: https://www.instagram.com/mugimeshi323/ (Komugi, Komaru, Cocoa). No public redistribution/commercial reuse license was established for these five source photos; No license to underlying images is claimed by this project.
 
 Method: individual OpenAI imagegen background-extraction edits instructed to retain pose, face, markings, original photo look and remove surrounding objects only; outputs downsampled losslessly encoded RGBA PNG for compact game sprites. No music/audio accessed.
+
+- boykisser.png: user-supplied chubby Boykisser meme illustration, AI-assisted background extraction, 256x256 PNG. Original author/license unverified, no ownership or public redistribution license claimed.
+
+- ginger.png: exact user-provided orange tabby reference, AI-assisted transparent background extraction; 184x160. Original photographer/license unverified.
+
+- contented.png, kotost.png, surprise.png, drool.png, luna.png: references supplied by the owner, exact selected character backgrounds extracted with AI assistance. Luna is the provided long-haired gray-brown/cream cat, not Crunchycat. Rights unverified.
+- rigby.png: Rigby, @iamrigbycat. Reference: https://www.sigstick.com/pack/Ml7lEe4GqrgiS74oO07o-%F0%9F%98%9Drigby%F0%9F%98%9D ; photo rights unverified.
