@@ -11,3 +11,6 @@
 html.mobile #lnDanceCat,body[data-lite="2"] #lnDanceCat,:root[data-ui-style="soundcloud"] #lnDanceCat,body:has(.over:not([hidden])) #lnDanceCat{display:none!important}
 @media(max-width:899px),(max-height:619px){#lnDanceCat{display:none!important}}
 html.mobile .ln-dance-settings{display:none!important}
+
+/* Full-body Boykisser fallback sits above the lower crop; photo sprites unchanged. */
+#lnDanceCat:is([data-cat="boykisser"],[data-cat="kotost"],[data-cat="contented"],[data-cat="luna"]) img{bottom:12.5%;height:84%;}

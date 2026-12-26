@@ -69,6 +69,19 @@ function skinPoint(x,y,p){
  // Smoothly pin all influences at the lower edge; the cut can never lift.
  return [x+(X-x)*pin,y+(Y-y)*pin];
 }
+/* Full-body cartoon variant: bend the torso while feet stay pinned; ears and cheeks lag the bass. */
+function skinBoykisserPoint(x,y,p){
+ const pin=1-ease(.78,1,y),head=bell(x,y,.51,.31,.58,.43);
+ const belly=bell(x,y,.50,.74,.55,.34),dx=x-.5,dy=y-.49;
+ const a=clamp(p.head||0,-.22,.22)*.8,c=Math.cos(a),s=Math.sin(a);
+ const swing=clamp(p.chest||0,-.19,.19),squish=clamp(p.muzzle||0,-.2,.2);
+ let X=x+(dx*c-dy*s-dx)*head+swing*belly*.36+dx*squish*belly*.78;
+ let Y=y+(dx*s+dy*c-dy)*head-(y-.72)*squish*belly*.8+squish*belly*.045;
+ const l=bell(x,y,.35,.12,.22,.29),r=bell(x,y,.72,.12,.22,.29);
+ const le=clamp(p.leftEar||0,-.22,.22),re=clamp(p.rightEar||0,-.22,.22);
+ X+=le*l*.5+re*r*.5; Y+=le*l*.2-re*r*.2;
+ return [x+(X-x)*pin,y+(Y-y)*pin];
+}
 const MESH_X=18,MESH_Y=20;
 function makeMesh(){
  const data=new Float32Array((MESH_X+1)*(MESH_Y+1)*4),indices=new Uint16Array(MESH_X*MESH_Y*6);let k=0;
@@ -115,9 +128,9 @@ function makeRenderer(doc,host,img){
   }
   function draw(p){
    if(lost||!ready)return false;
-   const sx=Math.min(.84,.96*aspect),sy=sx/aspect,top=1.035-sy;
+   const fullBody=['boykisser','kotost','contented','luna'].includes(host.dataset.cat),cartoon=['boykisser','kotost','contented'].includes(host.dataset.cat),sx=Math.min(.84,(fullBody?.83:.96)*aspect),sy=sx/aspect,top=(fullBody?.875:1.035)-sy;
    for(let k=0;k<data.length;k+=4){
-    const [x,y]=skinPoint(data[k+2],data[k+3],p);
+    const [x,y]=(cartoon?skinBoykisserPoint:skinPoint)(data[k+2],data[k+3],p);
     data[k]=2*(.5+(x-.5)*sx)-1;data[k+1]=1-2*(top+y*sy);
    }
    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT);
@@ -217,5 +230,5 @@ function makeController(doc,entries){
  for(const el of doc.querySelectorAll('.over,#stage,#coverFlow,#side,#scFooter'))mo.observe(el,{attributes:true,attributeFilter:['class','hidden']});
  return Object.freeze({configure,tick,setPlaying,refresh:change,needsBeat:()=>valid()&&!host.hidden&&playing&&!opts.reduced});
 }
-return Object.freeze({place,normalizeChoice,makeController,makeBeatRig,skinPoint,makeMesh});
+return Object.freeze({place,normalizeChoice,makeController,makeBeatRig,skinPoint,skinBoykisserPoint,makeMesh});
 });

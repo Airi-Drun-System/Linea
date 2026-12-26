@@ -660,6 +660,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="liquid-glass.css">
 <link rel="stylesheet" href="dancing-cat.css">
 <link rel="stylesheet" href="settings-navigation.css">
+<link rel="stylesheet" href="settings-select.css">
 </head>
 <body>
 
@@ -837,7 +838,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <label class="rng"><span>Размытие неактивных строк<b id="lyricBlurV"></b></span><input type="range" id="lyricBlur" min="0" max="3" step="0.5"></label>
 <label class="rng"><span>Яркость неактивных строк<b id="lyricDimV"></b></span><input type="range" id="lyricDim" min="15" max="65" step="5"></label>
 <label class="field">Полоса перемотки<select id="waveStyle"><option value="wave">Живая волна</option><option value="bars">Столбики</option><option value="line">Прямая линия</option></select></label>
-<div class="ln-dance-settings"><label class="chk"><input type="checkbox" id="dancingCat"><span></span>Танцующий кот в плеере</label><label class="field">Кто танцует<select id="dancingCatChoice"><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Серость</option><option value="cabbit">Котокролик</option></select></label><p class="small">Один кот, танец под музыку. В тесной раскладке кот скрывается автоматически.</p></div>
+<div class="ln-dance-settings"><label class="chk"><input type="checkbox" id="dancingCat"><span></span>Танцующий кот в плеере</label><label class="field">Кто танцует<select id="dancingCatChoice"><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Серость</option><option value="cabbit">Котокролик</option><option value="boykisser">Boykisser</option><option value="ginger">Рыжесть</option><option value="contented">Довольность</option><option value="kotost">Котость</option><option value="rigby">Ригби</option><option value="luna">Luna</option><option value="surprise">Удивлённость</option><option value="drool">Слюнявость</option></select></label><p class="small">Один кот, танец под музыку. В тесной раскладке кот скрывается автоматически.</p></div>
 <label class="chk"><input type="checkbox" id="mascot"><span></span>Кот на полосе перемотки</label><label class="field">Персонаж<select id="mascotChoice"><option value="mix">Все коты (случайно)</option><option value="cabbit">Котокролик</option><option value="komaru">Комару</option><option value="cocoa">Кокоа</option><option value="komugi">Комуги</option><option value="winky">Винки</option><option value="folk">Серость</option></select></label>
 <label class="field">Анимации<select id="motion"><option value="system">Как в системе</option><option value="reduced">Минимум анимаций</option></select></label>
 <label class="chk"><input type="checkbox" id="motionCraft"><span></span>Живые микропереходы</label><p class="small">Плавная статистика, движение карточек, кнопок и меню. Учитывает режим уменьшения анимаций.</p>
@@ -862,7 +863,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
     </div>
     <label class="chk"><input type="checkbox" id="vidBg"><span></span>Видео песни на фоне (для mp4)</label>
     <div class="settingsGroup"><h4>Атмосфера и частицы</h4>
-<label class="field">Эффект<select id="fxSel"><option value="off">Без частиц</option><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="rain">Дождь</option><option value="stars">Звёзды</option><option value="embers">Искры</option><option value="bubbles">Пузырьки</option><option value="petals">Лепестки</option><option value="confetti">Конфетти</option><optgroup label="Падающие коты"><option value="cabbitfall">Все коты (случайно)</option><option value="catfall-cabbit">Котокролик</option><option value="catfall-komaru">Комару</option><option value="catfall-cocoa">Кокоа</option><option value="catfall-komugi">Комуги</option><option value="catfall-winky">Винки</option><option value="catfall-folk">Серость</option></optgroup></select></label>
+<label class="field">Эффект<select id="fxSel"><option value="off">Без частиц</option><option value="snow">Снег</option><option value="dust">Светящиеся пылинки</option><option value="rain">Дождь</option><option value="stars">Звёзды</option><option value="embers">Искры</option><option value="bubbles">Пузырьки</option><option value="petals">Лепестки</option><option value="confetti">Конфетти</option><optgroup label="Падающие коты"><option value="cabbitfall">Коты (случайно)</option><option value="catfall-cabbit">Котокролик</option><option value="catfall-komaru">Комару</option><option value="catfall-cocoa">Кокоа</option><option value="catfall-komugi">Комуги</option><option value="catfall-winky">Винки</option><option value="catfall-folk">Серость</option><option value="catfall-boykisser">Boykisser</option><option value="catfall-ginger">Рыжесть</option><option value="catfall-contented">Довольность</option><option value="catfall-kotost">Котость</option><option value="catfall-rigby">Ригби</option><option value="catfall-luna">Luna</option><option value="catfall-surprise">Удивлённость</option><option value="catfall-drool">Слюнявость</option></optgroup></select></label>
 <label class="rng"><span>Количество<b id="fxDensityV"></b></span><input type="range" id="fxDensity" min="20" max="250" step="10"></label>
 <label class="rng"><span>Скорость<b id="fxSpeedV"></b></span><input type="range" id="fxSpeed" min="20" max="250" step="10"></label>
 <label class="rng"><span>Размер<b id="fxSizeV"></b></span><input type="range" id="fxSize" min="50" max="250" step="10"></label>
@@ -950,6 +951,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="listening-stats.js"></script>
 <script src="coverflow.js"></script>
 <script src="settings-navigation.js"></script>
+<script src="settings-select.js"></script>
 <script src="migration-bootstrap.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {place,normalizeChoice,makeBeatRig,skinPoint,makeMesh}=require('../src/dancing-cat.js');
+const {place,normalizeChoice,makeBeatRig,skinPoint,skinBoykisserPoint,makeMesh}=require('../src/dancing-cat.js');
 const a={left:340,top:0,right:1440,bottom:900};
 const vp={width:1440,height:900};
 const b=place(a,[],vp); assert(b&&b.left===358&&b.top===Math.ceil(vp.height-b.size*.88)&&b.size===176);
@@ -30,5 +30,9 @@ const bottom=skinPoint(.14,1,moving);assert.deepEqual(bottom,[.14,1]);
 assert.notDeepEqual(skinPoint(.20,.15,moving),[.20,.15]);
 assert.notDeepEqual(skinPoint(.74,.53,moving),[.74,.53]);
 for(const x of [0,.1,.5,.9,1])for(const y of [0,.25,.5,.75,1])assert(skinPoint(x,y,moving).every(Number.isFinite));
+assert.deepEqual(skinBoykisserPoint(.5,1,moving),[.5,1]);
+assert.notDeepEqual(skinBoykisserPoint(.34,.12,moving),[.34,.12]);
+assert.notDeepEqual(skinBoykisserPoint(.32,.72,moving),[.32,.72]);
+for(const x of [0,.1,.5,.9,1])for(const y of [0,.25,.5,.75,1])assert(skinBoykisserPoint(x,y,moving).every(Number.isFinite));
 const mesh=makeMesh();assert.equal(mesh.data.length,19*21*4);assert.equal(mesh.indices.length,18*20*6);
 console.log('Dancing cat: geometry, variable BPM, silence, weighted bones, mesh tests PASS');
