@@ -1,24 +1,28 @@
-/* Readable surfaces retain glass borders and refraction, without text bleeding through. */
-:root{--ln-ux-surface:rgba(var(--bg-rgb),.98);--ln-ux-meta:rgba(var(--bg-rgb),.91)}
-:root[data-ui-style="md3"]{--ln-ux-surface:color-mix(in srgb,var(--m3-surface-container-high,rgb(var(--bg-rgb))) 98%,transparent)}
-/* Liquid Glass's shared selector has ID specificity via #scFooter.
-   Override its surface tokens locally instead of weakening the overall renderer. */
-:root body :is(.menu,.over>.card,.lnSettingsSelectMenu){
-  --lnlg-fill:var(--ln-ux-surface);--lnlg-filter:blur(12px)!important;
-}
+/* Matte popups only: preserve the original optical Liquid Glass elsewhere. */
+:root{--ln-ux-surface:color-mix(in srgb,color-mix(in srgb,rgb(var(--bg-rgb)) 86%,rgb(var(--fg-rgb))) 84%,transparent);--ln-ux-matte:blur(6px) saturate(1.07);--ln-ux-text-shadow:0 1px 2px rgba(0,0,0,.80),0 1px 5px rgba(0,0,0,.55)}
+:root[data-theme="light"]{--ln-ux-surface:color-mix(in srgb,color-mix(in srgb,rgb(var(--bg-rgb)) 94%,rgb(var(--fg-rgb))) 86%,transparent);--ln-ux-text-shadow:0 1px 2px rgba(255,255,255,.75),0 1px 5px rgba(255,255,255,.65)}
+:root[data-ui-style="md3"]{--ln-ux-surface:color-mix(in srgb,color-mix(in srgb,var(--m3-surface-container-high,rgb(var(--bg-rgb))) 90%,rgb(var(--fg-rgb))) 84%,transparent)}
+:root[data-theme="light"][data-ui-style="md3"]{--ln-ux-surface:color-mix(in srgb,var(--m3-surface-container-high,rgb(var(--bg-rgb))) 86%,transparent)}
+:root body :is(.menu,.over>.card,.lnSettingsSelectMenu),
+:root body #bgDlg .settingsShell{--lnlg-fill:var(--ln-ux-surface);--lnlg-filter:var(--ln-ux-matte)!important}
 :root body :is(.menu,.over>.card,.lnSettingsSelectMenu),
 :root[data-liquid-glass="true"] body :is(.menu,.over>.card,.lnSettingsSelectMenu),
 :root[data-liquid-glass="true"] body #bgDlg .settingsShell,
 :root:not(.mobile)[data-theme="light"][data-ui-style="md3"][data-liquid-glass="true"] body #bgDlg .settingsShell,
-:root body #bgDlg .settingsShell{background:var(--ln-ux-surface)!important}
-:root body .over:not(.add),:root[data-liquid-glass="true"] body .over:not(.add),:root[data-liquid-glass="true"] body #bgDlg{background:rgba(0,0,0,.40)!important}
-:root[data-theme="light"] body .over:not(.add),:root[data-theme="light"][data-liquid-glass="true"] body .over:not(.add),:root[data-theme="light"][data-liquid-glass="true"] body #bgDlg{background:rgba(0,0,0,.27)!important}
-:root[data-liquid-glass="true"] body :is(#bgDlg,.over)>.card,:root[data-liquid-glass="true"] body :is(#bgDlg,.menu):not(.over){backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;animation:none!important}
+:root body #bgDlg .settingsShell{background:var(--ln-ux-surface)!important;backdrop-filter:var(--ln-ux-matte)!important;-webkit-backdrop-filter:var(--ln-ux-matte)!important}
+:root body .over:not(.add),:root[data-liquid-glass="true"] body .over:not(.add),:root[data-liquid-glass="true"] body #bgDlg{background:rgba(var(--shade-rgb),.20)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root[data-theme="light"] body .over:not(.add),:root[data-theme="light"][data-liquid-glass="true"] body .over:not(.add),:root[data-theme="light"][data-liquid-glass="true"] body #bgDlg{background:rgba(0,0,0,.14)!important}
+/* No nested backdrop pass in settings dropdowns or on mobile/lite. */
+:root body #bgDlg .lnSettingsSelectMenu,
+:root.mobile body :is(.menu,.over>.card,.lnSettingsSelectMenu),
+:root.mobile body #bgDlg .settingsShell,
+:root[data-liquid-glass="true"] body:is([data-lite="1"],[data-lite="2"]) :is(.menu,.over>.card,.lnSettingsSelectMenu),
+:root[data-liquid-glass="true"] body:is([data-lite="1"],[data-lite="2"]) #bgDlg .settingsShell{--lnlg-filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 :root body .over>.card :is(.small,.settingsTitle p){color:rgba(var(--fg-rgb),.85)}
+/* No dark capsule behind the title; readable foreground-only shadows. */
 :root:not(.sc-desktop):not(.mobile) .meta .trackInfo,
 :root.mobile:not([data-ui-style="soundcloud"]) .meta .trackInfo{
-  box-sizing:border-box;min-width:0;width:fit-content;max-width:100%;margin-inline:auto;padding:8px 14px;border-radius:16px;
-  background:var(--ln-ux-meta);border:1px solid rgba(var(--fg-rgb),.10);
+  box-sizing:border-box;min-width:0;width:fit-content;max-width:100%;margin-inline:auto;padding:0;border:0;background:transparent;box-shadow:none;
 }
 :root body:not(.ln-colonized) .meta #title{
   white-space:normal!important;text-overflow:clip!important;overflow-wrap:anywhere;
@@ -31,9 +35,10 @@
 }
 :root:not(.sc-desktop):not([data-ui-style="soundcloud"]) body:not(.ln-colonized) .meta #title{color:var(--fg)!important}
 :root:not(.sc-desktop):not([data-ui-style="soundcloud"]) body:not(.ln-colonized) .meta #artist{color:rgba(var(--fg-rgb),.90)!important}
-:root.sc-desktop .meta .trackInfo{box-sizing:border-box;padding:8px 12px;border-radius:10px;background:rgba(16,16,16,.86)}
+:root.sc-desktop .meta .trackInfo{box-sizing:border-box;padding:0;border:0;background:transparent;box-shadow:none}
 :root.sc-desktop .meta #artist{color:#e3e3e3!important}
-:root.mobile[data-ui-style="soundcloud"] .meta .trackInfo{padding:8px 10px;border-radius:12px;background:var(--ln-ux-meta);box-sizing:border-box}
+:root.mobile[data-ui-style="soundcloud"] .meta .trackInfo{box-sizing:border-box;padding:0;border:0;background:transparent;box-shadow:none}
+:root body:not(.ln-colonized) .meta :is(#title,#artist){text-shadow:var(--ln-ux-text-shadow)}
 :root body .queueItem span{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;line-height:1.35}
 @media(min-width:681px){
   :root:not(.mobile) body #bgDlg .settingsShell{width:min(1280px,calc(100vw - 36px));height:min(900px,calc(100dvh - 36px));max-height:calc(100dvh - 36px)}
