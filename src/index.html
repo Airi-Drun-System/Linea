@@ -661,6 +661,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <link rel="stylesheet" href="dancing-cat.css">
 <link rel="stylesheet" href="settings-navigation.css">
 <link rel="stylesheet" href="settings-select.css">
+<link rel="stylesheet" href="ux-polish.css">
 </head>
 <body>
 
@@ -917,7 +918,14 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <section class="settingsPanel" data-settings-panel="about" hidden><header class="settingsTitle"><h3>О программе</h3><p>Версия и поддержка</p></header><div class="settingsGroup lnAboutCard"><h4>О Linea</h4><div class="ovRow aboutRow lnAboutHero"><div class="about"><img id="aboutIco" src="sc-brand.png" alt=""><div class="lnAboutIdentity"><b>Linea</b><div class="small" id="verTxt">Версия</div><div class="small">Сделал Vegas · VegasDev</div></div></div><button class="chipB" id="updChk">Проверить обновления</button></div>
     <p class="small lnUpdateStatus" id="updStatus" role="status" aria-live="polite" hidden></p>
     <div class="lnAboutMotto"><span>Режим: быть счастливым</span><small>Музыка без лишней серьёзности.</small></div><div class="ovRow libRow aboutRow lnAboutLinks"><button class="chipB" id="aboutTg">Telegram</button><button class="chipB" id="aboutGh">GitHub</button><button class="chipB" id="aboutDon" hidden>Поддержать</button><button class="chipB" id="aboutBug">Сообщить о баге</button></div>
-    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> песни · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> громкость · <kbd>PgDn</kbd> играть · <kbd>PgUp</kbd> стоп · <kbd>Esc</kbd> закрыть</p></div></section></div></div></div></div>
+    </div><div class="settingsGroup lnAboutKeys"><h4>Горячие клавиши</h4><dl class="ln-key-grid">
+      <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Переключение треков</dd></div>
+      <div><dt><kbd>Пробел</kbd></dt><dd>Пауза / воспроизведение</dd></div>
+      <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Громкость</dd></div>
+      <div><dt><kbd>PgDn</kbd></dt><dd>Воспроизведение</dd></div>
+      <div><dt><kbd>PgUp</kbd></dt><dd>Остановить</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Закрыть окно</dd></div>
+    </dl></div></section></div></div></div></div>
 <input type="file" id="bgFile" accept="image/*" multiple hidden>
 <input type="file" id="bgSongFile" accept="image/*" hidden>
 
@@ -940,6 +948,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
 <script src="cat-pack.js"></script>
+<script src="ux-polish.js"></script>
 <script src="ui-icons.js"></script>
 <script src="material-color-utilities.js"></script>
 <script src="material3-theme.js"></script>

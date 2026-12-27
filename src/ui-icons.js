@@ -20,22 +20,23 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
  const validFace=v=>v==="random"||v==="cats"||v==="brand"||v==="custom"||faces.includes(v)||cats.includes(v);
  const validImage=v=>typeof v==="string"&&v.length<950000&&/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(v);
  function read(){try{const v=JSON.parse(localStorage.getItem(key)||"{}")||{};return {mode:modes.includes(v.mode)?v.mode:defaults.mode,phrase:typeof v.phrase==="string"?v.phrase.slice(0,120):defaults.phrase,image:validImage(v.image)?v.image:"",face:validFace(v.face)&&!(v.face==="custom"&&!validImage(v.image))?v.face:validImage(v.image)?"custom":"random"};}catch{return {...defaults};}}
- let prefs=read(), timer, removal;
+ let prefs=read(), timer, removal, afterGreeting;
  let lastFace="";try{lastFace=localStorage.getItem(lastKey)||"";}catch{}
  function chooseImage(advance=false){if(prefs.face==="custom"&&prefs.image)return prefs.image;if(prefs.face==="brand")return "sc-brand.png";if(faces.includes(prefs.face)||cats.includes(prefs.face))return prefs.face;const pool=prefs.face==="cats"&&cats.length?cats:faces;if(!advance)return pool.includes(lastFace)?lastFace:pool[Math.min(4,pool.length-1)];const choices=pool.filter(x=>x!==lastFace);lastFace=choices[Math.floor(Math.random()*choices.length)]||pool[0];try{localStorage.setItem(lastKey,lastFace);}catch{}return lastFace;}
  const id=x=>document.getElementById(x), status=()=>id("lnGreetingStatus");
  function note(message){if(status())status().textContent=message;}
  function persist(){try{localStorage.setItem(key,JSON.stringify(prefs));note("Настройки сохранены на этом устройстве.");return true;}catch{note("Не удалось сохранить настройки. Возможно, память заполнена.");return false;}}
  function render(){const mode=prefs.mode;id("lnGreetingMode").value=mode;id("lnGreetingPhrase").value=prefs.phrase;id("lnGreetingThumb").src=chooseImage();id("lnGreetingFace").value=prefs.face;id("lnGreetingFace").querySelector('[value="custom"]').disabled=!prefs.image;id("lnGreetingImageFields").hidden=mode!=="image"&&mode!=="both";id("lnGreetingPhraseField").hidden=mode!=="text"&&mode!=="both";id("lnGreetingPreview").disabled=mode==="off";id("lnGreetingResetImage").disabled=prefs.face==="random"&&!prefs.image;}
- function show(){
+ function show(onComplete){
+   if(onComplete)afterGreeting=onComplete;
    if(timer)clearTimeout(timer);if(removal)clearTimeout(removal);id("lnGreeting")?.remove();
-   const mode=prefs.mode;if(mode==="off")return false;
+   const mode=prefs.mode;if(mode==="off"){const done=afterGreeting;afterGreeting=null;done?.();return false;}
    const card=document.createElement("aside");card.id="lnGreeting";card.setAttribute("role","status");
    if(mode==="image"||mode==="both"){const img=document.createElement("img");const src=chooseImage(true),custom=prefs.face==="custom"&&!!prefs.image;img.src=src;img.alt=custom?"":window.LNCats?.byPath(src)?.name||"Троллфейс";img.classList.toggle("lnGreetingCustom",custom||cats.includes(src));id("lnGreetingThumb").src=src;img.onerror=()=>{img.onerror=null;img.src="sc-brand.png";img.classList.remove("lnGreetingCustom");};card.append(img);}
    if(mode==="text"||mode==="both"){const span=document.createElement("span");span.textContent=prefs.phrase.trim()||defaults.phrase;card.append(span);}
    if(window.lnApp?.tauriPreview&&!window.lnApp.mobile){const edition=document.createElement("small");edition.className="lnRustEdition";edition.textContent="Rust Edition";card.append(edition);}
    document.body.append(card);requestAnimationFrame(()=>card.classList.add("show"));
-   timer=setTimeout(()=>{card.classList.remove("show");removal=setTimeout(()=>card.remove(),330);},2450);return true;
+   timer=setTimeout(()=>{card.classList.remove("show");removal=setTimeout(()=>{card.remove();const done=afterGreeting;afterGreeting=null;done?.();},330);},2450);return true;
  }
  id("lnGreetingMode").addEventListener("change",e=>{prefs.mode=e.target.value;persist();render();});
  id("lnGreetingPhrase").addEventListener("input",e=>{prefs.phrase=e.target.value.slice(0,120);persist();});
@@ -45,7 +46,17 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
  id("lnGreetingPick").addEventListener("click",()=>id("lnGreetingFile").click());
  id("lnGreetingResetImage").addEventListener("click",()=>{prefs.image="";prefs.face="random";persist();render();});
  id("lnGreetingReset").addEventListener("click",()=>{prefs={...defaults};persist();render();});
- id("lnGreetingPreview").addEventListener("click",()=>{if(prefs.mode!=="off"){id("bgDlg").hidden=true;show();}});
+ id("lnGreetingPreview").addEventListener("click",()=>{
+   if(prefs.mode==="off")return;
+   const settings=id("bgDlg"),body=settings.querySelector(".settingsBody"),scroll=body?.scrollTop||0;
+   const preview=id("lnGreetingPreview");
+   settings.hidden=true;
+   show(()=>{
+     settings.hidden=false;
+     if(body)body.scrollTop=scroll;
+     requestAnimationFrame(()=>{if(settings.hidden)return;preview.focus({preventScroll:true});if(body)body.scrollTop=scroll;});
+   });
+ });
  id("lnGreetingFile").addEventListener("change",async e=>{
    const file=e.target.files[0];e.target.value="";if(!file)return;
    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>15*1024*1024){note("Выберите PNG, JPG, WebP или GIF до 15 МБ.");return;}
@@ -57,5 +68,5 @@ const LN_ICON_PATHS={"play": "M8.5 4.8Q7 3.9 7 5.7V18.3Q7 20.1 8.5 19.2L18.9 12.
  });
  render();
  let seen=false;try{seen=sessionStorage.getItem("ln.greetingShown")==="1";if(!seen)sessionStorage.setItem("ln.greetingShown","1");}catch{}
- if(!seen&&prefs.mode!=="off")setTimeout(show,320);
+ if(!seen&&prefs.mode!=="off")setTimeout(()=>{if(!afterGreeting)show();},320);
 })();

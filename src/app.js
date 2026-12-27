@@ -1320,6 +1320,7 @@ async function load(song, autoplay) {
   localPlayRequested=!!autoplay;
   if(ctx==='radio'&&radioSongs.includes(song))radioIndex=radioSongs.indexOf(song);
   if (song.kind && !window.lnApp?.bridgeUrl) { toast('Онлайн-воспроизведение ещё переносится в Tauri'); return; }
+  if (cur !== song && sleepEnd) { sleepEnd = false; sleepShow(); toast('Таймер до конца трека отменён: выбран другой трек'); }
   recFinish();
   recSession=settings.recPersonal===false?null:{song,seconds:0,at:performance.now(),pos:0};
   if (sync) syncDone(false);
@@ -1516,7 +1517,7 @@ onDeck('ratechange', () => { vSync(false); msPush(); });
 onDeck('pause', () => { if(audio!==net && !audio.error && audio.readyState>0) localPlayRequested=false; vSync(false); mediaPush();  $('play').querySelector('path').setAttribute('d', PATH.play); $('play').ariaLabel = 'Играть'; window.LNMotionCraft?.playIcon($('play')); });
 // за несколько секунд до конца начинаем следующую — получается переход без тишины
 onDeck('timeupdate', () => {
-  if (!settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net) return;
+  if (sleepEnd || !settings.xfade || settings.repeat || sync || xfading || !audio.duration || audio.paused || audio === net) return;
   if ((audio.duration - audio.currentTime) / audio.playbackRate <= settings.xfade) { xfading = true; step(1); }
 });
 onDeck('ended', () => {
@@ -2057,22 +2058,93 @@ $('listGo').addEventListener('click', async () => {
 });
 
 // ==================== таймер сна ====================
-const SLEEP = [0, 15, 30, 60, -1]; // минуты; -1 — до конца песни
-let sleepAt = 0, sleepEnd = false, sleepI = 0;
+let sleepAt = 0, sleepEnd = false;
+// Keep settings and playback independent: opening the selector never arms a timer.
+document.body.insertAdjacentHTML('beforeend', `
+<div class="over" id="sleepDlg" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="sleepTitle">
+    <h3 id="sleepTitle">Таймер сна</h3>
+    <p id="sleepStatus" class="small" role="status">Таймер выключен</p>
+    <div class="acts" id="sleepChoices" aria-label="Время до остановки">
+      <button type="button" data-sleep-minutes="15">15 мин</button>
+      <button type="button" data-sleep-minutes="30">30 мин</button>
+      <button type="button" data-sleep-minutes="45">45 мин</button>
+      <button type="button" data-sleep-minutes="60">60 мин</button>
+      <button type="button" data-sleep-minutes="90">90 мин</button>
+      <button type="button" data-sleep-minutes="-1">До конца трека</button>
+    </div>
+    <div class="acts">
+      <label for="sleepCustom" class="small">Свое время, мин.</label>
+      <input class="find" id="sleepCustom" type="number" inputmode="numeric" min="1" max="720" step="1" value="120" style="width:105px">
+      <button type="button" id="sleepCustomSet">Запустить</button>
+    </div>
+    <div class="acts">
+      <button type="button" id="sleepOff">Выключить таймер</button>
+      <button type="button" id="sleepClose">Закрыть</button>
+    </div>
+  </div>
+</div>`);
+const sleepDlg = $('sleepDlg'), sleepButton = $('sleep');
+sleepButton.setAttribute('aria-haspopup', 'dialog');
+sleepButton.setAttribute('aria-controls', 'sleepDlg');
+sleepButton.setAttribute('aria-expanded', 'false');
 function sleepShow() {
-  const b = $('sleep');
-  b.classList.toggle('on', !!(sleepAt || sleepEnd));
-  b.textContent = sleepEnd ? 'Сон: песня' : sleepAt ? `Сон ${Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000))} мин` : 'Сон';
+  const active = !!(sleepAt || sleepEnd);
+  const minutes = Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000));
+  sleepButton.classList.toggle('on', active);
+  sleepButton.textContent = sleepEnd ? 'СОН: КОНЕЦ' : sleepAt ? `СОН ${minutes} мин` : 'СОН';
+  sleepButton.title = sleepEnd ? 'Таймер сна: до конца трека' : sleepAt ? `Таймер сна: осталось ${minutes} мин` : 'Таймер сна';
+  const status = sleepEnd ? 'Остановлю воспроизведение в конце текущего трека' : sleepAt ? `Осталось: ${minutes} мин` : 'Таймер выключен';
+  if ($('sleepStatus').textContent !== status) $('sleepStatus').textContent = status;
+  $('sleepOff').disabled = !active;
 }
-$('sleep').addEventListener('click', () => {
-  sleepI = (sleepI + 1) % SLEEP.length;
-  const m = SLEEP[sleepI];
-  sleepEnd = m === -1; sleepAt = m > 0 ? Date.now() + m * 60000 : 0;
+function sleepOpen() {
   sleepShow();
-  toast(m === 0 ? 'Таймер сна выключен' : m === -1 ? 'Остановлю в конце этой песни' : `Остановлю через ${m} мин`);
+  sleepDlg.hidden = false;
+  sleepButton.setAttribute('aria-expanded', 'true');
+  $('sleepClose').focus({preventScroll:true});
+}
+function sleepClose() {
+  sleepDlg.hidden = true;
+  sleepButton.setAttribute('aria-expanded', 'false');
+  sleepButton.focus({preventScroll:true});
+}
+function sleepSet(m) {
+  if (m !== -1 && (!Number.isInteger(m) || m < 1 || m > 720)) return;
+  if (m === -1 && !cur) { toast('Сначала выбери трек'); return; }
+  sleepEnd = m === -1;
+  sleepAt = m > 0 ? Date.now() + m * 60000 : 0;
+  sleepShow();
+  toast(m === -1 ? 'Остановлю в конце этой песни' : `Остановлю через ${m} мин`);
+}
+sleepButton.addEventListener('click', sleepOpen);
+$('sleepChoices').addEventListener('click', e => {
+  const choice = e.target.closest('[data-sleep-minutes]');
+  if (choice) sleepSet(Number(choice.dataset.sleepMinutes));
 });
-function sleepStop() { sleepAt = 0; sleepEnd = false; sleepI = 0; audio.pause(); sleepShow(); toast('Спокойной ночи'); }
-setInterval(() => { if (sleepAt) { if (Date.now() >= sleepAt) sleepStop(); else sleepShow(); } }, 5000);
+function sleepCustomSet() {
+  const input = $('sleepCustom');
+  if (!input.checkValidity() || !input.value) {
+    toast('Укажи целое число от 1 до 720 минут'); input.focus(); return;
+  }
+  sleepSet(Number(input.value));
+}
+$('sleepCustomSet').addEventListener('click', sleepCustomSet);
+$('sleepCustom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sleepCustomSet(); } });
+$('sleepOff').addEventListener('click', () => {
+  sleepAt = 0; sleepEnd = false; sleepShow(); toast('Таймер сна выключен');
+});
+$('sleepClose').addEventListener('click', sleepClose);
+sleepDlg.addEventListener('click', e => { if (e.target === sleepDlg) sleepClose(); });
+sleepDlg.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const controls = [...sleepDlg.querySelectorAll('button:not([disabled]),input:not([disabled])')];
+  const first = controls[0], last = controls.at(-1);
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+function sleepStop() { sleepAt = 0; sleepEnd = false; audio.pause(); sleepShow(); toast('Спокойной ночи'); }
+setInterval(() => { if (sleepAt) { if (Date.now() >= sleepAt) sleepStop(); else sleepShow(); } }, 1000);
 
 // ==================== волна, скорость, режимы, сдвиг слов ====================
 let waveDirty = true, wavePx = -1, waveQ = Promise.resolve();
@@ -2407,6 +2479,7 @@ function fxFrame(now){
   fxG.clearRect(0,0,fxW,fxH);
   fxG.lineCap='round';
   const margin=fxMargin(mode);
+  const catObstacles=isCatFx(mode)?window.LNVisualUX?.catObstacles(now):null;
   for(const p of fxParts){
     p.ph+=dt*.8*speed;
     const sway=Math.sin(p.ph)*p.sw, move=dt*speed*boost;
@@ -2423,7 +2496,9 @@ function fxFrame(now){
       const img=window.LNCats?window.LNCats.image(catId):mascotImage(catId);
       if(img){
         const hh=(16+p.z*18)*fxLimit(settings.fxCatSize,50,1000,100)/100,ww=hh*img.naturalWidth/img.naturalHeight;
-        fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity)*edgeFade;
+        const safeFade=catObstacles?window.LNVisualUX.catVisibility(p.x,p.y,ww,hh,catObstacles):1;
+        if(safeFade<=0)continue;
+        fxG.globalAlpha=Math.min(1,(.5+p.z*.5)*opacity)*edgeFade*safeFade;
         fxG.save();
         fxG.translate(p.x,p.y);fxG.rotate(Math.sin(p.ph+p.rot)*.38);
         fxG.drawImage(fxCatTexture(img),-ww/2,-hh/2,ww,hh);
@@ -3016,6 +3091,7 @@ addEventListener('mouseup', (e) => { const b = e.target.closest && e.target.clos
 addEventListener('keydown', (e) => {
   const tag = e.target.tagName;
   if (e.target.isContentEditable) return;
+  if (!sleepDlg.hidden) { if (e.code === 'Escape') { e.preventDefault(); sleepClose(); } return; }
   if (!$('menu').hidden && e.code === 'Escape') { hideMenu(); return; }
   if (document.body.classList.contains('lib') && e.code === 'Escape') { libOpen(false); return; }
   if (!$('lyricsToolsDlg').hidden) { if (e.code === 'Escape') $('lyricsToolsDlg').hidden = true; return; }
