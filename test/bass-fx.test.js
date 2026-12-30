@@ -36,7 +36,7 @@ near(curve[4096],0);
 assert.ok(curve[0]>=-0.960001 && curve.at(-1)<=0.960001);
 for(let i=1;i<curve.length;i++){assert.ok(curve[i]>=curve[i-1]);n++}
 const source=require('fs').readFileSync(require('path').join(__dirname,'../src/app.js'),'utf8');
-assert.ok(source.includes('...f, bass, n, g, bassGuard.input'));
+assert.ok(source.includes('...f, bass, n, g, reverbFx.input'));
 assert.ok(source.includes('const bass = new BiquadFilterNode'));
 assert.ok(source.includes('settings.bassBoost = LNBassFx.clampDb'));
 assert.ok(source.includes('deckFx.set(d, { f, bass, n })'));

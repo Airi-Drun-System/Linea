@@ -7,7 +7,7 @@ const words=s=>normalize(s).split(' ').filter(Boolean);
 const aliases={
  dancingCat:'кот котик котики танцульки танец танцующий пляшет dancer cat',dancingCatChoice:'кот котики танец персонаж dancer cat boykisser бойкиссер рыжесть ginger contented довольность kotost котость rigby ригби luna luna surprise удивлённость drool слюнявость',
  mascot:'кот котики котокролик персонаж маскот mascot cat',mascotChoice:'кот котики персонаж cat',fxSel:'кот котики котокролик падающие коты снег частицы эффект particles boykisser бойкиссер рыжесть ginger contented довольность kotost котость rigby ригби luna luna surprise удивлённость drool слюнявость',
- bassBoost:'бас басы низкие частоты bass boost усиление',normOn:'нормализация loudness LUFS громкость',eqSeg:'эквалайзер equalizer eq бас звук',
+ bassBoost:'бас басы низкие частоты bass boost усиление',reverbOn:'reverb реверберация пространство эхо slowed sped',reverbStrength:'reverb сила насыщенность реверберация пространство',normOn:'нормализация loudness LUFS громкость',eqSeg:'эквалайзер equalizer eq бас звук',
  liquidGlass:'ликвид гласс жидкое стекло liquid glass прозрачность преломление',playerLayout:'3д 3d карусель карточки coverflow медиатека soundcloud',
  lyricFont:'слова текст песни lyrics шрифт',lyricTiming:'слова lyrics караоке lrc синхронизация',lyricMotion:'слова lyrics анимация',
  uiFont:'шрифт интерфейс nunito font',bgMode:'фон обои картинка background',lnGreetingMode:'приветствие запуск заставка',

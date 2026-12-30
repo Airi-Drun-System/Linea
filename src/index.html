@@ -234,7 +234,8 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
 .wave input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
 .wave:has(input:focus-visible){outline:2px solid var(--a1);outline-offset:4px;border-radius:8px}
 /* перемешать, повтор, скорость */
-.modes{display:flex;justify-content:center;align-items:center;gap:6px}
+.modes{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+.reverb{white-space:nowrap;flex-shrink:0}
 .mode{position:relative;height:34px;min-width:34px;padding:0 10px;border-radius:99px;display:grid;place-items:center;color:var(--dim);border:1px solid transparent;font-weight:700;font-size:13px}
 .mode svg{width:17px;height:17px;fill:currentColor}
 .mode:hover{color:var(--fg);background:var(--glass)}
@@ -726,6 +727,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
           <button class="mode" id="rep" aria-pressed="false" title="Повторять песню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg><i>1</i></button>
           <label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Громкость"></label>
           <button class="mode spd" id="spd" title="Скорость">Обычная</button>
+          <button type="button" class="mode reverb" id="reverb" aria-pressed="false" title="Reverb — эффект пространства для локальных песен">Reverb</button>
           <button class="mode lyrB" id="lyrBtn" aria-pressed="true" title="Слова или обложка" hidden>Слова</button>
           <button class="mode sleep" id="sleep" title="Таймер сна">Сон</button>
           <button class="mode like" id="like" aria-pressed="false" title="Сохранить в Мои песни" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.9a4.8 4.8 0 0 1 7.4 6.4z"/></svg></button>
@@ -888,6 +890,9 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <p class="small" id="lnGreetingStatus" role="status">Настройки сохраняются на этом устройстве.</p></div></section><section class="settingsPanel" data-settings-panel="audio" hidden><header class="settingsTitle"><h3>Звук</h3><p>Воспроизведение и управление</p></header><div class="settingsGroup"><h4>Звук и клавиши</h4><label class="field">Плавный переход между песнями<select id="xfSel"><option value="0">Выключен</option><option value="3">3 секунды</option><option value="6">6 секунд</option><option value="10">10 секунд</option></select></label>
     <div class="field">Эквалайзер<div class="seg" id="eqSeg"><button data-eq="0">Обычный</button><button data-eq="1">Бас</button><button data-eq="2">Голос</button><button data-eq="3">Ночь</button></div></div>
     <label class="rng"><span>Bass Boost <b id="bassBoostV">0 дБ</b></span><input type="range" id="bassBoost" min="0" max="12" step="1" value="0" aria-label="Bass Boost"></label>
+    <label class="chk"><input id="reverbOn" type="checkbox"><span></span>Reverb — эффект пространства</label>
+    <label class="rng"><span>Насыщенность Reverb <b id="reverbStrengthV">35%</b></span><input id="reverbStrength" type="range" min="0" max="100" step="5" value="35" aria-label="Насыщенность Reverb"></label>
+    <p class="small">Reverb можно сочетать со Slowed и Sped up. Он применяется к локальным файлам; онлайн-плееры SoundCloud и YouTube остаются без эффекта.</p>
     <label class="chk"><input type="checkbox" id="normOn"><span></span>Выравнивать громкость песен</label>
     <p class="small">Bass Boost усиливает низкие частоты с защитой от перегрузки. 0 дБ отключает дополнительное усиление.</p>
     <p class="small">Эквалайзер, Bass Boost и выравнивание работают для своих файлов. SoundCloud и YouTube играют в своём плеере — до их звука не дотянуться.</p>
@@ -936,6 +941,7 @@ body:has(#bgDlg:not([hidden])) .backdrop *{animation-play-state:paused!important
 <script src="lib.js"></script>
 <script src="track-reveal.js"></script>
 <script src="bass-fx.js"></script>
+<script src="reverb.js"></script>
 <script src="mobile.js"></script>
 <script src="tauri-preview.js"></script>
 <script src="cat-pack.js"></script>

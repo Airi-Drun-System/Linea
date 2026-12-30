@@ -8,7 +8,7 @@ const store = {
 };
 const APPEARANCE_DEFAULTS = Object.freeze({ uiStyle: 'linea', liquidGlass:false, vinylCovers:true, vinyl3d:true, uiFont: 'rounded', lyricFont: 'rounded', lyricMotion: 'flow', lyricColor: 'accent', lyricTiming: 'auto', playerLayout: 'split', coverAngle: 16, coverScale: 85, coverRound: 16, uiDensity: 'compact', lyricAlign: 'auto', lyricBlur: 1.5, lyricDim: 30, waveStyle: 'wave', mascot: true, mascotChoice:'mix', dancingCat:false, dancingCatChoice:'komaru', motion: 'system', motionCraft:true, coverPulse: true, libraryWidth: 340 });
 const FX_DEFAULTS = Object.freeze({fx:'off',fxDensity:100,fxSpeed:100,fxSize:100,fxCatSize:100,fxOpacity:75,fxWind:0,fxBeat:true,fxColorMode:'auto',fxColor:'#ffffff',fxRate:'auto'});
-const settings = Object.assign({ volume: 0.8, bassBoost: 0 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
+const settings = Object.assign({ volume: 0.8, bassBoost: 0, reverbEnabled:false, reverbStrength:35 }, APPEARANCE_DEFAULTS, FX_DEFAULTS, store.get('ln.settings', {}));
 const saveSettings = () => store.set('ln.settings', settings);
 if(!settings.fontCollectionV1){
   if(settings.uiFont==='system')settings.uiFont='neo';
@@ -1050,6 +1050,7 @@ function renderBgDlg() {
   document.querySelectorAll('#eqSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.eq) === (settings.eq || 0)));
   $('normOn').checked = settings.norm !== false;
   syncBassControl();
+  syncReverbControls();
   renderFxControls();
   document.querySelectorAll('.icoB').forEach((b) => b.classList.toggle('on', b.dataset.ico === (settings.icon || 'grey')));
   $('accAuto').classList.toggle('on', !settings.accent);
@@ -1185,16 +1186,48 @@ $('ovOn').addEventListener('change', () => { settings.overlay = $('ovOn').checke
 $('ovMove').addEventListener('click', () => { ovMove = !ovMove; ovApply(); renderBgDlg(); });
 
 // ==================== воспроизведение ====================
-let actx = null, analyser = null, freq = null, bassGuard = null;
+let actx = null, analyser = null, freq = null, bassGuard = null, reverbFx = null;
 // эквалайзер и выравнивание громкости — только на своих деках: SoundCloud и YouTube играют в своём плеере в мостике,
 // до их звука WebAudio не дотягивается
 const EQ = [[0, 0, 0, 0], [6, 0, 1, -4], [-3, 4, 1, -2], [-6, 1, -4, 0]]; // низ, середина, верх, запас против перегруза
 const deckSong = new Map(), deckFx = new Map();
+function syncReverbControls(){
+  const strength=LNReverb.clamp(settings.reverbStrength);
+  const enabled=settings.reverbEnabled===true&&strength>0;
+  $('reverb').ariaPressed=String(enabled);
+  $('reverb').hidden=!!cur?.kind;
+  $('reverb').title=enabled?'Reverb включён ('+strength+'%)':'Включить Reverb';
+  $('reverbOn').checked=enabled;
+  $('reverbStrength').value=String(strength);
+  $('reverbStrengthV').textContent=strength+'%';
+  $('reverbStrength').setAttribute('aria-valuetext',strength+'%');
+}
+function refreshReverbGraph(tc=.06){
+  if(!actx||!reverbFx)return;
+  const enabled=settings.reverbEnabled===true&&settings.volume>0&&!!cur&&!cur.kind&&decks.some(d=>!d.paused);
+  let active=false;
+  try{active=reverbFx.setEnabled(enabled,settings.reverbStrength,actx.currentTime,tc);}
+  catch(e){console.warn('Linea Reverb:',e);}
+  // Preserve the existing peak guard. It also catches combined wet/dry peaks when reverb is on.
+  bassGuard.setEnabled(LNBassFx.clampDb(settings.bassBoost)>0||active,actx.currentTime,tc);
+}
+function setReverb(on){
+  settings.reverbEnabled=!!on;
+  if(on&&LNReverb.clamp(settings.reverbStrength)===0)settings.reverbStrength=LNReverb.DEFAULT_STRENGTH;
+  saveSettings();syncReverbControls();refreshReverbGraph();
+}
+$('reverb').addEventListener('click',()=>setReverb(!(settings.reverbEnabled===true&&LNReverb.clamp(settings.reverbStrength)>0)));
+$('reverbOn').addEventListener('change',()=>setReverb($('reverbOn').checked));
+$('reverbStrength').addEventListener('input',()=>{
+  settings.reverbStrength=LNReverb.clamp($('reverbStrength').value);
+  settings.reverbEnabled=settings.reverbStrength>0;
+  saveSettings();syncReverbControls();refreshReverbGraph();
+});
 function soundFx(tc = 0.1) {
   if (!actx) return;
   const p = EQ[settings.eq || 0] || EQ[0], now = actx.currentTime;
   const boost = LNBassFx.clampDb(settings.bassBoost);
-  bassGuard.setEnabled(boost > 0, now, tc);
+  refreshReverbGraph(tc);
   for (const [d, { f, bass, n }] of deckFx) {
     const s = deckSong.get(d), db = p[3] + songNormDb(s, settings.norm !== false);
     f.forEach((x, i) => LNBassFx.ramp(x.gain, p[i], now, tc));
@@ -1216,11 +1249,12 @@ function play(fadeIn) {
     analyser.smoothingTimeConstant = 0.7;
     freq = new Uint8Array(analyser.frequencyBinCount);
     bassGuard = LNBassFx.createGuard(actx, analyser);
+    reverbFx=LNReverb.create(actx,bassGuard.input);
     decks.forEach((d) => {
       const f = [['lowshelf', 120], ['peaking', 2500], ['highshelf', 8000]].map(([type, frequency]) => new BiquadFilterNode(actx, { type, frequency, Q: 0.9 }));
       const bass = new BiquadFilterNode(actx, { type: "lowshelf", frequency: LNBassFx.SHELF_HZ, gain: 0 });
       const n = actx.createGain(), g = actx.createGain();
-      [actx.createMediaElementSource(d), ...f, bass, n, g, bassGuard.input].reduce((a, b) => a.connect(b));
+      [actx.createMediaElementSource(d), ...f, bass, n, g, reverbFx.input].reduce((a, b) => a.connect(b));
       deckFx.set(d, { f, bass, n }); deckGain.set(d, g);
     });
     analyser.connect(actx.destination);
@@ -1334,6 +1368,7 @@ async function load(song, autoplay) {
   store.set('ln.last', song.id);
   if (song.kind) {
     decks.forEach(d=>d.pause()); // no local deck may survive a switch to an online source
+    refreshReverbGraph(.025);
     audio = net;
     if (song.kind === 'yt' && !song.vid) { // песня из списка названий: ищем её на YouTube, когда до неё дошла очередь
       net.removeAttribute('src');
@@ -1416,7 +1451,7 @@ function setVolume(v) {
   net.volume = settings.volume;
   $('vol').value = settings.volume;
   $('vol').style.setProperty('--pos', settings.volume * 100 + '%');
-  saveSettings();
+  saveSettings();refreshReverbGraph(.02);
 }
 // события слушаем у обеих дек, но реагируем только на текущую
 // телефон: уведомление с названием и кнопками, пока играет музыка
@@ -1480,6 +1515,8 @@ function keepSync(soon) {
   }
 }
 const onDeck = (ev, fn) => [...decks, net].forEach((d) => d.addEventListener(ev, (e) => { if (e.target === audio) fn(e); }));
+// Observe both local decks so crossfades, pause and mute keep the reverb tail bounded.
+for(const d of decks) for(const ev of ['play','pause','ended','error'])d.addEventListener(ev,()=>refreshReverbGraph(.035));
 const danceCat=window.lnApp?.mobile||document.documentElement.classList.contains('mobile')?null:window.LNDancingCat?.makeController(document,window.LNCats?.entries||[]);
 onDeck('play',()=>danceCat?.setPlaying(true));
 for(const event of ['pause','ended','error'])onDeck(event,()=>danceCat?.setPlaying(false));
@@ -2251,6 +2288,7 @@ function showModes() {
   $('spd').classList.toggle('on', sp[0] !== 1);
   $('shuf').ariaPressed = String(!!settings.shuffle);
   $('spd').hidden = !!(cur && cur.kind); // скорость — только для своих файлов
+  syncReverbControls();
   $('rep').ariaPressed = String(!!settings.repeat);
 }
 $('spd').addEventListener('click', () => {
